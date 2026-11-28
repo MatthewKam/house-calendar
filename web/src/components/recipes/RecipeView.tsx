@@ -223,6 +223,12 @@ export default function RecipeView({
 		setTimers(was.timers);
 		setJoined(true);
 	}, [room, mine]);
+	// Cooking while cooking together's going (started here, or by someone else in the family): in it, so the
+	// others see how far this cook's got. No Join to tap.
+	const cookingHere = cookingSince !== null;
+	useEffect(() => {
+		if (cookingHere && room && canCookTogether && !joined) setJoined(true);
+	}, [cookingHere, room, canCookTogether, joined]);
 	// The recipe's read-only link (server/recipeShare.ts): a grown-up's device sends it (not a kid's).
 	// Asked for as the share menu opens, or cooking together starts, so it's ready by the tap that sends
 	// it (Safari only opens the share sheet straight from a tap).
@@ -692,20 +698,14 @@ export default function RecipeView({
 													}
 													onClick={() => void copyCode(room.code)}
 												/>
-												{joined ? (
-													<Button
-														variant="link"
-														size="sm"
-														className={s.textLink}
-														onClick={() => void sendRecipeLink(room.code)}
-													>
-														Send the link
-													</Button>
-												) : (
-													<Button size="sm" onClick={() => setJoined(true)}>
-														Join
-													</Button>
-												)}
+												<Button
+													variant="link"
+													size="sm"
+													className={s.textLink}
+													onClick={() => void sendRecipeLink(room.code)}
+												>
+													Send the link
+												</Button>
 											</div>
 											{codeSaid && (
 												<p className={s.codeSaid} role="status">
