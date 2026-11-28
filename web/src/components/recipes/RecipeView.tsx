@@ -165,6 +165,25 @@ export default function RecipeView({
 	const [said, setSaid] = useState<string | null>(null);
 	// The share button's choices: the recipe as text, or a link to cook it together.
 	const [sharing, setSharing] = useState(false);
+	const shareMenu = useRef<HTMLSpanElement>(null);
+	// Open: a tap anywhere else closes it, and Escape closes it (not the recipe under it).
+	useEffect(() => {
+		if (!sharing) return;
+		const away = (e: PointerEvent) => {
+			if (!shareMenu.current?.contains(e.target as Node)) setSharing(false);
+		};
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key !== 'Escape') return;
+			e.stopPropagation();
+			setSharing(false);
+		};
+		document.addEventListener('pointerdown', away);
+		window.addEventListener('keydown', onKey, true);
+		return () => {
+			document.removeEventListener('pointerdown', away);
+			window.removeEventListener('keydown', onKey, true);
+		};
+	}, [sharing]);
 	// Sent to Groceries: how many went on (shown with a link to the list) until the ticks change.
 	const [sent, setSent] = useState<number | null>(null);
 	// Both asked every time (hooks can't be skipped).
@@ -426,17 +445,56 @@ export default function RecipeView({
 						<h2 className={sheet.heading}>{r.title}</h2>
 					</div>
 					<span className={sheet.spacer} />
-					<button
-						type="button"
-						className={s.iconButton}
-						onClick={() => (canSendCookLink ? setSharing(true) : void share())}
-						aria-label="Share the recipe"
-					>
-						<svg viewBox="0 0 24 24" aria-hidden="true">
-							{/* A box with an arrow up out of it. */}
-							<path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" />
-						</svg>
-					</button>
+					{/* Share: a menu under it, of the recipe as text or a link to cook it along with you (only the
+					    text, where no link can be sent: it goes straight away). */}
+					<span className={s.shareMenu} ref={shareMenu}>
+						<button
+							type="button"
+							className={s.iconButton}
+							onClick={() => (canSendCookLink ? setSharing(!sharing) : void share())}
+							aria-label="Share the recipe"
+							aria-haspopup={canSendCookLink ? 'menu' : undefined}
+							aria-expanded={canSendCookLink ? sharing : undefined}
+						>
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								{/* A box with an arrow up out of it. */}
+								<path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" />
+							</svg>
+						</button>
+						{sharing && (
+							<span className={s.shareChoices} role="menu" aria-label="Share">
+								<button
+									type="button"
+									role="menuitem"
+									onClick={() => {
+										setSharing(false);
+										void share();
+									}}
+								>
+									<span aria-hidden="true">📝</span>
+									<span>
+										The recipe as text
+										<small>Ingredients and steps, to paste or keep</small>
+									</span>
+								</button>
+								<button
+									type="button"
+									role="menuitem"
+									disabled={cookActions.start.isPending}
+									onClick={() => {
+										setSharing(false);
+										sendCookLink();
+									}}
+								>
+									<span aria-hidden="true">👩‍🍳</span>
+									<span>
+										A link to cook with me
+										<small>They follow along on their phone</small>
+									</span>
+								</button>
+							</span>
+						)}
+					</span>
 					<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
 				</header>
 
@@ -817,38 +875,6 @@ export default function RecipeView({
 					</Button>
 				</div>
 			</Sheet>
-			{/* Share: the recipe as text, or a link for someone to cook it along with you. */}
-			{sharing && (
-				<Sheet label="Share the recipe" onClose={() => setSharing(false)} className={sheet.confirm}>
-					<header className={sheet.head}>
-						<h2 className={sheet.heading}>Share</h2>
-						<IconButton label="Close" icon="×" className={sheet.close} onClick={() => setSharing(false)} />
-					</header>
-					<div className={s.shareChoices}>
-						<Button
-							icon="📝"
-							onClick={() => {
-								setSharing(false);
-								void share();
-							}}
-						>
-							The recipe as text
-						</Button>
-						<p className={s.hint}>Ingredients and steps, to paste or keep.</p>
-						<Button
-							icon="👩‍🍳"
-							disabled={cookActions.start.isPending}
-							onClick={() => {
-								setSharing(false);
-								sendCookLink();
-							}}
-						>
-							A link to cook with me
-						</Button>
-						<p className={s.hint}>They follow along on their phone, and you see how far each other is.</p>
-					</div>
-				</Sheet>
-			)}
 			{big && (
 				<PhotoViewer
 					url={big.url}
