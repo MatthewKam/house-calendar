@@ -1699,10 +1699,13 @@ button.ideaSearch {
 	object-fit: cover;
 	border-radius: var(--radius-lg);
 }
+/* The name (and a link's code box): as wide as a phone at most, so a big screen doesn't stretch it across. */
 .alongName {
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-3);
+	width: 100%;
+	max-width: 28rem;
 }
 .alongName input {
 	min-height: 3rem;
