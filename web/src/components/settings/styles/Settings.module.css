@@ -90,6 +90,7 @@
 }
 @media (max-width: 700px) {
 	.help {
+		border-top: none;
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-1);
