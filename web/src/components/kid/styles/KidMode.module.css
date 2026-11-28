@@ -4,8 +4,9 @@
 	height: 100%;
 	display: flex;
 	/* Clear of the phone's clock and status bar (installed, the app reaches under them), and iOS's fade
-	   under them: the page scrolls below them, not under them. */
-	padding-top: var(--top-room);
+	   under them: the header starts below them. */
+	--kid-top: var(--top-room);
+	padding-top: var(--kid-top);
 	box-sizing: border-box;
 	/* Little fingers press and hold: nothing to highlight, no copy menu or picture preview. */
 	-webkit-user-select: none;
@@ -13,13 +14,26 @@
 	-webkit-touch-callout: none;
 	background: color-mix(in srgb, var(--c, var(--accent)) 8%, var(--bg));
 }
+/* On its side: the header sits right at the top, with only its own small margin (as under it), still
+   clear of an iPad's status bar. */
+@media (orientation: landscape) {
+	.shell {
+		--kid-top: calc(env(safe-area-inset-top, 0px) + var(--space-3));
+	}
+}
 /* Today, Tasks and Rewards: down the left, or (phones) along the bottom. */
 .kidNav {
 	flex: none;
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-3);
-	padding: var(--space-5) var(--space-3) var(--space-5) max(var(--space-3), env(safe-area-inset-left));
+	/* Over the page while More is open (its sheet and scrim are in here). */
+	position: relative;
+	z-index: var(--layer-nav);
+	/* Its surface runs up through the shell's room at the top; the tabs stay below it. */
+	margin-top: calc(-1 * var(--kid-top));
+	padding: calc(var(--kid-top) + var(--space-5)) var(--space-3) var(--space-5)
+		max(var(--space-3), env(safe-area-inset-left));
 	background: var(--surface);
 	border-right: 1px solid var(--line);
 }
@@ -46,9 +60,74 @@
 	stroke-linecap: round;
 	stroke-linejoin: round;
 }
-/* Leaving: at the foot of the nav, away from the tabs. */
-.leaveTab {
+/* More: at the foot of the nav, away from the tabs (beside them on a phone). */
+.moreTab {
 	margin-top: auto;
+}
+.moreTab[aria-expanded='true'] {
+	background: var(--bg);
+	color: var(--text);
+	box-shadow: var(--shadow-sm);
+}
+/* The nav's surface again, over the scrim, so More dims the page and not the nav. */
+.kidNav::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background: var(--surface);
+}
+.moreScrim {
+	position: fixed;
+	inset: 0;
+	z-index: -2;
+	background: rgb(0 0 0 / 0.3); /* own: dims the page behind More, as in the grown-ups' bar */
+}
+/* More's menu, as tall as what's in it: beside the nav at its foot, by the More button; on a phone,
+   above the nav. A long list stops at the screen's height and scrolls. */
+.moreSheet {
+	position: absolute;
+	left: calc(100% + var(--space-2));
+	bottom: max(var(--space-5), env(safe-area-inset-bottom));
+	width: 14rem;
+	max-width: 60vw;
+	max-height: calc(100dvh - 2 * var(--space-5) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+	box-sizing: border-box;
+	padding: var(--space-2);
+	display: flex;
+	flex-direction: column;
+	overflow-y: auto;
+	background: var(--surface);
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow-lg);
+	animation: moreIn 0.2s ease-out;
+}
+.moreItem {
+	display: flex;
+	align-items: center;
+	gap: var(--space-5);
+	flex: none;
+	min-height: 3.5rem;
+	padding: 0 var(--space-3);
+	border-radius: var(--radius);
+	font-size: var(--text-lg);
+	font-weight: var(--weight-semibold);
+	text-align: left;
+}
+.moreItem svg {
+	width: 1.8rem;
+	height: 1.8rem;
+	flex: none;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.7;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+@keyframes moreIn {
+	from {
+		opacity: 0;
+	}
 }
 .kidTab[aria-current='page'] {
 	background: var(--c);
@@ -62,6 +141,7 @@
 	}
 	.kidNav {
 		order: 2;
+		margin-top: 0;
 		flex-direction: row;
 		justify-content: space-around;
 		gap: var(--space-2);
@@ -80,25 +160,61 @@
 		width: 2rem;
 		height: 2rem;
 	}
-	.leaveTab {
+	.moreTab {
 		margin-top: 0;
+	}
+	.moreSheet {
+		left: 0;
+		right: 0;
+		bottom: 100%;
+		width: auto;
+		max-width: none;
+		padding: var(--space-3) max(var(--space-4), env(safe-area-inset-right)) var(--space-3)
+			max(var(--space-4), env(safe-area-inset-left));
+		border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+		box-shadow: var(--shadow-lg);
 	}
 }
 
+/* Beside the nav (or over it, on a phone): the header, and the page scrolling under it. */
+.main {
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+.head {
+	flex: none;
+	position: relative;
+	/* Its shadow over the page, under the page's own dialogs. */
+	z-index: 1;
+	padding: 0 max(var(--space-5), env(safe-area-inset-right)) var(--space-3)
+		max(var(--space-5), env(safe-area-inset-left));
+	transition: box-shadow 0.15s ease;
+}
+.head:has(+ .page[data-scrolled]) {
+	box-shadow: var(--shadow-bar);
+}
+/* The kids' names dropped down from it: over everything on the page. */
+.head:has([role='menu']) {
+	z-index: var(--layer-sheet);
+}
 .page {
 	flex: 1;
 	min-width: 0;
 	min-height: 0;
 	overflow-y: auto;
 	box-sizing: border-box;
-	/* The top's room is the shell's (--top-room). */
-	padding: 0 max(var(--space-5), env(safe-area-inset-right)) var(--space-7)
+	/* The room above is the header's and the shell's (--kid-top). */
+	padding: var(--space-3) max(var(--space-5), env(safe-area-inset-right)) var(--space-7)
 		max(var(--space-5), env(safe-area-inset-left));
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-5);
 }
 /* Not the pop-ups (and their dimmed backdrop), which sit over the page at their own size. */
+.head > .top,
 .page > :not([role='dialog'], [role='presentation']) {
 	width: 100%;
 	/* 56rem, or on a big screen (where that's under 80% of it), 80% of the width, so it doesn't sit small in the middle. */
@@ -795,12 +911,24 @@ button.kidName {
 	}
 	.kidNav {
 		order: 0;
+		margin-top: calc(-1 * var(--kid-top));
 		flex-direction: column;
 		justify-content: flex-start;
 		border-top: none;
 		border-right: 1px solid var(--line);
 		padding-left: max(var(--space-3), env(safe-area-inset-left));
 		padding-right: var(--space-3);
+	}
+	.moreTab {
+		margin-top: auto;
+	}
+	.moreSheet {
+		left: calc(100% + var(--space-2));
+		right: auto;
+		bottom: max(var(--space-3), env(safe-area-inset-bottom));
+		width: 14rem;
+		padding: var(--space-2);
+		border-radius: var(--radius-lg);
 	}
 	/* The days' buttons share what room there is. */
 	.dayButton {
@@ -869,7 +997,7 @@ button.kidName {
 	}
 	.kidNav {
 		gap: var(--space-2);
-		padding-top: var(--space-3);
+		padding-top: var(--kid-top);
 		padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
 	}
 	.kidTab {

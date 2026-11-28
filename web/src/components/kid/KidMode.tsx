@@ -30,7 +30,7 @@ import type { Member, Task } from '../../lib/types';
 import { textOn } from '../../lib/color';
 import KidJars from '../rewards/KidJars';
 import KidToday from './KidToday';
-import { RewardsIcon, TasksIcon, TodayIcon } from '../nav/NavBar';
+import { MoreIcon, RewardsIcon, TasksIcon, TodayIcon } from '../nav/NavBar';
 import PottyCard from '../tasks/PottyCard';
 import { StarIcon } from '../ui/icons';
 import ErrorBoundary from '../ui/ErrorBoundary';
@@ -50,7 +50,7 @@ interface Props {
 	/** The kid it opens on (else the first). */
 	startWith?: string;
 	members: Member[];
-	/** The corner button was held: a grown-up wants out. */
+	/** Exit was tapped: a grown-up wants out. */
 	onLeave: () => void;
 	/** The kid's own device (not kid mode on a grown-up's): an older kid picks their colors here. */
 	ownDevice?: boolean;
@@ -83,7 +83,7 @@ const TABS: { id: KidTab; Icon: () => ReactNode; label: string }[] = [
  * Kid mode: one kid's world as big pictures (ages 2–6 first), with its own tabs. Today: their
  * calendar (more days as they grow). Tasks: their tasks and goals to tap, and today's stickers.
  * Learn (when it's on): the day's activity. Rewards: their stars and jars. No settings or anyone else's things. Tapping a done task again
- * unticks it, so nothing can go wrong. A grown-up taps the corner button (and types a PIN) to leave.
+ * unticks it, so nothing can go wrong. A grown-up taps More, then Exit (and types a PIN) to leave.
  */
 export default function KidMode({ today, kids, members, onLeave, askPin, startWith, ownDevice }: Props) {
 	const [pickedId, setPickedId] = useState(kids.find((k) => k.id === startWith)?.id ?? kids[0]?.id ?? null);
@@ -235,157 +235,164 @@ export default function KidMode({ today, kids, members, onLeave, askPin, startWi
 						Colors
 					</button>
 				)}
-				<LeaveButton onLeave={onLeave} inNav />
+				<MoreTab onLeave={onLeave} />
 			</nav>
 			{colorsOpen && <KidColors kid={kid} onClose={() => setColorsOpen(false)} />}
-			<main className={s.page} {...tapArea}>
-				{/* The time and date on the left; on the right, the stars they have to put in jars, and whose it
-				    is: their name, which opens the other kids (and on Learn, Both) to switch to. */}
-				<div className={s.top}>
-					<Clock />
-					<div className={s.who}>
-						{!bothOn && (
-							<span className={s.stars} aria-label={`${stars} ${stars === 1 ? 'star' : 'stars'}`}>
-								<StarIcon className={s.star} /> {stars}
-							</span>
-						)}
-						<KidPicker
-							kids={kids}
-							current={bothOn ? BOTH : kid.id}
-							both={tab === 'learn' && !!learning}
-							onPick={(id) => {
-								if (id === BOTH) return setTogether(true);
-								setPickedId(id);
-								setTogether(false);
-							}}
-						/>
+			<div className={s.main} {...tapArea}>
+				<header className={s.head}>
+					{/* The time and date on the left; on the right, the stars they have to put in jars, and whose it
+					    is: their name, which opens the other kids (and on Learn, Both) to switch to. It stays put: the page scrolls under it. */}
+					<div className={s.top}>
+						<Clock />
+						<div className={s.who}>
+							{!bothOn && (
+								<span className={s.stars} aria-label={`${stars} ${stars === 1 ? 'star' : 'stars'}`}>
+									<StarIcon className={s.star} /> {stars}
+								</span>
+							)}
+							<KidPicker
+								kids={kids}
+								current={bothOn ? BOTH : kid.id}
+								both={tab === 'learn' && !!learning}
+								onPick={(id) => {
+									if (id === BOTH) return setTogether(true);
+									setPickedId(id);
+									setTogether(false);
+								}}
+							/>
+						</div>
 					</div>
-				</div>
+				</header>
+				<main
+					className={s.page}
+					// Scrolled: the header casts a bar's shadow over what's gone under it.
+					onScroll={(e) => e.currentTarget.toggleAttribute('data-scrolled', e.currentTarget.scrollTop > 8)}
+				>
+					{/* Today and Learn each to themselves (the kids' look: a sprout and Let's try again), so a broken
+					    game or card leaves the rest of kid mode working. Another kid or tab starts fresh. */}
+					{tab === 'today' && (
+						<ErrorBoundary what="today" kind="kid" resetKey={kid.id}>
+							<KidToday today={today} kid={kid} />
+						</ErrorBoundary>
+					)}
 
-				{/* Today and Learn each to themselves (the kids' look: a sprout and Let's try again), so a broken
-				    game or card leaves the rest of kid mode working. Another kid or tab starts fresh. */}
-				{tab === 'today' && (
-					<ErrorBoundary what="today" kind="kid" resetKey={kid.id}>
-						<KidToday today={today} kid={kid} />
-					</ErrorBoundary>
-				)}
-
-				{tab === 'tasks' && daily}
-				{tab === 'tasks' && dueToday.length > 0 && (
-					// Pages to swipe between: daily tasks (morning to evening), then goals.
-					<TaskPages
-						kidId={kid.id}
-						hold={pottyOpen}
-						pages={[
-							{
-								label: 'Daily tasks',
-								tiles: dueToday
-									.filter((t) => t.required)
-									.sort(byTime)
-									.map(tile),
-							},
-							{ label: 'Goals', tiles: dueToday.filter((t) => !t.required).map(tile) },
-						]}
-					/>
-				)}
-				{tab === 'tasks' && dueToday.length === 0 && <p className={s.none}>Nothing to do today. Have fun! 🌈</p>}
-				{/* The potty chart, under the tasks: folded away until it's tapped open. */}
-				{tab === 'tasks' && chart && (
-					<section ref={pottyRef} className={s.pottyFold}>
-						{/* The header: tap it to open or close; open, a pencil edits the chart (asking for a PIN). */}
-						<div className={`${s.pottyHead} ${pottyOpen ? s.pottyHeadOpen : ''}`}>
-							<button
-								type="button"
-								className={s.pottyToggle}
-								aria-expanded={pottyOpen}
-								onClick={() => setPottyOpen(!pottyOpen)}
-							>
-								<span aria-hidden="true">🚽</span> Potty chart
-							</button>
-							{pottyOpen && (
+					{tab === 'tasks' && daily}
+					{tab === 'tasks' && dueToday.length > 0 && (
+						// Pages to swipe between: daily tasks (morning to evening), then goals.
+						<TaskPages
+							kidId={kid.id}
+							hold={pottyOpen}
+							pages={[
+								{
+									label: 'Daily tasks',
+									tiles: dueToday
+										.filter((t) => t.required)
+										.sort(byTime)
+										.map(tile),
+								},
+								{ label: 'Goals', tiles: dueToday.filter((t) => !t.required).map(tile) },
+							]}
+						/>
+					)}
+					{tab === 'tasks' && dueToday.length === 0 && <p className={s.none}>Nothing to do today. Have fun! 🌈</p>}
+					{/* The potty chart, under the tasks: folded away until it's tapped open. */}
+					{tab === 'tasks' && chart && (
+						<section ref={pottyRef} className={s.pottyFold}>
+							{/* The header: tap it to open or close; open, a pencil edits the chart (asking for a PIN). */}
+							<div className={`${s.pottyHead} ${pottyOpen ? s.pottyHeadOpen : ''}`}>
+								<button
+									type="button"
+									className={s.pottyToggle}
+									aria-expanded={pottyOpen}
+									onClick={() => setPottyOpen(!pottyOpen)}
+								>
+									<span aria-hidden="true">🚽</span> Potty chart
+								</button>
+								{pottyOpen && (
+									<button
+										type="button"
+										className={s.pottyIcon}
+										aria-label="Edit the potty chart"
+										onClick={() => setPottyEdit((n) => n + 1)}
+									>
+										<svg viewBox="0 0 24 24" aria-hidden="true">
+											<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
+										</svg>
+									</button>
+								)}
 								<button
 									type="button"
 									className={s.pottyIcon}
-									aria-label="Edit the potty chart"
-									onClick={() => setPottyEdit((n) => n + 1)}
+									aria-label={pottyOpen ? 'Close the potty chart' : 'Open the potty chart'}
+									onClick={() => setPottyOpen(!pottyOpen)}
 								>
-									<svg viewBox="0 0 24 24" aria-hidden="true">
-										<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
+									<svg className={s.pottyChevron} viewBox="0 0 24 24" aria-hidden="true">
+										<path d="M6 9l6 6 6-6" />
 									</svg>
 								</button>
+							</div>
+							{pottyOpen && (
+								<PottyCard
+									key={kid.id}
+									kid={kid}
+									chart={chart}
+									canEdit
+									attached
+									editAsked={pottyEdit}
+									askFirst={
+										askPin
+											? (then) => setAsking({ body: 'A grown-up types their PIN to change the potty chart.', then })
+											: undefined
+									}
+								/>
 							)}
-							<button
-								type="button"
-								className={s.pottyIcon}
-								aria-label={pottyOpen ? 'Close the potty chart' : 'Open the potty chart'}
-								onClick={() => setPottyOpen(!pottyOpen)}
-							>
-								<svg className={s.pottyChevron} viewBox="0 0 24 24" aria-hidden="true">
-									<path d="M6 9l6 6 6-6" />
-								</svg>
-							</button>
-						</div>
-						{pottyOpen && (
-							<PottyCard
-								key={kid.id}
-								kid={kid}
-								chart={chart}
-								canEdit
-								attached
-								editAsked={pottyEdit}
-								askFirst={
-									askPin
-										? (then) => setAsking({ body: 'A grown-up types their PIN to change the potty chart.', then })
-										: undefined
-								}
-							/>
-						)}
-					</section>
-				)}
+						</section>
+					)}
 
-				{tab === 'learn' && learning && (
-					<ErrorBoundary what="the games" kind="kid" resetKey={kid.id}>
-						<Suspense fallback={null}>
-							<LearnTab key={kid.id} kid={kid} today={today} learn={learning} together={bothOn} askPin={askPin} />
-						</Suspense>
-					</ErrorBoundary>
-				)}
+					{tab === 'learn' && learning && (
+						<ErrorBoundary what="the games" kind="kid" resetKey={kid.id}>
+							<Suspense fallback={null}>
+								<LearnTab key={kid.id} kid={kid} today={today} learn={learning} together={bothOn} askPin={askPin} />
+							</Suspense>
+						</ErrorBoundary>
+					)}
 
-				{tab === 'rewards' && (
-					<KidJars
-						big
-						kid={kid}
-						members={members}
-						today={today}
-						bucket={stars}
-						jars={jars.filter((j) => j.status !== 'earned' && j.memberIds.includes(kid.id))}
-						askFirst={
-							askPin && jarsFor !== kid.id
-								? (then) =>
-										setAsking({
-											body: 'A grown-up types their PIN to put stars in jars.',
-											then: () => {
-												setJarsFor(kid.id);
-												then();
-											},
-										})
-								: undefined
-						}
-					/>
-				)}
-				{asking && (
-					<GrownUpPin
-						title="Ask a grown-up"
-						body={asking.body}
-						okLabel="OK"
-						onClose={() => setAsking(null)}
-						onOk={() => {
-							asking.then();
-							setAsking(null);
-						}}
-					/>
-				)}
-			</main>
+					{tab === 'rewards' && (
+						<KidJars
+							big
+							kid={kid}
+							members={members}
+							today={today}
+							bucket={stars}
+							jars={jars.filter((j) => j.status !== 'earned' && j.memberIds.includes(kid.id))}
+							askFirst={
+								askPin && jarsFor !== kid.id
+									? (then) =>
+											setAsking({
+												body: 'A grown-up types their PIN to put stars in jars.',
+												then: () => {
+													setJarsFor(kid.id);
+													then();
+												},
+											})
+									: undefined
+							}
+						/>
+					)}
+					{asking && (
+						<GrownUpPin
+							title="Ask a grown-up"
+							body={asking.body}
+							okLabel="OK"
+							onClose={() => setAsking(null)}
+							onOk={() => {
+								asking.then();
+								setAsking(null);
+							}}
+						/>
+					)}
+				</main>
+			</div>
 		</div>
 	);
 }
@@ -510,23 +517,90 @@ function TaskPages({
 }
 
 /** The way out: it asks for a grown-up's PIN. Last in the nav, or (with no kids, so no nav) a small button. */
-function LeaveButton({ onLeave, inNav }: { onLeave: () => void; inNav?: boolean }) {
+function LeaveButton({ onLeave }: { onLeave: () => void }) {
 	return (
 		<button
 			type="button"
-			className={inNav ? `${s.kidTab} ${s.leaveTab}` : s.leave}
+			className={s.leave}
 			aria-label="Grown-ups: leave kid mode"
 			title="Grown-ups: leave kid mode"
 			onClick={onLeave}
 		>
-			<svg viewBox="0 0 24 24" aria-hidden="true">
-				{/* A door: its frame, the door standing ajar, and the knob. */}
-				<path d="M4 21h16M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17" />
-				<path d="M6 3.2l7 2.3v15.5" />
-				<circle cx="11" cy="12.5" r="0.9" fill="currentColor" stroke="none" />
-			</svg>
-			{inNav && 'Exit'}
+			<DoorIcon />
 		</button>
+	);
+}
+
+/** A door: its frame, the door standing ajar, and the knob. */
+const DoorIcon = () => (
+	<svg viewBox="0 0 24 24" aria-hidden="true">
+		<path d="M4 21h16M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17" />
+		<path d="M6 3.2l7 2.3v15.5" />
+		<circle cx="11" cy="12.5" r="0.9" fill="currentColor" stroke="none" />
+	</svg>
+);
+
+/**
+ * More, the nav's last button, as in the grown-ups' bar: it opens a menu beside the nav (above it, on a
+ * phone), as tall as what's in it: Exit, the grown-ups' way out. A tap outside it (another tab too), or Escape,
+ * closes it.
+ */
+function MoreTab({ onLeave }: { onLeave: () => void }) {
+	const [open, setOpen] = useState(false);
+	const button = useRef<HTMLButtonElement>(null);
+	const sheet = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		if (!open) return;
+		const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+		// Another tab, or the scrim.
+		const away = (e: MouseEvent) => {
+			const at = e.target as Node;
+			if (!button.current?.contains(at) && !sheet.current?.contains(at)) setOpen(false);
+		};
+		document.addEventListener('keydown', key);
+		document.addEventListener('click', away);
+		return () => {
+			document.removeEventListener('keydown', key);
+			document.removeEventListener('click', away);
+		};
+	}, [open]);
+	const toggle = (to: boolean) => {
+		feel('select');
+		setOpen(to);
+	};
+	return (
+		<>
+			<button
+				ref={button}
+				type="button"
+				className={`${s.kidTab} ${s.moreTab}`}
+				aria-haspopup="dialog"
+				aria-expanded={open}
+				onClick={() => toggle(!open)}
+			>
+				<MoreIcon />
+				More
+			</button>
+			{open && (
+				<>
+					<div className={s.moreScrim} role="presentation" onClick={() => feel('select')} />
+					<div ref={sheet} className={s.moreSheet} role="dialog" aria-label="More">
+						<button
+							type="button"
+							className={s.moreItem}
+							aria-label="Exit (grown-ups: leave kid mode)"
+							onClick={() => {
+								toggle(false);
+								onLeave();
+							}}
+						>
+							<DoorIcon />
+							Exit
+						</button>
+					</div>
+				</>
+			)}
+		</>
 	);
 }
 
