@@ -188,9 +188,20 @@ export default function SharedRecipe({ household, secret }: { household: string;
 								Ask whoever’s cooking for it: it’s on their screen once they start cooking together.
 							</p>
 							{problem && <Problem message={problem} />}
-							<Button variant="primary" type="submit" disabled={joining || !code.trim()}>
-								{joining ? 'Joining…' : 'Cook along'}
-							</Button>
+							{/* Changed their mind: Cancel folds it away again (Have a code? brings it back). */}
+							<div className={s.codeButtons}>
+								<Button
+									onClick={() => {
+										setAsking(false);
+										setProblem(null);
+									}}
+								>
+									Cancel
+								</Button>
+								<Button variant="primary" type="submit" disabled={joining || !code.trim()}>
+									{joining ? 'Joining…' : 'Cook along'}
+								</Button>
+							</div>
 						</form>
 					)}
 				</div>

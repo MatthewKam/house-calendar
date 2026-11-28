@@ -1706,6 +1706,14 @@ button.ideaSearch {
 .alongName button {
 	min-height: 3rem;
 }
+/* A read-only link's code box (SharedRecipe.tsx): Cancel, then Cook along, sharing the row. */
+.codeButtons {
+	display: flex;
+	gap: var(--space-2);
+}
+.codeButtons > button:last-child {
+	flex: 1;
+}
 /* Cooking together: who's done an ingredient or a step, their dots at the end of its row. */
 .doneBy {
 	flex: none;
