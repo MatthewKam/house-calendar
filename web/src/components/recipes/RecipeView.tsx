@@ -262,13 +262,20 @@ export default function RecipeView({
 		}
 	}
 	/** The cooking's code, copied to send or read out. */
+	// Said just under the code for a couple of seconds, then gone.
+	const [codeSaid, setCodeSaid] = useState<string | null>(null);
+	const codeSaidTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+	useEffect(() => () => clearTimeout(codeSaidTimer.current), []);
 	async function copyCode(code: string) {
+		let words = 'Copied the code.';
 		try {
 			await navigator.clipboard.writeText(code);
-			setSaid('Copied the code.');
 		} catch {
-			setSaid(`The code is ${codeWords(code)}.`);
+			words = 'Couldn’t copy it: read it out instead.';
 		}
+		setCodeSaid(words);
+		clearTimeout(codeSaidTimer.current);
+		codeSaidTimer.current = setTimeout(() => setCodeSaid(null), 2_000);
 	}
 	/** Cooking, from the start: the checklist and steps clear, and the timers go. */
 	const startCooking = () => {
@@ -700,6 +707,11 @@ export default function RecipeView({
 													</Button>
 												)}
 											</div>
+											{codeSaid && (
+												<p className={s.codeSaid} role="status">
+													✓ {codeSaid}
+												</p>
+											)}
 											<div className={s.cookTogether}>
 												<span className={s.hint}>Works until {untilWords(room.until)}</span>
 												{/* Access time (two days from the start, unless changed) and ending it: a grown-up's. */}
