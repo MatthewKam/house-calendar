@@ -1,20 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { BackButton } from '../ui/BackButton';
 import type { Page } from '../nav/NavBar';
-import { useMutationState } from '@tanstack/react-query';
 import {
 	useAddToGroceries,
 	useAuthStatus,
 	useCookActions,
 	useCookRoom,
 	useCookTogether,
-	useLiveRecipeShopping,
 	useMealActions,
 	useMeals,
 	useMembers,
 	useRecipeActions,
-	useRecipeShopping,
-	useRecipeShoppingActions,
 	useRecipes,
 } from '../../lib/queries';
 import {
@@ -28,7 +24,7 @@ import {
 	toJpeg,
 } from '../../lib/recipes';
 import { dayWord, mealLabel } from '../../lib/meals';
-import { dayKey, timeLabel } from '../../lib/dates';
+import { dayKey } from '../../lib/dates';
 import { cookBase, cookId, cookLink, untilWords } from '../../lib/cook';
 import { api } from '../../lib/api';
 import { progressOf, saveProgress } from '../../lib/recipeProgress';
@@ -39,8 +35,6 @@ import type { MealPlan, Member, Recipe } from '../../lib/types';
 import { PHONE, PHONE_SIDEWAYS, TOUCH, useMediaQuery } from '../../lib/useMediaQuery';
 import { useWakeLock } from '../../lib/useWakeLock';
 import Sheet from '../ui/Sheet';
-import Problem from '../ui/Problem';
-import { ShoppingButton, TickedBy } from '../ui/ShoppingTogether';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import CookingBar from './CookingBar';
 import { CookingWith, DoneBy } from './CookingWith';
@@ -80,8 +74,7 @@ function asText(r: Recipe) {
 
 /**
  * A recipe, in two states. Planning (as it opens): the ingredients are a checklist of what you have, and
- * the rest go on the Groceries list in a tap; or, shopping together, of what's in the basket, ticked on
- * each shopper's phone at once (server/recipeShopping.ts). Cooking (Start cooking): a timer counts up, timers can be
+ * the rest go on the Groceries list in a tap (shopping together is on the list, not here). Cooking (Start cooking): a timer counts up, timers can be
  * set, the checklist clears to tick off what's prepped or gathered, steps grey out as they're done, and it fills the screen.
  * Big screens: ingredients and steps side by side; phones: one or the other. Sections with nothing in
  * them aren't shown. The screen stays on while it's open.
@@ -246,25 +239,7 @@ export default function RecipeView({
 	};
 	const [ending, setEnding] = useState(false);
 
-	// Shopping together from it: the ticks are shared with the other phones, in place of this one's own.
-	const me = auth?.signedIn ? auth.memberId : null;
-	const shoppingQuery = useRecipeShopping(r.id);
-	const shoppers = shoppingQuery.data?.shopping ?? [];
-	const shoppingHere = shoppers.includes(me);
-	useLiveRecipeShopping(r.id, shoppingHere);
-	const shop = useRecipeShoppingActions(r.id);
-	const tickedBy = new Map((shoppingHere ? (shoppingQuery.data?.ticks ?? []) : []).map((t) => [t.index, t.by]));
-	// Ticks of this phone's on their way to the others.
-	const savingTicks = new Set(
-		useMutationState({
-			filters: { mutationKey: ['recipe-shopping', r.id], status: 'pending' },
-			select: (m) => (m.state.variables as { index?: unknown } | undefined)?.index,
-		}),
-	);
-	const unsynced =
-		shoppingHere &&
-		(shoppingQuery.fetchStatus === 'paused' || shoppingQuery.errorUpdatedAt > shoppingQuery.dataUpdatedAt);
-	const inHand = shoppingHere ? [...tickedBy.keys()] : have;
+	const inHand = have;
 
 	const cooking = cookingSince !== null;
 	const ticked = cooking ? prepped : inHand;
@@ -317,37 +292,7 @@ export default function RecipeView({
 					))}
 				</Select>
 			</div>
-			{!cooking && (
-				<div className={s.shopRow}>
-					<ShoppingButton
-						shopping={shoppers}
-						me={me}
-						members={people}
-						onChange={(on) =>
-							shop.shopping.mutate(on, {
-								// What was ticked here as in the house comes along, shared.
-								onSuccess: (state) => {
-									if (!on) return;
-									const shared = new Set(state.ticks.map((t) => t.index));
-									for (const n of have) if (!shared.has(n)) shop.tick.mutate({ index: n, done: true, by: me });
-								},
-							})
-						}
-					/>
-				</div>
-			)}
-			{!cooking && unsynced && (
-				<Problem
-					message={`📶 Not synced since ${timeLabel(new Date(shoppingQuery.dataUpdatedAt))}: ticks from other phones won’t show until the signal’s back.`}
-				/>
-			)}
-			<p className={s.hint}>
-				{cooking
-					? 'Tick each one once it’s prepped or out.'
-					: shoppingHere
-						? 'Tick what’s in the basket. It shows on the other phones too.'
-						: 'Tick what you have.'}
-			</p>
+			<p className={s.hint}>{cooking ? 'Tick each one once it’s prepped or out.' : 'Tick what you have.'}</p>
 			{groups.map((g) => (
 				<div key={g ?? ''} className={s.group}>
 					{g && <h4>{g}</h4>}
@@ -361,18 +306,11 @@ export default function RecipeView({
 											checked={ticked.includes(n)}
 											onChange={() => {
 												feel(ticked.includes(n) ? 'select' : 'done');
-												if (!cooking && shoppingHere) shop.tick.mutate({ index: n, done: !ticked.includes(n), by: me });
-												else setTicked(toggle(ticked, n));
+												setTicked(toggle(ticked, n));
 												setSent(null);
 											}}
 										/>
 										<span>{ingredientLine(i, scale)}</span>
-										{!cooking && savingTicks.has(n) && (
-											<span className={s.hint} title="Saving…">
-												↻
-											</span>
-										)}
-										{!cooking && tickedBy.get(n) && <TickedBy by={tickedBy.get(n)!} members={people} />}
 										{cooking && <DoneBy people={everyone} done={(p) => p.progress.prepped.includes(n)} />}
 										{flaggedRows.has(n) && (
 											<span className={s.allergyMark} title="Someone's allergy">
@@ -723,46 +661,6 @@ export default function RecipeView({
 					{(!phone || tab === 'steps' || !ingredients) && steps}
 				</div>
 
-				{/* Everyone's stars, and the family's average. */}
-				{people.length > 0 && (
-					<section className={s.part} aria-label="Ratings">
-						<h3 className={s.sectionHead}>
-							Ratings
-							{r.rating !== null && <span className={s.ratingBadge}>★ {r.rating} family average</span>}
-						</h3>
-						<ul className={s.ratings}>
-							{people.map((m) => {
-								const mine = r.ratings.find((x) => x.memberId === m.id)?.stars ?? 0;
-								const can = canRate(m);
-								return (
-									<li key={m.id} className={s.ratingRow}>
-										<span className={s.ratingName}>
-											<span className={s.ratingDot} style={{ background: m.color }} aria-hidden="true" />
-											{m.name}
-										</span>
-										<span className={s.stars} role="radiogroup" aria-label={`${m.name}'s rating`}>
-											{[1, 2, 3, 4, 5].map((n) => (
-												<button
-													key={n}
-													type="button"
-													role="radio"
-													aria-checked={mine === n}
-													aria-label={`${n} ${n === 1 ? 'star' : 'stars'}`}
-													className={n <= mine ? s.starOn : s.star}
-													disabled={!can}
-													// The same star again takes it back.
-													onClick={() => rate.mutate({ id: r.id, memberId: m.id, stars: mine === n ? null : n })}
-												>
-													★
-												</button>
-											))}
-										</span>
-									</li>
-								);
-							})}
-						</ul>
-					</section>
-				)}
 				{r.notes && (
 					<section className={s.part} aria-label="Notes">
 						<h3 className={s.sectionHead}>Notes</h3>
@@ -844,6 +742,46 @@ export default function RecipeView({
 					</a>
 				)}
 
+				{/* Everyone's stars, and the family's average: last, after cooking it. */}
+				{people.length > 0 && (
+					<section className={s.part} aria-label="Ratings">
+						<h3 className={s.sectionHead}>
+							Ratings
+							{r.rating !== null && <span className={s.ratingBadge}>★ {r.rating} family average</span>}
+						</h3>
+						<ul className={s.ratings}>
+							{people.map((m) => {
+								const mine = r.ratings.find((x) => x.memberId === m.id)?.stars ?? 0;
+								const can = canRate(m);
+								return (
+									<li key={m.id} className={s.ratingRow}>
+										<span className={s.ratingName}>
+											<span className={s.ratingDot} style={{ background: m.color }} aria-hidden="true" />
+											{m.name}
+										</span>
+										<span className={s.stars} role="radiogroup" aria-label={`${m.name}'s rating`}>
+											{[1, 2, 3, 4, 5].map((n) => (
+												<button
+													key={n}
+													type="button"
+													role="radio"
+													aria-checked={mine === n}
+													aria-label={`${n} ${n === 1 ? 'star' : 'stars'}`}
+													className={n <= mine ? s.starOn : s.star}
+													disabled={!can}
+													// The same star again takes it back.
+													onClick={() => rate.mutate({ id: r.id, memberId: m.id, stars: mine === n ? null : n })}
+												>
+													★
+												</button>
+											))}
+										</span>
+									</li>
+								);
+							})}
+						</ul>
+					</section>
+				)}
 				<div className={sheet.actions}>
 					{parent && (
 						<Button variant="danger" onClick={() => setDeleting(true)}>

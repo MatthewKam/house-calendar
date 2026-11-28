@@ -1559,11 +1559,6 @@ button.ideaSearch {
 	font-size: var(--text-sm);
 	text-align: center;
 }
-/* Shopping together from a recipe: the button, under the Ingredients heading. */
-.shopRow {
-	display: flex;
-	margin-top: var(--space-2);
-}
 /* Cooking together: the others cooking along, a line each (CookingWith.tsx). */
 .cookingWith {
 	list-style: none;
