@@ -1,4 +1,5 @@
 import type { Ingredient, Meal, Recipe } from './types';
+import type { RecipeFields } from '../../../shared/recipes.ts';
 
 // Recipes: amounts as a cook writes them (1 ½ cups, scaled ×½ or ×2), ingredient lines typed back
 // into amounts, minutes in words, and pictures made ready to keep (JPEG, the dish cut out for the cover).
@@ -11,6 +12,26 @@ const FRACTIONS: [number, string][] = [
 	[2 / 3, '⅔'],
 	[3 / 4, '¾'],
 ];
+
+/**
+ * The recipe as text, to send (the phone's own share sheet) or save (a read-only link's Save as text):
+ * name, time, ingredients, steps, notes and where it's from.
+ */
+export function recipeText(r: RecipeFields) {
+	const lines = [r.title];
+	if (r.totalMinutes) lines.push(`${minutesText(r.totalMinutes)}${r.servings ? ` · serves ${r.servings}` : ''}`);
+	lines.push('', 'Ingredients');
+	let group: string | null = null;
+	for (const i of r.ingredients) {
+		if (i.group && i.group !== group) lines.push(`${i.group}:`);
+		group = i.group;
+		lines.push(`- ${ingredientLine(i)}`);
+	}
+	lines.push('', 'Steps', ...r.steps.map((step, n) => `${n + 1}. ${step}`));
+	if (r.notes) lines.push('', r.notes);
+	if (r.sourceUrl) lines.push('', r.sourceUrl);
+	return lines.join('\n');
+}
 
 /** 1.5 → "1 ½", 0.333 → "⅓", 2.4 → "2.4": the nearest kitchen fraction when it's close, else a short decimal. */
 export function amountText(n: number) {

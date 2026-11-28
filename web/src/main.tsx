@@ -10,6 +10,7 @@ import { keys } from './lib/queries';
 import { api, problemText } from './lib/api';
 import { isApp, linksInSheet, openTappedAlerts, loadSession, syncPhoneCalendars } from './lib/native';
 import CookAlong from './components/recipes/CookAlong';
+import SharedRecipe from './components/recipes/SharedRecipe';
 import { watchCrashes } from './lib/crashes';
 import { feel } from './lib/haptics';
 
@@ -68,6 +69,8 @@ document.addEventListener('visibilitychange', () => document.visibilityState ===
 
 // A Cooking together link (server/cook.ts): its own page, open to anyone with it, no signing in.
 const cookPage = /^\/cook\/([0-9a-f-]{36})\/([A-Za-z0-9_-]{32})\/?$/.exec(location.pathname);
+// A recipe's read-only link (server/recipeShare.ts): the same, the recipe to read (and cook along with a code).
+const recipePage = /^\/recipe\/([0-9a-f-]{36})\/([A-Za-z0-9_-]{32})\/?$/.exec(location.pathname);
 
 // The admin page (components/admin), at /admin: its own page, loaded only there. The server answers it only
 // for the admin; anyone else sees "Nothing here".
@@ -76,7 +79,7 @@ const AdminPage = lazy(() => import('./components/admin/AdminPage'));
 
 // Google and iCloud are read again each time Sprig opens or comes back into view, so a change made in
 // their own apps shows straight away rather than at the next 5-minute pass (the server keeps it to one
-// every 30 seconds). Not on a Cooking together page, which has no sign-in.
+// every 30 seconds). Not on a Cooking together page or a recipe's link, which have no sign-in.
 const syncAccounts = () =>
 	void api.syncNow().then(
 		() => {
@@ -86,7 +89,7 @@ const syncAccounts = () =>
 		},
 		() => {},
 	);
-if (!cookPage && !adminPage) {
+if (!cookPage && !recipePage && !adminPage) {
 	syncAccounts();
 	document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && syncAccounts());
 }
@@ -110,6 +113,8 @@ createRoot(document.getElementById('app')!).render(
 					</Suspense>
 				) : cookPage ? (
 					<CookAlong household={cookPage[1]} secret={cookPage[2]} />
+				) : recipePage ? (
+					<SharedRecipe household={recipePage[1]} secret={recipePage[2]} />
 				) : (
 					<AuthGate>
 						<App />

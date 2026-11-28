@@ -1634,6 +1634,20 @@ button.ideaSearch {
 	gap: var(--space-2) var(--space-3);
 	font-size: var(--text-sm);
 }
+/* Its code: big enough to read out, in two halves (482 913), with a copy button beside it. */
+.cookCode {
+	font-size: var(--text-lg);
+	font-variant-numeric: tabular-nums;
+	letter-spacing: 0.06em;
+}
+.copyCode svg {
+	width: 1.1rem;
+	height: 1.1rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linejoin: round;
+}
 /* A Cooking together link's page (CookAlong.tsx): a recipe on its own, laid out as one opened in the
    app (.view), in a column that scrolls by itself (the app's page doesn't). */
 .alongPage {
@@ -1712,4 +1726,43 @@ button.ideaSearch {
 .ahead > div {
 	flex-direction: column;
 	align-items: stretch;
+}
+
+/* A recipe's read-only link (SharedRecipe.tsx): the recipe as on the cook-along page, but nothing to tick. */
+.sharedActions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+}
+.sharedList {
+	margin: 0;
+	padding-left: var(--space-5);
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+}
+.sharedColumns {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-6);
+}
+@media (min-width: 701px) {
+	.sharedColumns {
+		display: grid;
+		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+		align-items: start;
+	}
+}
+p.step {
+	margin: 0;
+}
+/* Printed: the recipe on paper, all of it (not just what fits the screen), without the buttons. */
+@media print {
+	.alongPage {
+		position: static;
+		overflow: visible;
+	}
+	.noPrint {
+		display: none !important;
+	}
 }

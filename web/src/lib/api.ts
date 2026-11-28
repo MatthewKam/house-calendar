@@ -74,6 +74,7 @@ import type { SpecialReminder, SpecialReminderNew } from '../../../shared/specia
 import type { DayPlans, DayTick } from '../../../shared/dayPlans.ts';
 import type { LiveRecipeShopping, RecipeShopping } from '../../../shared/shopping.ts';
 import type { CookAlong, CookMe, CookRoom, CookStatus, LiveCook } from '../../../shared/cook.ts';
+import type { RecipeShare, ShareJoined, SharedRecipe } from '../../../shared/share.ts';
 import type { Phone } from '../../../shared/calendars.ts';
 import { SERVER, authHeaders, forgetSession, isApp, keepSession, mediaUrl } from './native';
 
@@ -459,6 +460,11 @@ export const api = {
 	cookMe: (base: string, me: CookMe) => call<CookStatus>('PUT', `${base}/me`, me),
 	cookLive: (base: string, stamp: string | null, signal: AbortSignal) =>
 		call<LiveCook>('GET', `${base}/live${stamp ? `?stamp=${stamp}` : ''}`, undefined, { signal }),
+	/** A recipe's read-only link (server/recipeShare.ts): the one that shows now, or a new one for a week. */
+	shareRecipe: (id: string) => call<{ share: RecipeShare }>('POST', `/api/recipes/${id}/share`),
+	/** The link's side (base: lib/share.ts shareBase): the recipe, and the cooking's code swapped for the cooking. */
+	sharedRecipe: (base: string) => call<SharedRecipe>('GET', base),
+	joinShared: (base: string, code: string) => call<ShareJoined>('POST', `${base}/join`, { code }),
 	recipeShopping: (id: string) => call<RecipeShopping>('GET', `/api/recipes/${id}/shopping`),
 	setRecipeShopping: (id: string, on: boolean) => call<RecipeShopping>('PUT', `/api/recipes/${id}/shopping`, { on }),
 	tickIngredient: (id: string, index: number, done: boolean) =>

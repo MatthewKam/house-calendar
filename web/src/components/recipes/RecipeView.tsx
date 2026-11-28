@@ -20,12 +20,15 @@ import {
 	ingredientLine,
 	mealPicture,
 	minutesText,
+	recipeText,
 	tagEmoji,
 	toJpeg,
 } from '../../lib/recipes';
 import { dayWord, mealLabel } from '../../lib/meals';
 import { dayKey } from '../../lib/dates';
-import { cookBase, cookId, cookLink, untilWords } from '../../lib/cook';
+import { cookBase, cookId, untilWords } from '../../lib/cook';
+import { codeWords, recipeLink } from '../../lib/share';
+import type { RecipeShare } from '../../../../shared/share.ts';
 import { api } from '../../lib/api';
 import { progressOf, saveProgress } from '../../lib/recipeProgress';
 import type { CookProgress, CookTimer } from '../../../../shared/cook.ts';
@@ -54,23 +57,6 @@ import { Select, TextArea } from '../ui/Field';
 
 /** How many times the recipe: for a smaller meal, or a crowd. */
 const SCALES = [0.5, 1, 2, 4, 6, 8];
-
-/** The recipe as text to send (the phone's own share sheet): name, time, ingredients, steps, notes. */
-function asText(r: Recipe) {
-	const lines = [r.title];
-	if (r.totalMinutes) lines.push(`${minutesText(r.totalMinutes)}${r.servings ? ` · serves ${r.servings}` : ''}`);
-	lines.push('', 'Ingredients');
-	let group: string | null = null;
-	for (const i of r.ingredients) {
-		if (i.group && i.group !== group) lines.push(`${i.group}:`);
-		group = i.group;
-		lines.push(`- ${ingredientLine(i)}`);
-	}
-	lines.push('', 'Steps', ...r.steps.map((step, n) => `${n + 1}. ${step}`));
-	if (r.notes) lines.push('', r.notes);
-	if (r.sourceUrl) lines.push('', r.sourceUrl);
-	return lines.join('\n');
-}
 
 /**
  * A recipe, in two states. Planning (as it opens): the ingredients are a checklist of what you have, and
@@ -237,34 +223,52 @@ export default function RecipeView({
 		setTimers(was.timers);
 		setJoined(true);
 	}, [room, mine]);
-	/** The link, sent with the phone's own share sheet (or copied). */
-	async function shareLink(secret: string) {
-		if (!household) return;
-		const url = cookLink(household, secret);
+	// The recipe's read-only link (server/recipeShare.ts): a grown-up's device sends it (not a kid's).
+	// Asked for as the share menu opens, or cooking together starts, so it's ready by the tap that sends
+	// it (Safari only opens the share sheet straight from a tap).
+	const canSendLink = canCookTogether;
+	const [link, setLink] = useState<RecipeShare | null>(null);
+	const asking = useRef<Promise<RecipeShare | null> | null>(null);
+	const getLink = () =>
+		link && link.until > Date.now()
+			? Promise.resolve(link)
+			: (asking.current ??= api.shareRecipe(r.id).then(
+					({ share }) => {
+						setLink(share);
+						asking.current = null;
+						return share;
+					},
+					() => {
+						asking.current = null;
+						return null;
+					},
+				));
+	/** The link sent with the phone's own share sheet (or copied); with the cooking's code, it opens filled in. */
+	async function sendRecipeLink(code?: string) {
+		const share = await getLink();
+		if (!share || !household) {
+			setSaid('Couldn’t make the link. Try again in a moment.');
+			return;
+		}
+		const url = recipeLink(household, share.secret, code);
 		try {
-			if (navigator.share) await navigator.share({ title: `Cook ${r.title} with me`, url });
+			if (navigator.share) await navigator.share({ title: r.title, url });
 			else {
 				await navigator.clipboard.writeText(url);
-				setSaid('Copied the link. Send it to whoever’s cooking along.');
+				setSaid(code ? 'Copied the link, code and all. Send it to whoever’s cooking along.' : 'Copied the link.');
 			}
 		} catch {
 			// Closed the share sheet: nothing to say.
 		}
 	}
-	// A link to cook with me: the one under way (joining it), or a new one (a grown-up's, as Cook together).
-	const canSendCookLink = canCookTogether && (!!room || parent);
-	function sendCookLink() {
-		if (room) {
-			setJoined(true);
-			void shareLink(room.secret);
-			return;
+	/** The cooking's code, copied to send or read out. */
+	async function copyCode(code: string) {
+		try {
+			await navigator.clipboard.writeText(code);
+			setSaid('Copied the code.');
+		} catch {
+			setSaid(`The code is ${codeWords(code)}.`);
 		}
-		cookActions.start.mutate(undefined, {
-			onSuccess: ({ room: made }) => {
-				setJoined(true);
-				void shareLink(made.secret);
-			},
-		});
 	}
 	/** Cooking, from the start: the checklist and steps clear, and the timers go. */
 	const startCooking = () => {
@@ -290,7 +294,7 @@ export default function RecipeView({
 	const toggle = (list: number[], n: number) => (list.includes(n) ? list.filter((x) => x !== n) : [...list, n]);
 
 	async function share() {
-		const text = asText(r);
+		const text = recipeText(r);
 		try {
 			if (navigator.share) await navigator.share({ title: r.title, text });
 			else {
@@ -445,56 +449,68 @@ export default function RecipeView({
 						<h2 className={sheet.heading}>{r.title}</h2>
 					</div>
 					<span className={sheet.spacer} />
-					{/* Share: a menu under it, of the recipe as text or a link to cook it along with you (only the
-					    text, where no link can be sent: it goes straight away). */}
-					<span className={s.shareMenu} ref={shareMenu}>
-						<button
-							type="button"
-							className={s.iconButton}
-							onClick={() => (canSendCookLink ? setSharing(!sharing) : void share())}
-							aria-label="Share the recipe"
-							aria-haspopup={canSendCookLink ? 'menu' : undefined}
-							aria-expanded={canSendCookLink ? sharing : undefined}
-						>
-							<svg viewBox="0 0 24 24" aria-hidden="true">
-								{/* A box with an arrow up out of it. */}
-								<path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" />
-							</svg>
-						</button>
-						{sharing && (
-							<span className={s.shareChoices} role="menu" aria-label="Share">
-								<button
-									type="button"
-									role="menuitem"
-									onClick={() => {
-										setSharing(false);
-										void share();
-									}}
-								>
-									<span aria-hidden="true">📝</span>
-									<span>
-										The recipe as text
-										<small>Ingredients and steps, to paste or keep</small>
-									</span>
-								</button>
-								<button
-									type="button"
-									role="menuitem"
-									disabled={cookActions.start.isPending}
-									onClick={() => {
-										setSharing(false);
-										sendCookLink();
-									}}
-								>
-									<span aria-hidden="true">👩‍🍳</span>
-									<span>
-										A link to cook with me
-										<small>They follow along on their phone</small>
-									</span>
-								</button>
-							</span>
-						)}
-					</span>
+					{/* Share: a menu under it. Not cooking: the recipe as text, or a link to it (just the text, where no
+					    link can be sent: it goes straight away). Cooking: only the link, with the code in it once
+					    cooking together's going. (A kid's device, cooking: nothing to share.) */}
+					{(!cooking || canSendLink) && (
+						<span className={s.shareMenu} ref={shareMenu}>
+							<button
+								type="button"
+								className={s.iconButton}
+								onClick={() => {
+									if (!canSendLink) return void share();
+									if (!sharing) void getLink();
+									setSharing(!sharing);
+								}}
+								aria-label="Share the recipe"
+								aria-haspopup={canSendLink ? 'menu' : undefined}
+								aria-expanded={canSendLink ? sharing : undefined}
+							>
+								<svg viewBox="0 0 24 24" aria-hidden="true">
+									{/* A box with an arrow up out of it. */}
+									<path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" />
+								</svg>
+							</button>
+							{sharing && (
+								<span className={s.shareChoices} role="menu" aria-label="Share">
+									{!cooking && (
+										<button
+											type="button"
+											role="menuitem"
+											onClick={() => {
+												setSharing(false);
+												void share();
+											}}
+										>
+											<span aria-hidden="true">📝</span>
+											<span>
+												The recipe as text
+												<small>Ingredients and steps, to paste or keep</small>
+											</span>
+										</button>
+									)}
+									<button
+										type="button"
+										role="menuitem"
+										onClick={() => {
+											setSharing(false);
+											void sendRecipeLink(cooking && room ? room.code : undefined);
+										}}
+									>
+										<span aria-hidden="true">🔗</span>
+										<span>
+											{cooking ? 'Send recipe link' : 'A link to the recipe'}
+											<small>
+												{cooking && room
+													? 'With the code, to cook along with you'
+													: 'To read it, for a week; to cook along, they’ll need a code'}
+											</small>
+										</span>
+									</button>
+								</span>
+							)}
+						</span>
+					)}
 					<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
 				</header>
 
@@ -629,7 +645,7 @@ export default function RecipeView({
 									onTimers={setTimers}
 									onDone={() => setFinished(Math.max(1, Math.round((Date.now() - cookingSince) / 60_000)))}
 								/>
-								{/* Cooking together: the link, how long it lasts, ending it, and the others. */}
+								{/* Cooking together: its code (copied, or in the link sent), its access time, ending it, and the others. */}
 								{canCookTogether &&
 									(!room ? (
 										// Starting one is a grown-up's (cooking needs one); anyone can join one under way.
@@ -637,13 +653,13 @@ export default function RecipeView({
 											<Button
 												size="sm"
 												icon="👩‍🍳"
-
 												disabled={cookActions.start.isPending}
 												onClick={() =>
 													cookActions.start.mutate(undefined, {
-														onSuccess: ({ room: made }) => {
+														onSuccess: () => {
 															setJoined(true);
-															void shareLink(made.secret);
+															// Ready for Send the link.
+															void getLink();
 														},
 													})
 												}
@@ -654,9 +670,28 @@ export default function RecipeView({
 									) : (
 										<>
 											<div className={s.cookTogether}>
-												<span>👩‍🍳 Cooking together until {untilWords(room.until)}</span>
+												<span>
+													👩‍🍳 Cook-along code <b className={s.cookCode}>{codeWords(room.code)}</b>
+												</span>
+												<IconButton
+													label="Copy the code"
+													size="sm"
+													className={s.copyCode}
+													icon={
+														<svg viewBox="0 0 24 24">
+															{/* Two pages, one over the other. */}
+															<path d="M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+														</svg>
+													}
+													onClick={() => void copyCode(room.code)}
+												/>
 												{joined ? (
-													<Button size="sm" onClick={() => void shareLink(room.secret)}>
+													<Button
+														variant="link"
+														size="sm"
+														className={s.textLink}
+														onClick={() => void sendRecipeLink(room.code)}
+													>
 														Send the link
 													</Button>
 												) : (
@@ -664,6 +699,9 @@ export default function RecipeView({
 														Join
 													</Button>
 												)}
+											</div>
+											<div className={s.cookTogether}>
+												<span className={s.hint}>Works until {untilWords(room.until)}</span>
 												{/* Access time (two days from the start, unless changed) and ending it: a grown-up's. */}
 												{parent && (
 													<>

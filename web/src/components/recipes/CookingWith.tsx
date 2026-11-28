@@ -12,17 +12,25 @@ export function CookingWith({
 	others,
 	steps,
 	ingredients,
+	canSend = true,
 }: {
 	others: CookPerson[];
 	steps: number;
 	ingredients: number;
+	/** Whoever started it, who has the link and code to send (not someone cooking along from them). */
+	canSend?: boolean;
 }) {
 	const [now, setNow] = useState(Date.now());
 	useEffect(() => {
 		const tick = setInterval(() => setNow(Date.now()), 1000);
 		return () => clearInterval(tick);
 	}, []);
-	if (!others.length) return <p className={s.hint}>No one else yet. Send the link, and they’ll show here.</p>;
+	if (!others.length)
+		return (
+			<p className={s.hint}>
+				{canSend ? 'No one else yet. Send the link or the code, and they’ll show here.' : 'No one else yet.'}
+			</p>
+		);
 	return (
 		<ul className={s.cookingWith} aria-label="Cooking along">
 			{others.map((p) => (
