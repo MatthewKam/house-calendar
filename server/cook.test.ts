@@ -44,18 +44,21 @@ function setup() {
 }
 
 describe('cooking together', () => {
-	it('makes a link for a day, keeps each person’s own progress, and ends', async () => {
+	it('starts for two days with a six-digit code, keeps each person’s own progress, and ends', async () => {
 		const { app, call, as } = setup();
 		const recipe = (await call('POST', '/api/recipes', { recipe: SOUP, images: [PICTURE], cover: 0 })).body;
 		expect((await call('GET', `/api/recipes/${recipe.id}/cook`)).body).toEqual({ room: null });
 
 		const made = await call('POST', `/api/recipes/${recipe.id}/cook`);
 		expect(made.status).toBe(201);
-		const { secret, until } = made.body.room;
+		const { secret, until, code } = made.body.room;
 		expect(secret).toMatch(/^[A-Za-z0-9_-]{32}$/);
-		expect(until - Date.now()).toBeGreaterThan(23.9 * 3_600_000);
-		// Asked again: the same link.
-		expect((await call('POST', `/api/recipes/${recipe.id}/cook`)).body.room.secret).toBe(secret);
+		expect(code).toMatch(/^\d{6}$/);
+		expect(until - Date.now()).toBeGreaterThan(47.9 * 3_600_000);
+		expect(until - Date.now()).toBeLessThanOrEqual(48 * 3_600_000);
+		// Asked again: the same one, its time not pushed back.
+		const again = (await call('POST', `/api/recipes/${recipe.id}/cook`)).body.room;
+		expect(again).toMatchObject({ secret, code, until });
 
 		// Mom cooks; Grandma (not in the family) joins with the link. Each has their own ticks and timers.
 		await call('PUT', `/api/cook/${secret}/me`, { cookId: 'mom-phone', name: 'Me', progress: started({ steps: [0] }) });
@@ -84,11 +87,9 @@ describe('cooking together', () => {
 		as({ role: 'kid', memberId: null, parent: false, holder: false, actor: null });
 		expect((await call('DELETE', `/api/recipes/${recipe.id}/cook`)).status).toBe(403);
 
-		// Longer, for a recipe over days.
+		// Its time isn't changed: two days from the start.
 		as({ role: 'guardian', memberId: 'mom', parent: true, holder: true, actor: 'mom' });
-		const longer = (await call('PUT', `/api/recipes/${recipe.id}/cook`, { hours: 72 })).body.room;
-		expect(longer.until - Date.now()).toBeGreaterThan(71.9 * 3_600_000);
-		expect((await call('PUT', `/api/recipes/${recipe.id}/cook`, { hours: 500 })).status).toBe(400);
+		expect((await call('PUT', `/api/recipes/${recipe.id}/cook`, { hours: 72 })).status).toBe(404);
 
 		await call('DELETE', `/api/recipes/${recipe.id}/cook`);
 		expect((await call('GET', `/api/cook/${secret}`)).status).toBe(404);

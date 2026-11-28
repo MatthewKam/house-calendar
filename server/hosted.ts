@@ -39,6 +39,12 @@ import { watchTiming } from './health.ts';
  */
 const COOK_LINK = /^\/api\/cook\/([0-9a-f-]{36})\/([A-Za-z0-9_-]{32})(\/(?:me|live|images\/[A-Za-z0-9-]{1,64}))?$/;
 
+/**
+ * A recipe's read-only link's calls: /api/share/<household>/<secret>, and its /join (with the cooking's
+ * code) and photos (recipeShare.ts). Anything else under /api/share/ isn't one.
+ */
+const SHARE_LINK = /^\/api\/share\/([0-9a-f-]{36})\/([A-Za-z0-9_-]{32})(\/(?:join|images\/[A-Za-z0-9-]{1,64}))?$/;
+
 /** Google calling about a watched calendar (googleWatch.ts): /api/google/notify/<household>. */
 const GOOGLE_NOTIFY = /^\/api\/google\/notify\/([0-9a-f-]{36})$/;
 
@@ -191,7 +197,7 @@ export function buildServer(accounts: AccountsDB, households: HouseholdRegistry,
 		const path = (req.url ?? '/').split('?')[0];
 		if (label) res.setHeader('x-robots-tag', 'noindex, nofollow');
 		// The app's page, marked as the test site's (the same page the files would give, with data-site on it).
-		if (labelledPage && req.method === 'GET' && /^\/(index\.html|admin|cook\/.*)?$/.test(path)) {
+		if (labelledPage && req.method === 'GET' && /^\/(index\.html|admin|cook\/.*|recipe\/.*)?$/.test(path)) {
 			res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
 			return res.end(labelledPage);
 		}
@@ -238,6 +244,16 @@ export function buildServer(accounts: AccountsDB, households: HouseholdRegistry,
 			req.url = `/api/cook/${cook[2]}${cook[3] ?? ''}${query}`;
 			return (await households.get(h)).app.routing(req, res);
 		}
+		// A recipe's read-only link (recipeShare.ts): the same, for its own calls only.
+		const share = SHARE_LINK.exec(path);
+		if (share) {
+			const h = accounts.prepare('SELECT * FROM households WHERE id = ?').get(share[1]) as HouseholdRow | undefined;
+			if (!h) return sendJson(res, 404, { error: 'This recipe link has ended. Ask for a new one.' });
+			req.viewer = undefined;
+			const query = (req.url ?? '').slice(path.length);
+			req.url = `/api/share/${share[2]}${share[3] ?? ''}${query}`;
+			return (await households.get(h)).app.routing(req, res);
+		}
 		if (path.startsWith('/api/') && !FRONT.test(path)) {
 			const s = sessionOf(req);
 			const c = s && contextOf(s);
@@ -277,6 +293,8 @@ export function buildServer(accounts: AccountsDB, households: HouseholdRegistry,
 		app.register(fastifyStatic, { root: opts.webDist });
 		// A Cooking together link opens the app, which shows the cooking page for it (main.tsx).
 		app.get('/cook/*', (_req, reply) => reply.sendFile('index.html'));
+		// A recipe's read-only link opens the app too, which shows the recipe for it (main.tsx).
+		app.get('/recipe/*', (_req, reply) => reply.sendFile('index.html'));
 		// The admin page (components/admin): the app shows it, or nothing, for whoever's signed in.
 		app.get('/admin', (_req, reply) => reply.sendFile('index.html'));
 		// The plain pages the App Store links to (web/public/pages/), at short addresses.

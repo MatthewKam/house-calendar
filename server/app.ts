@@ -29,6 +29,7 @@ import { registerCapture, type Understand } from './capture.ts';
 import { registerRecipes, type ReadRecipeFn } from './recipes.ts';
 import { registerRecipeShopping } from './recipeShopping.ts';
 import { registerCook } from './cook.ts';
+import { registerRecipeShare } from './recipeShare.ts';
 import { registerMeals } from './meals.ts';
 import { registerDishIdeas, type IdeasFn, type SurpriseFn } from './dishIdeas.ts';
 import { registerLearn } from './learn.ts';
@@ -140,6 +141,7 @@ export function buildApp(
 	});
 	registerRecipeShopping(app, db, opts.liveLists);
 	registerCook(app, db, { dir: opts.photosDir && join(opts.photosDir, 'recipes'), live: opts.liveLists });
+	registerRecipeShare(app, db, { dir: opts.photosDir && join(opts.photosDir, 'recipes') });
 	registerDishIdeas(app, db, opts.dishIdeas, opts.surprise, opts.random);
 	registerMeals(app, db);
 	registerLearn(app, db, opts.push);

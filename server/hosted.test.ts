@@ -179,6 +179,11 @@ describe('the web address', () => {
 		});
 		expect(res.statusCode).toBe(200);
 		expect(res.body).toContain('<title>Sprig</title>');
+		const recipePage = await inject(web.handle, {
+			url: `/recipe/${'0'.repeat(8)}-0000-0000-0000-${'0'.repeat(12)}/${'x'.repeat(32)}`,
+		});
+		expect(recipePage.statusCode).toBe(200);
+		expect(recipePage.body).toContain('<title>Sprig</title>');
 		await web.close();
 	});
 });
@@ -1263,6 +1268,34 @@ describe('a Cooking together link', () => {
 		// Ended: the link stops working.
 		await phone.del(`/api/recipes/${recipe.id}/cook`);
 		expect((await grandma.get(link)).status).toBe(404);
+	});
+
+	it('opens a recipe’s read-only link for anyone, and lets them cook along with the code', async () => {
+		const phone = await guardian();
+		const household = (await phone.get('/api/auth/status')).body.household.id;
+		const recipe = (await phone.post('/api/recipes', { recipe: soup, images: [], cover: null })).body;
+		const { secret } = (await phone.post(`/api/recipes/${recipe.id}/share`)).body.share;
+		const link = `/api/share/${household}/${secret}`;
+
+		const grandma = device();
+		const opened = await grandma.get(link);
+		expect(opened.status).toBe(200);
+		expect(opened.body).toMatchObject({ recipe: { title: 'Soup' }, cooking: false });
+
+		// With the code of the cooking: the cooking's own secret, to cook along.
+		const { code, secret: cook } = (await phone.post(`/api/recipes/${recipe.id}/cook`)).body.room;
+		expect((await grandma.post(`${link}/join`, { code })).body).toEqual({ cook });
+		expect((await grandma.get(`/api/cook/${household}/${cook}`)).status).toBe(200);
+
+		// Nothing else of the family's, a made-up link, or a way round the address.
+		expect((await grandma.get(`/api/share/${household}/${'x'.repeat(32)}`)).status).toBe(404);
+		expect((await grandma.get(`${link}/../../../members`)).status).toBe(401);
+		expect((await grandma.get(`${link}/nope`)).status).toBe(401);
+		expect((await grandma.get(`/api/share/${'0'.repeat(8)}-0000-0000-0000-${'0'.repeat(12)}/${secret}`)).status).toBe(
+			404,
+		);
+		// The family's side of it needs signing in.
+		expect((await grandma.post(`/api/recipes/${recipe.id}/share`)).status).toBe(401);
 	});
 });
 
