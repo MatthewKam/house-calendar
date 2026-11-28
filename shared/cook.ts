@@ -22,7 +22,7 @@ export const CookProgress = z.strictObject({
 	doneAt: z.number().nullable(),
 });
 
-/** How long the link lasts from now, in hours: a day by default, up to a week (a recipe over days). */
+/** Access time: how long it works from now, in hours: up to a week (a recipe over days). */
 export const CookLength = z.strictObject({ hours: z.int().min(1).max(168) });
 
 /**
@@ -49,8 +49,11 @@ export const CookPerson = z.object({
 /** Who's cooking, and until when the link works (ms). */
 export const CookStatus = z.object({ until: z.number(), people: z.array(CookPerson) });
 
-/** The family's side (GET/POST /api/recipes/:id/cook): the link's secret (to share) and who's cooking; null: none going. */
-export const CookRoom = CookStatus.extend({ secret: z.string() });
+/**
+ * The family's side (GET/POST /api/recipes/:id/cook): the secret behind it, its six-digit code (to send,
+ * or type on the recipe's link), and who's cooking; null: none going.
+ */
+export const CookRoom = CookStatus.extend({ secret: z.string(), code: z.string() });
 
 /** What the link opens (GET /api/cook/:secret): the recipe (its photos at the link's own addresses) and who's cooking. */
 export interface CookAlong extends CookStatus {

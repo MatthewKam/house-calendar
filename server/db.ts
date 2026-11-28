@@ -1099,6 +1099,20 @@ const migrations: Migration[] = [
   `,
 	// Stars earned in history deleted for being old (retention.ts), still counted in the kid's bucket.
 	`ALTER TABLE members ADD COLUMN carried_stars INTEGER NOT NULL DEFAULT 0;`,
+	// Cooking together's code (cook.ts): six digits to type on the recipe's read-only link (any going now
+	// gets one). And that link (recipeShare.ts): its secret, the recipe, and until when it shows (ms).
+	`
+  ALTER TABLE cook_rooms ADD COLUMN code TEXT NOT NULL DEFAULT '';
+  UPDATE cook_rooms SET code = printf('%06d', abs(random()) % 1000000);
+  CREATE TABLE recipe_shares (
+    id         TEXT PRIMARY KEY,
+    secret     TEXT NOT NULL UNIQUE,
+    recipe_id  TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+    until      INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX recipe_shares_recipe ON recipe_shares(recipe_id);
+  `,
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */

@@ -218,7 +218,7 @@ export default function CookAlong({ household, secret }: { household: string; se
 					)}
 					{progress.doneAt ? (
 						<p className={s.said} role="status">
-							🎉 Done! The others can see you’ve finished.{' '}
+							{others.length ? '🎉 Done! The others can see you’ve finished.' : '🎉 Done!'}{' '}
 							<Button variant="link" size="sm" className={s.textLink} onClick={() => set({ doneAt: null })}>
 								Keep cooking
 							</Button>
@@ -232,7 +232,12 @@ export default function CookAlong({ household, secret }: { household: string; se
 							doneLabel="I'm done"
 						/>
 					)}
-					<CookingWith others={others} steps={recipe.steps.length} ingredients={recipe.ingredients.length} />
+					<CookingWith
+						others={others}
+						steps={recipe.steps.length}
+						ingredients={recipe.ingredients.length}
+						canSend={false}
+					/>
 				</div>
 			</div>
 

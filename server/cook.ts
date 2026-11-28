@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DB } from './db.ts';
@@ -17,18 +17,23 @@ import {
 	type LiveCook,
 } from '../shared/cook.ts';
 
-// Cooking together: someone cooking a recipe makes a link to it (a secret) and sends it to anyone,
-// in the family or not. Whoever opens it cooks along on their own screen with their own ticks and
+// Cooking together: someone cooking a recipe starts it, and gets a six-digit code (and a secret behind
+// it). Anyone, in the family or not, types the code on the recipe's read-only link (recipeShare.ts), or
+// opens a link sent with it filled in, and cooks along on their own screen with their own ticks and
 // timers; everyone sees how far everyone else has got, live (as Shopping together, shopping.ts), but
-// nothing they tick changes anyone else's. The link works for a day, or as long as it's set to (a
-// recipe over days), until it's ended.
+// nothing they tick changes anyone else's. It works for two days from when it's started, or as long as
+// a grown-up sets (its Access time: a recipe over days), until it's ended; after that, starting again
+// gives a new code.
+//
+// Links straight to the secret (/cook/<household>/<secret>) were sent before the codes, and still open
+// the cooking while it lasts.
 //
 // The link's calls (/api/cook/:secret/…) are the only ones that work without signing in: the front
 // server (hosted.ts) lets them through to this household when the address is one of them, and they
 // show only that recipe and the names of who's cooking.
 
-/** How long a new link works: a day. */
-export const COOK_HOURS = 24;
+/** How long cooking together works from when it's started: two days. */
+export const COOK_HOURS = 48;
 
 /** Colours for people cooking along who aren't in the family (each has their own). */
 const GUEST_COLORS = ['#e07a5f', '#3d85c6', '#5e9e7e', '#e0a030', '#8e6cc7', '#d6537a'];
@@ -38,6 +43,7 @@ interface RoomRow {
 	secret: string;
 	recipe_id: string;
 	until: number;
+	code: string;
 }
 interface PersonRow {
 	cook_id: string;
@@ -84,7 +90,7 @@ export function registerCook(app: FastifyInstance, db: DB, opts: { dir?: string;
 		});
 		return { until: room.until, people };
 	}
-	const roomFor = (room: RoomRow): CookRoom => ({ secret: room.secret, ...statusOf(room) });
+	const roomFor = (room: RoomRow): CookRoom => ({ secret: room.secret, code: room.code, ...statusOf(room) });
 
 	const recipeExists = (id: string) => !!db.prepare('SELECT 1 FROM recipes WHERE id = ?').get(id);
 	const notForKids = (req: FastifyRequest) => req.raw.viewer?.role === 'kid';
@@ -97,17 +103,18 @@ export function registerCook(app: FastifyInstance, db: DB, opts: { dir?: string;
 		return { room: room ? roomFor(room) : null };
 	});
 
-	// A link to cook it together: the one going, or a new one for a day.
+	// Cooking it together: the one going, or a new one (a new code) for two days.
 	app.post<{ Params: { id: string } }>('/api/recipes/:id/cook', async (req, reply) => {
 		if (notForKids(req)) return reply.code(403).send({ error: 'Cooking together is started by a grown-up' });
 		if (!recipeExists(req.params.id)) return reply.code(404).send({ error: 'Recipe not found' });
 		let room = roomOf(req.params.id);
 		if (!room) {
-			db.prepare('INSERT INTO cook_rooms (id, secret, recipe_id, until) VALUES (?, ?, ?, ?)').run(
+			db.prepare('INSERT INTO cook_rooms (id, secret, recipe_id, until, code) VALUES (?, ?, ?, ?, ?)').run(
 				randomUUID(),
 				randomBytes(24).toString('base64url'),
 				req.params.id,
 				Date.now() + COOK_HOURS * 3_600_000,
+				String(randomInt(1_000_000)).padStart(6, '0'),
 			);
 			room = roomOf(req.params.id)!;
 			reply.code(201);
@@ -115,7 +122,7 @@ export function registerCook(app: FastifyInstance, db: DB, opts: { dir?: string;
 		return { room: roomFor(room) };
 	});
 
-	// How long it keeps working, from now.
+	// Access time: how long it keeps working, from now (the code and the cooking both).
 	app.put<{ Params: { id: string }; Body: CookLength }>(
 		'/api/recipes/:id/cook',
 		{ schema: { body: schemaOf(CookLength) } },

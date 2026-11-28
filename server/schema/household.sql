@@ -1,4 +1,4 @@
--- A household's database (server/db.ts), at version 73. Written by server/schema.test.ts; don't edit by hand.
+-- A household's database (server/db.ts), at version 74. Written by server/schema.test.ts; don't edit by hand.
 
 CREATE TABLE auth (
     id        INTEGER PRIMARY KEY CHECK (id = 1),
@@ -56,7 +56,7 @@ CREATE TABLE cook_rooms (
     recipe_id  TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
     until      INTEGER NOT NULL,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-  );
+  , code TEXT NOT NULL DEFAULT '');
 
 CREATE INDEX cook_rooms_recipe ON cook_rooms(recipe_id);
 
@@ -462,6 +462,16 @@ CREATE TABLE recipe_ratings (
     rated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
     PRIMARY KEY (recipe_id, member_id)
   );
+
+CREATE TABLE recipe_shares (
+    id         TEXT PRIMARY KEY,
+    secret     TEXT NOT NULL UNIQUE,
+    recipe_id  TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+    until      INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+
+CREATE INDEX recipe_shares_recipe ON recipe_shares(recipe_id);
 
 CREATE TABLE recipe_ticks (
     recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
