@@ -146,11 +146,14 @@ export function SwitchRow({
 	hint,
 	children,
 	haptic,
+	cant,
 }: {
 	title: string;
 	on: boolean;
 	onChange: (on: boolean) => void;
 	hint: string;
+	/** Why it can't work on this device: the switch is off and can't be turned on, with this under it. */
+	cant?: string | null;
 	children?: ReactNode;
 	/** How turning it on and off feel (Switch). */
 	haptic?: { on: Feel; off: Feel };
@@ -163,10 +166,11 @@ export function SwitchRow({
 					{title}
 					<InfoButton about={title} open={info} onToggle={() => setInfo(!info)} />
 				</span>
-				<Switch on={on} onChange={onChange} label={title} haptic={haptic} />
+				<Switch on={on && !cant} onChange={onChange} label={title} haptic={haptic} disabled={!!cant} />
 			</div>
 			{info && <p className={s.switchHint}>{hint}</p>}
-			{on && children && <div className={s.foldBody}>{children}</div>}
+			{cant && <p className={s.switchHint}>{cant}</p>}
+			{on && !cant && children && <div className={s.foldBody}>{children}</div>}
 		</div>
 	);
 }

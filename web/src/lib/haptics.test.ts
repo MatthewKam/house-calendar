@@ -62,6 +62,30 @@ describe('haptics', () => {
 		expect(() => h.feel('success')).not.toThrow();
 	});
 
+	it('says why where it can’t: iPads, computers, and an iPhone’s browser', async () => {
+		const touch = (coarse: boolean) => vi.stubGlobal('matchMedia', () => ({ matches: coarse }));
+		touch(false);
+		let h = await load();
+		expect(h.cantFeel()).toMatch(/Computers/);
+		touch(true);
+		expect(h.cantFeel()).toBeNull();
+		vi.stubGlobal('navigator', {});
+		expect(h.cantFeel()).toMatch(/Sprig app/);
+		app.isApp = true;
+		expect(h.cantFeel()).toBeNull();
+		// iPadOS says it's a Mac, with a touch screen; no buzzing asked of it.
+		vi.stubGlobal('navigator', {
+			vibrate,
+			userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+			maxTouchPoints: 5,
+		});
+		h = await load();
+		expect(h.cantFeel()).toMatch(/iPads/);
+		h.feel('tap');
+		await settle();
+		expect(plugin.impact).not.toHaveBeenCalled();
+	});
+
 	it('uses the Taptic Engine in the phone app, by kind', async () => {
 		app.isApp = true;
 		const h = await load();

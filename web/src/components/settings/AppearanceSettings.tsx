@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { ACCENTS, accentOf, useAccentSetting } from '../../lib/accent';
-import { canFeel, useHapticsSetting } from '../../lib/haptics';
+import { cantFeel, useHapticsSetting } from '../../lib/haptics';
 import { useAuthStatus, useSetSetting, useSettings } from '../../lib/queries';
 import { useTempUnit } from '../../lib/units';
 import { useThemeSetting, type Theme } from '../../lib/useTheme';
@@ -103,14 +103,13 @@ export default function AppearanceSettings() {
 				/>
 			</Section>
 
-			{canFeel() && (
-				<SwitchRow
-					title="Vibration"
-					on={haptics}
-					onChange={setHaptics}
-					hint="A light tap under your finger for buttons, tabs, switches and ticking things off, on this device. On an iPhone it also follows Settings → Sounds & Haptics → System Haptics."
-				/>
-			)}
+			<SwitchRow
+				title="Vibration"
+				on={haptics}
+				onChange={setHaptics}
+				hint="A light tap under your finger for buttons, tabs, switches and ticking things off, on this device. On an iPhone it also follows Settings → Sounds & Haptics → System Haptics."
+				cant={cantFeel()}
+			/>
 		</>
 	);
 }

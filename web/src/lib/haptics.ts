@@ -29,8 +29,28 @@ const BUZZ: Record<Feel, number | number[]> = {
 	warn: [25, 50, 25],
 };
 
-/** Whether this device can feel anything: the phone app, or a browser that's allowed to vibrate. */
-export const canFeel = () => isApp || (typeof navigator !== 'undefined' && 'vibrate' in navigator);
+/** An iPad (in the app or a browser; iPadOS's Safari says it's a Mac, but with a touch screen). */
+const isIPad = () => {
+	if (typeof navigator === 'undefined') return false;
+	const agent = navigator.userAgent ?? '';
+	return /iPad/.test(agent) || (/Macintosh/.test(agent) && (navigator.maxTouchPoints ?? 0) > 1);
+};
+
+/** Whether this device can feel anything: the phone app, or a browser that's allowed to vibrate. iPads have no Taptic Engine. */
+export const canFeel = () => !isIPad() && (isApp || (typeof navigator !== 'undefined' && 'vibrate' in navigator));
+
+/**
+ * Where this device can't vibrate, why (Settings says so under the switch): iPads, computers (some
+ * computer browsers say they can, but have nothing to buzz), and an iPhone's browser. Null where it can.
+ */
+export function cantFeel(): string | null {
+	if (isIPad()) return "iPads can't vibrate: only phones can.";
+	if (isApp) return null;
+	const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+	if (!touch) return "Computers can't vibrate: only phones can.";
+	if (!canFeel()) return 'On an iPhone, only in the Sprig app (iPhones keep web pages from vibrating).';
+	return null;
+}
 
 /** Where storage is blocked, the switch for this visit. */
 let thisVisit: boolean | null = null;
