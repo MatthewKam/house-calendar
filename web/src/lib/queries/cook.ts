@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import type { CookAlong, CookProgress } from '../../../../shared/cook.ts';
-import { cookId } from '../cook';
 import { useLive } from './shared';
 
 const roomKey = (recipeId: string) => ['cook-room', recipeId];
@@ -33,7 +32,10 @@ export function useCookActions(recipeId: string) {
  * changes (and joins with the first), and has everyone's, live, while `me` is given. Answers who's
  * cooking (null until known).
  */
-export function useCookTogether(base: string | null, me: { name: string; progress: CookProgress } | null) {
+export function useCookTogether(
+	base: string | null,
+	me: { cookId: string; name: string; progress: CookProgress } | null,
+) {
 	const qc = useQueryClient();
 	const key = ['cook', base];
 	// The recipe too (the link's page shows it); live answers change only who's cooking.
@@ -53,7 +55,7 @@ export function useCookTogether(base: string | null, me: { name: string; progres
 		if (!base || !me || !words || words === said.current) return;
 		const t = setTimeout(() => {
 			said.current = words;
-			api.cookMe(base, { cookId: cookId(), ...me }).then(
+			api.cookMe(base, me).then(
 				(answer) => qc.setQueryData(key, (old: CookAlong | undefined) => old && { ...old, ...answer }),
 				() => {
 					said.current = '';

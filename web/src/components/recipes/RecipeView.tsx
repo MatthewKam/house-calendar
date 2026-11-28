@@ -204,7 +204,7 @@ export default function RecipeView({
 	const progress: CookProgress = { startedAt: cookingSince, prepped, steps: stepsDone, timers, doneAt: null };
 	const together = useCookTogether(
 		joined ? base : null,
-		joined && cookingSince !== null ? { name: myName, progress } : null,
+		joined && cookingSince !== null ? { cookId: mine, name: myName, progress } : null,
 	);
 	const cooks = (joined ? together.data?.people : room?.people) ?? [];
 	const others = cooks.filter((p) => p.cookId !== mine);

@@ -4,20 +4,25 @@
 import type { CookPerson } from '../../../shared/cook.ts';
 import { SERVER } from './native';
 
-const ID_KEY = 'sprig-cook-id';
 const NAME_KEY = 'sprig-cook-name';
 
-/** Kept on the device so coming back (a reload, the next day) is the same cook; a new one each time without storage. */
-let fallbackId: string | null = null;
-export function cookId() {
+/**
+ * This device's cook: in the app ('app'), or on a link's cook-along page ('link'), which are two cooks even
+ * on one device (a link opened on the kitchen tablet that's cooking, or trying a link out on the same
+ * computer), so neither's ticks overwrite the other's. Kept on the device so coming back (a reload, the
+ * next day) is the same cook; a new one each time without storage.
+ */
+const fallbackIds: Record<string, string> = {};
+export function cookId(where: 'app' | 'link' = 'app') {
+	const key = where === 'app' ? 'sprig-cook-id' : 'sprig-cook-id-link';
 	try {
-		const kept = localStorage.getItem(ID_KEY);
+		const kept = localStorage.getItem(key);
 		if (kept) return kept;
 		const made = crypto.randomUUID();
-		localStorage.setItem(ID_KEY, made);
+		localStorage.setItem(key, made);
 		return made;
 	} catch {
-		return (fallbackId ??= crypto.randomUUID());
+		return (fallbackIds[key] ??= crypto.randomUUID());
 	}
 }
 

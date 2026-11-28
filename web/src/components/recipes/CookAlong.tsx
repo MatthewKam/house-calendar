@@ -40,8 +40,9 @@ export default function CookAlong({ household, secret }: { household: string; se
 	const base = cookBase(household, secret);
 	const [name, setName] = useState(keptName());
 	const [progress, setProgress] = useState<CookProgress | null>(null);
-	const along = useCookTogether(base, progress && { name, progress });
-	const mine = cookId();
+	// A cook of its own, not the app's on this device (lib/cook.ts).
+	const mine = cookId('link');
+	const along = useCookTogether(base, progress && { cookId: mine, name, progress });
 	useWakeLock(true);
 	const upright = useMediaQuery(PHONE);
 	const sideways = useMediaQuery(PHONE_SIDEWAYS);
