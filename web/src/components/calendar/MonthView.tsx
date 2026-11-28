@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { dayKey, timeLabel } from '../../lib/dates';
 import { eventPaint, eventsOn, isOver } from '../../lib/events';
+import { feel } from '../../lib/haptics';
 import { COMPACT_CALENDAR, PHONE, useMediaQuery } from '../../lib/useMediaQuery';
 import { useNow } from '../../lib/useNow';
 import type { CalEvent, Member } from '../../lib/types';
@@ -30,6 +31,11 @@ export default function MonthView({ days, month, today, selected, events, member
 	const compact = useMediaQuery(COMPACT_CALENDAR);
 	// Phones: the days' first letters (S M T…), as there's no room for their short names.
 	const phone = useMediaQuery(PHONE);
+	// Picking a day ticks (lib/haptics); tapping the day already picked stays quiet.
+	const pick = (key: string) => {
+		if (key !== selected) feel('select');
+		onSelect(key);
+	};
 
 	return (
 		<div className={`${s.month} ${compact ? s.compact : ''}`} style={{ '--rows': days.length / 7 } as CSSProperties}>
@@ -57,8 +63,9 @@ export default function MonthView({ days, month, today, selected, events, member
 						]
 							.filter(Boolean)
 							.join(' ')}
-						onClick={() => onSelect(key)}
-						onKeyDown={(e) => e.key === 'Enter' && onSelect(key)}
+						data-own-feel
+						onClick={() => pick(key)}
+						onKeyDown={(e) => e.key === 'Enter' && pick(key)}
 					>
 						<span className={s.num}>{day.getDate()}</span>
 						{compact ? (

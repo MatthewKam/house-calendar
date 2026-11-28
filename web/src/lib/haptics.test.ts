@@ -118,14 +118,15 @@ describe('haptics', () => {
 		await settle();
 	});
 
-	it('taps for anything pressed in an area, unless it gave its own feel', async () => {
+	it('taps for anything pressed in an area, unless it gave its own feel or feels for itself', async () => {
 		const h = await load();
 		const press = (target: unknown, own?: () => void) => {
 			h.tapArea.onClickCapture();
 			own?.();
 			h.tapArea.onClick({ target } as never);
 		};
-		const button = { closest: () => ({}) };
+		const button = { closest: () => ({ hasAttribute: () => false }) };
+		const ownFeel = { closest: () => ({ hasAttribute: (a: string) => a === 'data-own-feel' }) };
 		const text = { closest: () => null };
 		press(button);
 		expect(vibrate.mock.calls).toEqual([[10]]);
@@ -133,5 +134,8 @@ describe('haptics', () => {
 		expect(vibrate).toHaveBeenCalledTimes(1);
 		press(button, () => h.feel('select'));
 		expect(vibrate.mock.calls).toEqual([[10], [5]]);
+		// A month's day re-tapped: it gives none of its own, and the area leaves it quiet.
+		press(ownFeel);
+		expect(vibrate).toHaveBeenCalledTimes(2);
 	});
 });

@@ -2,6 +2,7 @@ import { useEffect, useRef, type CSSProperties } from 'react';
 import { dayKey, timeLabel } from '../../lib/dates';
 import { eventPaint, eventsOn, isOver } from '../../lib/events';
 import { allDayOn, placeDay } from '../../lib/timegrid';
+import { useHourTicks } from '../../lib/hourTicks';
 import { useNow } from '../../lib/useNow';
 import type { CalEvent, Member } from '../../lib/types';
 import s from './styles/DayTimeline.module.css';
@@ -56,8 +57,11 @@ export default function DayTimeline({ day, today, events, members, onOpen }: Pro
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [day.getTime()]);
 
+	// A tick for each hour scrolled past by hand, as in the week view (lib/hourTicks).
+	const onScroll = useHourTicks(root, (el) => (el.querySelector<HTMLElement>(`.${s.hours}`)?.offsetHeight ?? 0) / 24);
+
 	return (
-		<div ref={root} className={s.timeline}>
+		<div ref={root} className={s.timeline} onScroll={onScroll}>
 			{allDay.length > 0 && (
 				<ul className={s.allDay}>
 					<li className={s.allDayLabel}>all-day</li>

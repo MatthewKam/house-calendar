@@ -127,7 +127,8 @@ let askedAtPress = 0;
 
 /**
  * For a whole part of a page: `kind` for anything pressable in it, unless what was pressed gave its own
- * feel (a tick for a tab, a firmer tap for a tick-off). Spread on the part's element.
+ * feel (a tick for a tab, a firmer tap for a tick-off), or feels for itself only sometimes (marked
+ * data-own-feel: a month's day, which ticks only when it becomes the day picked). Spread on the part's element.
  */
 export const pressArea = (kind: Feel | ((pressed: Element) => Feel)) => ({
 	onClickCapture: () => {
@@ -135,7 +136,8 @@ export const pressArea = (kind: Feel | ((pressed: Element) => Feel)) => ({
 	},
 	onClick: (e: MouseEvent) => {
 		const pressed = (e.target as Element).closest?.(PRESSABLE);
-		if (asked === askedAtPress && pressed) feel(typeof kind === 'function' ? kind(pressed) : kind);
+		if (asked === askedAtPress && pressed && !pressed.hasAttribute('data-own-feel'))
+			feel(typeof kind === 'function' ? kind(pressed) : kind);
 	},
 });
 

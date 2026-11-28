@@ -13,6 +13,7 @@ import { HourName, TimedEvent } from './WeekTimeline';
 import t from './styles/WeekTimeline.module.css';
 import { wheelSwipe } from '../../lib/wheelSwipe';
 import { feel } from '../../lib/haptics';
+import { useHourTicks } from '../../lib/hourTicks';
 import s from './styles/WeekCarousel.module.css';
 
 /** Dots on a day's card, one per person with something that day, before the rest are left off. */
@@ -159,36 +160,14 @@ export default function WeekCarousel({ days, today, main, events, members, onMai
 
 	// The hours scrolled under the days' names: a shadow under them.
 	const [scrolled, setScrolled] = useState(false);
-	// And a tick for each hour that passes as a finger (or a wheel) scrolls them, like a picker's; not when
-	// Sprig scrolls them itself (to now, or Today). A fling's glide after the finger lifts ticks on too.
-	const hourTick = useRef({ hour: -1, by: 0 });
+	// And a tick for each hour that passes as a finger (or a wheel) scrolls them (lib/hourTicks).
+	const hourTicks = useHourTicks(body, (el) => (el.querySelector<HTMLElement>(`.${s.column}`)?.offsetHeight ?? 0) / 24);
 	const onScroll = () => {
 		const el = body.current;
 		if (!el) return;
 		setScrolled(el.scrollTop > 0);
-		const column = el.querySelector<HTMLElement>(`.${s.column}`);
-		const hourPx = column ? column.offsetHeight / 24 : 0;
-		if (!hourPx) return;
-		const hour = Math.floor(el.scrollTop / hourPx);
-		const tick = hourTick.current;
-		const now = performance.now();
-		if (now - tick.by < 400) {
-			tick.by = now;
-			if (hour !== tick.hour && tick.hour !== -1) feel('select');
-		}
-		tick.hour = hour;
+		hourTicks();
 	};
-	useEffect(() => {
-		const el = body.current;
-		if (!el) return;
-		const byHand = () => (hourTick.current.by = performance.now());
-		el.addEventListener('touchmove', byHand, { passive: true });
-		el.addEventListener('wheel', byHand, { passive: true });
-		return () => {
-			el.removeEventListener('touchmove', byHand);
-			el.removeEventListener('wheel', byHand);
-		};
-	}, []);
 
 	// A finger's swipe keeps to one way, picked in its first DECIDE px: clearly sideways (SIDEWAYS), and the
 	// days follow the finger while the hours are held (the touch's moves are cancelled, so the browser
