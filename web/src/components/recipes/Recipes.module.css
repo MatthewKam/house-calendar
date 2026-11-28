@@ -502,6 +502,15 @@
 	color: var(--muted);
 	font-size: var(--text-sm);
 }
+/* Share's two choices (RecipeView): each a full-width button with a line under it. */
+.shareChoices {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+}
+.shareChoices > p + button {
+	margin-top: var(--space-3);
+}
 .sources {
 	display: flex;
 	flex-direction: column;
