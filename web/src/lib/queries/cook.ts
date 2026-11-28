@@ -18,7 +18,8 @@ export function useCookActions(recipeId: string) {
 	const qc = useQueryClient();
 	const replace = (r: { room: unknown }) => qc.setQueryData(roomKey(recipeId), r);
 	return {
-		start: useMutation({ mutationFn: () => api.startCook(recipeId), onSuccess: replace }),
+		// fresh: a new code even while one's going (cooking again with someone else).
+		start: useMutation({ mutationFn: (fresh?: boolean) => api.startCook(recipeId, fresh), onSuccess: replace }),
 		length: useMutation({ mutationFn: (hours: number) => api.cookLength(recipeId, hours), onSuccess: replace }),
 		end: useMutation({
 			mutationFn: () => api.endCook(recipeId),

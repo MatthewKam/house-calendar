@@ -100,6 +100,28 @@ describe('cooking together', () => {
 		expect((await call('GET', `/api/recipes/${recipe.id}/cook`)).body).toEqual({ room: null });
 	});
 
+	it('starts a new code while an earlier one goes on, for whoever’s still in it', async () => {
+		const { call } = setup();
+		const recipe = (await call('POST', '/api/recipes', { recipe: SOUP, images: [], cover: null })).body;
+		const first = (await call('POST', `/api/recipes/${recipe.id}/cook`)).body.room;
+		await call('PUT', `/api/cook/${first.secret}/me`, { cookId: 'grandma-ipad', name: 'Grandma', progress: started() });
+
+		const fresh = await call('POST', `/api/recipes/${recipe.id}/cook`, { fresh: true });
+		expect(fresh.status).toBe(201);
+		expect(fresh.body.room.secret).not.toBe(first.secret);
+		expect(fresh.body.room.people).toEqual([]);
+		expect((await call('POST', `/api/recipes/${recipe.id}/cook`, { fresh: 'yes' })).status).toBe(400);
+		// The family's side shows the new one; Grandma's goes on.
+		expect((await call('GET', `/api/recipes/${recipe.id}/cook`)).body.room.secret).toBe(fresh.body.room.secret);
+		expect((await call('GET', `/api/cook/${first.secret}`)).body.people).toHaveLength(1);
+
+		// Ending it ends the new one only.
+		await call('DELETE', `/api/recipes/${recipe.id}/cook`);
+		expect((await call('GET', `/api/cook/${fresh.body.room.secret}`)).status).toBe(404);
+		expect((await call('GET', `/api/cook/${first.secret}`)).status).toBe(200);
+		expect((await call('GET', `/api/recipes/${recipe.id}/cook`)).body.room.secret).toBe(first.secret);
+	});
+
 	it('answers live as soon as someone ticks', async () => {
 		const { call } = setup();
 		const recipe = (await call('POST', '/api/recipes', { recipe: SOUP, images: [], cover: null })).body;

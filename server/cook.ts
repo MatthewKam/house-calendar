@@ -9,6 +9,7 @@ import type { RecipeFields } from '../shared/recipes.ts';
 import {
 	CookLength,
 	CookMe,
+	CookStart,
 	type CookAlong,
 	type CookPerson,
 	type CookProgress,
@@ -57,10 +58,15 @@ interface PersonRow {
 export function registerCook(app: FastifyInstance, db: DB, opts: { dir?: string; live?: LiveTimes } = {}) {
 	const live = opts.live ?? LIVE_TIMES;
 
-	/** The recipe's link, while it works (an old one is cleared away). */
+	/**
+	 * The recipe's cooking together, while it works: the newest, when a new code was made while an earlier
+	 * one was still going (the earlier keeps working for whoever's in it). Old ones are cleared away.
+	 */
 	function roomOf(recipeId: string) {
 		db.prepare('DELETE FROM cook_rooms WHERE until <= ?').run(Date.now());
-		return db.prepare('SELECT * FROM cook_rooms WHERE recipe_id = ?').get(recipeId) as RoomRow | undefined;
+		return db
+			.prepare('SELECT * FROM cook_rooms WHERE recipe_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1')
+			.get(recipeId) as RoomRow | undefined;
 	}
 	/** The link with this secret, while it works. */
 	function roomBySecret(secret: string) {
@@ -103,11 +109,15 @@ export function registerCook(app: FastifyInstance, db: DB, opts: { dir?: string;
 		return { room: room ? roomFor(room) : null };
 	});
 
-	// Cooking it together: the one going, or a new one (a new code) for two days.
+	// Cooking it together: the one going, or a new one (a new code) for two days. With { fresh: true }, a
+	// new one even while one's going: cooking again with someone else, after the first cook was done.
+	// (No body at all is fine: the same as {}.)
 	app.post<{ Params: { id: string } }>('/api/recipes/:id/cook', async (req, reply) => {
+		const start = CookStart.safeParse(req.body ?? {});
+		if (!start.success) return reply.code(400).send({ error: 'Not a way to start cooking together' });
 		if (notForKids(req)) return reply.code(403).send({ error: 'Cooking together is started by a grown-up' });
 		if (!recipeExists(req.params.id)) return reply.code(404).send({ error: 'Recipe not found' });
-		let room = roomOf(req.params.id);
+		let room = start.data.fresh ? undefined : roomOf(req.params.id);
 		if (!room) {
 			db.prepare('INSERT INTO cook_rooms (id, secret, recipe_id, until, code) VALUES (?, ?, ?, ?, ?)').run(
 				randomUUID(),
@@ -135,10 +145,11 @@ export function registerCook(app: FastifyInstance, db: DB, opts: { dir?: string;
 		},
 	);
 
-	// Ended: the link stops working for everyone.
+	// Ended: its code and link stop working for everyone in it (an earlier one, if any, keeps going).
 	app.delete<{ Params: { id: string } }>('/api/recipes/:id/cook', async (req, reply) => {
 		if (notForKids(req)) return reply.code(403).send({ error: 'Cooking together is ended by a grown-up' });
-		db.prepare('DELETE FROM cook_rooms WHERE recipe_id = ?').run(req.params.id);
+		const room = roomOf(req.params.id);
+		if (room) db.prepare('DELETE FROM cook_rooms WHERE id = ?').run(room.id);
 		return reply.code(204).send();
 	});
 

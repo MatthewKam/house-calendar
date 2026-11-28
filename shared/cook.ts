@@ -22,6 +22,9 @@ export const CookProgress = z.strictObject({
 	doneAt: z.number().nullable(),
 });
 
+/** Starting cooking together (POST /api/recipes/:id/cook): fresh, a new code even while one's going. */
+export const CookStart = z.strictObject({ fresh: z.boolean().optional() });
+
 /** Access time: how long it works from now, in hours: up to a week (a recipe over days). */
 export const CookLength = z.strictObject({ hours: z.int().min(1).max(168) });
 
@@ -62,6 +65,7 @@ export interface CookAlong extends CookStatus {
 
 export type CookTimer = z.infer<typeof CookTimer>;
 export type CookProgress = z.infer<typeof CookProgress>;
+export type CookStart = z.infer<typeof CookStart>;
 export type CookLength = z.infer<typeof CookLength>;
 export type CookMe = z.infer<typeof CookMe>;
 export type CookPerson = z.infer<typeof CookPerson>;

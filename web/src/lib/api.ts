@@ -452,7 +452,8 @@ export const api = {
 	/** Shopping together from a recipe (server/recipeShopping.ts): who is, and what's ticked by whom. */
 	/** Cooking together (server/cook.ts): the recipe's link, made, made to last longer, or ended. */
 	cookRoom: (id: string) => call<{ room: CookRoom | null }>('GET', `/api/recipes/${id}/cook`),
-	startCook: (id: string) => call<{ room: CookRoom }>('POST', `/api/recipes/${id}/cook`),
+	startCook: (id: string, fresh = false) =>
+		call<{ room: CookRoom }>('POST', `/api/recipes/${id}/cook`, fresh ? { fresh } : undefined),
 	cookLength: (id: string, hours: number) => call<{ room: CookRoom }>('PUT', `/api/recipes/${id}/cook`, { hours }),
 	endCook: (id: string) => call<void>('DELETE', `/api/recipes/${id}/cook`),
 	/** The link's side (base: lib/cook.ts cookBase): the recipe and who's cooking, joining and saying how far, live. */

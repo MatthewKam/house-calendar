@@ -223,12 +223,16 @@ export default function RecipeView({
 		setTimers(was.timers);
 		setJoined(true);
 	}, [room, mine]);
-	// Cooking while cooking together's going (started here, or by someone else in the family): in it, so the
-	// others see how far this cook's got. No Join to tap.
-	const cookingHere = cookingSince !== null;
-	useEffect(() => {
-		if (cookingHere && room && canCookTogether && !joined) setJoined(true);
-	}, [cookingHere, room, canCookTogether, joined]);
+	/** Cooking together, joined: the one going, or with fresh, a new code beside it (the earlier one goes on). */
+	function startTogether(fresh?: boolean) {
+		cookActions.start.mutate(fresh, {
+			onSuccess: () => {
+				setJoined(true);
+				// Ready for Send the link.
+				void getLink();
+			},
+		});
+	}
 	// The recipe's read-only link (server/recipeShare.ts): a grown-up's device sends it (not a kid's).
 	// Asked for as the share menu opens, or cooking together starts, so it's ready by the tap that sends
 	// it (Safari only opens the share sheet straight from a tap).
@@ -507,14 +511,14 @@ export default function RecipeView({
 										role="menuitem"
 										onClick={() => {
 											setSharing(false);
-											void sendRecipeLink(cooking && room ? room.code : undefined);
+											void sendRecipeLink(cooking && joined && room ? room.code : undefined);
 										}}
 									>
 										<span aria-hidden="true">🔗</span>
 										<span>
 											{cooking ? 'Send recipe link' : 'A link to the recipe'}
 											<small>
-												{cooking && room
+												{cooking && joined && room
 													? 'With the code, to cook along with you'
 													: 'To read it, for a week; to cook along, they’ll need a code'}
 											</small>
@@ -667,19 +671,33 @@ export default function RecipeView({
 												size="sm"
 												icon="👩‍🍳"
 												disabled={cookActions.start.isPending}
-												onClick={() =>
-													cookActions.start.mutate(undefined, {
-														onSuccess: () => {
-															setJoined(true);
-															// Ready for Send the link.
-															void getLink();
-														},
-													})
-												}
+												onClick={() => startTogether()}
 											>
 												Cook together
 											</Button>
 										)
+									) : !joined ? (
+										// Started cooking while an earlier cooking together's still on (this cook done in it, say, and
+										// now cooking with someone else): join that one, or a new code (a grown-up's).
+										<div className={s.cookTogether}>
+											<span>
+												👩‍🍳{' '}
+												{others.some((p) => !p.progress.doneAt)
+													? `${others
+															.filter((p) => !p.progress.doneAt)
+															.map((p) => p.name)
+															.join(', ')} still cooking this together`
+													: 'Cooking together from earlier is still on'}
+											</span>
+											<Button size="sm" onClick={() => setJoined(true)}>
+												Join it
+											</Button>
+											{parent && (
+												<Button size="sm" disabled={cookActions.start.isPending} onClick={() => startTogether(true)}>
+													New code
+												</Button>
+											)}
+										</div>
 									) : (
 										<>
 											<div className={s.cookTogether}>
