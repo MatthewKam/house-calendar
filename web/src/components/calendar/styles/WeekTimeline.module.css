@@ -74,9 +74,10 @@
 	border: 1px solid var(--accent);
 	border-bottom-color: var(--line);
 }
-/* Today on the week's last day: its corner follows the calendar's rounded edge. */
+/* Today on the week's last day: its corner follows the calendar's rounded edge (the frame's curve, less
+   the frame's 1px border, so the frame doesn't clip it). */
 .dayName.today:last-child {
-	border-top-right-radius: var(--radius-xs);
+	border-top-right-radius: calc(var(--radius-lg) - 1px); /* own: the frame's inner curve */
 	border-top: 3px solid var(--accent);
 }
 .dow {
@@ -283,7 +284,7 @@
 	border-top: none;
 }
 .column:last-child.todayColumn {
-	border-bottom-right-radius: var(--radius-xs);
+	border-bottom-right-radius: calc(var(--radius-lg) - 1px); /* own: the frame's inner curve */
 }
 /* An event: a block from its start to its end, showing what fits. */
 .event {
