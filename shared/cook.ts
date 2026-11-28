@@ -22,6 +22,9 @@ export const CookProgress = z.strictObject({
 	doneAt: z.number().nullable(),
 });
 
+/** Access time: how long it works from now, in hours: up to a week (a recipe over days). */
+export const CookLength = z.strictObject({ hours: z.int().min(1).max(168) });
+
 /**
  * Joining, or saying where you've got to (PUT /api/cook/:secret/me): this device's own id (kept on it),
  * the name to show (someone in the family is shown by their own), and the progress.
@@ -59,6 +62,7 @@ export interface CookAlong extends CookStatus {
 
 export type CookTimer = z.infer<typeof CookTimer>;
 export type CookProgress = z.infer<typeof CookProgress>;
+export type CookLength = z.infer<typeof CookLength>;
 export type CookMe = z.infer<typeof CookMe>;
 export type CookPerson = z.infer<typeof CookPerson>;
 export type CookStatus = z.infer<typeof CookStatus>;

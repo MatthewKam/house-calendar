@@ -20,6 +20,7 @@ export function useCookActions(recipeId: string) {
 	const replace = (r: { room: unknown }) => qc.setQueryData(roomKey(recipeId), r);
 	return {
 		start: useMutation({ mutationFn: () => api.startCook(recipeId), onSuccess: replace }),
+		length: useMutation({ mutationFn: (hours: number) => api.cookLength(recipeId, hours), onSuccess: replace }),
 		end: useMutation({
 			mutationFn: () => api.endCook(recipeId),
 			onSuccess: () => qc.setQueryData(roomKey(recipeId), { room: null }),

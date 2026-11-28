@@ -664,11 +664,24 @@ export default function RecipeView({
 														Join
 													</Button>
 												)}
-												{/* Ending it: a grown-up's. (It lasts two days from the start: server/cook.ts.) */}
+												{/* Access time (two days from the start, unless changed) and ending it: a grown-up's. */}
 												{parent && (
-													<Button variant="link" size="sm" className={s.textLink} onClick={() => setEnding(true)}>
-														End
-													</Button>
+													<>
+														<Select
+															aria-label="Access time"
+															value=""
+															onChange={(e) => e.target.value && cookActions.length.mutate(Number(e.target.value))}
+														>
+															<option value="">Access time…</option>
+															<option value="24">A day from now</option>
+															<option value="48">2 days</option>
+															<option value="72">3 days</option>
+															<option value="168">A week</option>
+														</Select>
+														<Button variant="link" size="sm" className={s.textLink} onClick={() => setEnding(true)}>
+															End
+														</Button>
+													</>
 												)}
 											</div>
 											{joined && (

@@ -8,16 +8,17 @@ import type { RecipeFields } from '../shared/recipes.ts';
 import { ShareJoin, type RecipeShare, type ShareJoined, type SharedRecipe } from '../shared/share.ts';
 
 // A recipe's read-only link: a grown-up sends it to anyone, in the family or not, and whoever opens it
-// sees the recipe (its main photo and each step's photos, nothing else of the family's) for two days.
+// sees the recipe (its main photo and each step's photos, nothing else of the family's) for a week.
 // It's the same link while it works: sending it again doesn't make it last longer. With the code of
-// the cooking together going on (cook.ts), they can cook along from it; while that cooking lasts, so
-// does the link, even past its two days. After that, a new one is made.
+// the cooking together going on (cook.ts), they can cook along from it, and from then the cooking's own
+// time applies (its Access time); while that cooking lasts, so does the link, even past its week. After
+// that, a new one is made.
 //
 // The link's calls (/api/share/:secret/…) work without signing in: the front server (hosted.ts) lets
 // them through to this household when the address is one of them.
 
-/** How long a new link shows the recipe: two days. */
-export const SHARE_HOURS = 48;
+/** How long a new link shows the recipe: a week. */
+export const SHARE_HOURS = 168;
 
 /** Wrong codes a link takes in an hour, before it says to wait: six digits can't be guessed through it. */
 export const WRONG_CODES_PER_HOUR = 10;
@@ -43,7 +44,7 @@ export function registerRecipeShare(app: FastifyInstance, db: DB, opts: { dir?: 
 				until: number | null;
 			}
 		).until;
-	/** Until when the link shows the recipe: its own two days, or the cooking's end if that's later. */
+	/** Until when the link shows the recipe: its own week, or the cooking's end if that's later. */
 	const showsUntil = (row: ShareRow) => Math.max(row.until, cookingUntil(row.recipe_id) ?? 0);
 	/** Links past both their own time and any cooking's are cleared away. */
 	const clear = () =>
@@ -77,7 +78,7 @@ export function registerRecipeShare(app: FastifyInstance, db: DB, opts: { dir?: 
 		return { share: row ? shareFor(row) : null };
 	});
 
-	// The link: the one that shows now, or a new one for two days.
+	// The link: the one that shows now, or a new one for a week.
 	app.post<{ Params: { id: string } }>('/api/recipes/:id/share', async (req, reply) => {
 		if (notForKids(req)) return reply.code(403).send({ error: 'A recipe link is sent by a grown-up' });
 		if (!recipeExists(req.params.id)) return reply.code(404).send({ error: 'Recipe not found' });

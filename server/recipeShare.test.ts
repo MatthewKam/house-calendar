@@ -49,7 +49,7 @@ function setup() {
 }
 
 describe('a recipe’s read-only link', () => {
-	it('shows the recipe for two days, with its main photo and step photos only, and the same link till then', async () => {
+	it('shows the recipe for a week, with its main photo and step photos only, and the same link till then', async () => {
 		const { app, call, recipe, as } = setup();
 		const r = await recipe();
 		expect((await call('GET', `/api/recipes/${r.id}/share`)).body).toEqual({ share: null });
@@ -58,7 +58,8 @@ describe('a recipe’s read-only link', () => {
 		expect(made.status).toBe(201);
 		const { secret, until } = made.body.share;
 		expect(secret).toMatch(/^[A-Za-z0-9_-]{32}$/);
-		expect(until - Date.now()).toBeGreaterThan(47.9 * HOUR);
+		expect(until - Date.now()).toBeGreaterThan(167.9 * HOUR);
+		expect(until - Date.now()).toBeLessThanOrEqual(168 * HOUR);
 		// Sent again: the same link, its time not pushed back.
 		expect((await call('POST', `/api/recipes/${r.id}/share`)).body.share).toEqual({ secret, until });
 
@@ -100,7 +101,7 @@ describe('a recipe’s read-only link', () => {
 		expect((await call('GET', `/api/share/${secret}`)).status).toBe(404);
 	});
 
-	it('ends after two days, and a new one is made after', async () => {
+	it('ends after a week, and a new one is made after', async () => {
 		const { call, recipe, ends } = setup();
 		const r = await recipe();
 		const { secret } = (await call('POST', `/api/recipes/${r.id}/share`)).body.share;
@@ -132,7 +133,7 @@ describe('a recipe’s read-only link', () => {
 		expect(joined.body).toEqual({ cook: room.secret });
 		expect((await call('GET', `/api/cook/${joined.body.cook}`)).body.recipe.title).toBe('Soup');
 
-		// The link's own two days are up, but the cooking goes on: it still shows, until the cooking ends.
+		// The link's own week is up, but the cooking goes on: it still shows, until the cooking ends.
 		ends('recipe_shares', Date.now() - 1);
 		const still = await call('GET', `/api/share/${secret}`);
 		expect(still.status).toBe(200);

@@ -1,4 +1,4 @@
-// A recipe's read-only link (server/recipeShare.ts): anyone with it sees the recipe for two days, and
+// A recipe's read-only link (server/recipeShare.ts): anyone with it sees the recipe for a week, and
 // with the cook-along code (cook.ts) can cook it together. What the server takes and gives back.
 
 import { z } from 'zod';

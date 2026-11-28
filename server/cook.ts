@@ -7,6 +7,7 @@ import { schemaOf } from './schemas.ts';
 import { LIVE_TIMES, liveAnswer, memberAsking, type LiveTimes } from './shopping.ts';
 import type { RecipeFields } from '../shared/recipes.ts';
 import {
+	CookLength,
 	CookMe,
 	type CookAlong,
 	type CookPerson,
@@ -20,8 +21,9 @@ import {
 // it). Anyone, in the family or not, types the code on the recipe's read-only link (recipeShare.ts), or
 // opens a link sent with it filled in, and cooks along on their own screen with their own ticks and
 // timers; everyone sees how far everyone else has got, live (as Shopping together, shopping.ts), but
-// nothing they tick changes anyone else's. It works for two days from when it's started (cooking
-// doesn't make it last longer), until it's ended; after that, starting again gives a new code.
+// nothing they tick changes anyone else's. It works for two days from when it's started, or as long as
+// a grown-up sets (its Access time: a recipe over days), until it's ended; after that, starting again
+// gives a new code.
 //
 // Links straight to the secret (/cook/<household>/<secret>) were sent before the codes, and still open
 // the cooking while it lasts.
@@ -119,6 +121,19 @@ export function registerCook(app: FastifyInstance, db: DB, opts: { dir?: string;
 		}
 		return { room: roomFor(room) };
 	});
+
+	// Access time: how long it keeps working, from now (the code and the cooking both).
+	app.put<{ Params: { id: string }; Body: CookLength }>(
+		'/api/recipes/:id/cook',
+		{ schema: { body: schemaOf(CookLength) } },
+		async (req, reply) => {
+			if (notForKids(req)) return reply.code(403).send({ error: 'Cooking together is changed by a grown-up' });
+			const room = roomOf(req.params.id);
+			if (!room) return reply.code(404).send({ error: 'Cooking together has ended' });
+			db.prepare('UPDATE cook_rooms SET until = ? WHERE id = ?').run(Date.now() + req.body.hours * 3_600_000, room.id);
+			return { room: roomFor(roomOf(req.params.id)!) };
+		},
+	);
 
 	// Ended: the link stops working for everyone.
 	app.delete<{ Params: { id: string } }>('/api/recipes/:id/cook', async (req, reply) => {

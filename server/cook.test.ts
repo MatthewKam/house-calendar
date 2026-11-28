@@ -87,9 +87,13 @@ describe('cooking together', () => {
 		as({ role: 'kid', memberId: null, parent: false, holder: false, actor: null });
 		expect((await call('DELETE', `/api/recipes/${recipe.id}/cook`)).status).toBe(403);
 
-		// Its time isn't changed: two days from the start.
+		// Access time: longer, for a recipe over days (a grown-up's).
+		expect((await call('PUT', `/api/recipes/${recipe.id}/cook`, { hours: 72 })).status).toBe(403);
 		as({ role: 'guardian', memberId: 'mom', parent: true, holder: true, actor: 'mom' });
-		expect((await call('PUT', `/api/recipes/${recipe.id}/cook`, { hours: 72 })).status).toBe(404);
+		const longer = (await call('PUT', `/api/recipes/${recipe.id}/cook`, { hours: 72 })).body.room;
+		expect(longer.until - Date.now()).toBeGreaterThan(71.9 * 3_600_000);
+		expect(longer.code).toBe(code);
+		expect((await call('PUT', `/api/recipes/${recipe.id}/cook`, { hours: 500 })).status).toBe(400);
 
 		await call('DELETE', `/api/recipes/${recipe.id}/cook`);
 		expect((await call('GET', `/api/cook/${secret}`)).status).toBe(404);
