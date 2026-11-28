@@ -63,6 +63,11 @@
 	padding: var(--space-6) var(--space-6) var(--space-3);
 	background: var(--surface);
 	border-bottom: 1px solid transparent;
+	transition: box-shadow 0.2s ease;
+}
+/* The sheet scrolled (Sheet.tsx sets data-scrolled): a bar's shadow along the title row's bottom. */
+.sheet[data-scrolled] > .head {
+	box-shadow: var(--shadow-bar);
 }
 .close {
 	font-size: var(--text-2xl);

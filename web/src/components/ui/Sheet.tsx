@@ -1,4 +1,4 @@
-import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type FormEvent, type ReactNode, type UIEvent } from 'react';
 import { feel, sheetArea } from '../../lib/haptics';
 import sheet from './styles/Sheet.module.css';
 
@@ -53,6 +53,9 @@ export default function Sheet({ label, onClose, children, className, role = 'dia
 		'aria-modal': true,
 		'aria-label': label,
 		...(taps ? sheetArea : {}),
+		// Scrolled: its title row (sticky at the top) casts a bar's shadow over what's gone under it.
+		onScroll: (e: UIEvent<HTMLElement>) =>
+			e.currentTarget.toggleAttribute('data-scrolled', e.currentTarget.scrollTop > 8),
 	};
 	return (
 		<>
