@@ -92,11 +92,7 @@ export default function CookAlong({ household, secret }: { household: string; se
 				<img src="/wordmark.svg" alt="Sprig" className={s.alongMark} />
 				{recipe.coverUrl && <img src={picture(recipe.coverUrl)} alt="" className={s.alongCover} />}
 				<h1 className={s.alongTitle}>Cook {recipe.title} together</h1>
-				{others.length > 0 && (
-					<p className={s.hint}>
-						With {others.map((p) => p.name).join(', ')}. You each tick your own; you’ll see each other’s.
-					</p>
-				)}
+				<p className={s.hint}>You tick your own; you’ll see each other’s, so you can each follow along.</p>
 				<form
 					className={s.alongName}
 					onSubmit={(e) => {
