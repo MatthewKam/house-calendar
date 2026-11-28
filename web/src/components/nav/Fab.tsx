@@ -1,7 +1,7 @@
 import { feel } from '../../lib/haptics';
 import s from './styles/Fab.module.css';
 
-/** A round + fixed at the bottom right of a page (Calendar, Tasks, Rewards) for adding something. */
+/** A round + fixed at the bottom right of a page (Calendar, Tasks, Photos) for adding something. */
 export default function Fab({ label, onClick }: { label: string; onClick: () => void }) {
 	return (
 		<button

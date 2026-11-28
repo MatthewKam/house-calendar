@@ -5,7 +5,6 @@ import RewardDialog from './RewardDialog';
 import KidJars from './KidJars';
 import TakeBackDialog from './TakeBackDialog';
 import { Who, dayAndTime, shortDay, toDate } from './JarBits';
-import Fab from '../nav/Fab';
 import { useParent } from '../../lib/useParent';
 import { Loading, Skeleton } from '../ui/Skeleton';
 import Problem, { loadProblem } from '../ui/Problem';
@@ -85,6 +84,11 @@ export default function RewardsPage({ today, members }: Props) {
 				<div>
 					<h1 className={s.pageTitle}>Rewards</h1>
 				</div>
+				{parent && (
+					<Button icon="+" onClick={() => setSheet({})}>
+						New jar
+					</Button>
+				)}
 			</header>
 
 			<div className={s.scroll}>
@@ -202,8 +206,6 @@ export default function RewardsPage({ today, members }: Props) {
 					</>
 				)}
 			</div>
-
-			{parent && <Fab label="Add a reward jar" onClick={() => setSheet({})} />}
 
 			{takingBack && (
 				<TakeBackDialog

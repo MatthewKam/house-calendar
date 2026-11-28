@@ -24,7 +24,12 @@ import { tapArea } from '../../lib/haptics';
 import s from './ListView.module.css';
 
 /** The Lists page: Sprig's own lists, and shared iCloud Reminders lists synced through the phones. */
-export default function ListView() {
+export default function ListView({
+	plusInBar,
+}: {
+	/** Phones: the bar's + (Add to a list) makes new lists too, so the page head has no New list. */
+	plusInBar?: boolean;
+} = {}) {
 	// Choosing which lists show needs a parent.
 	const { parent } = useParent();
 	// Lists hidden from the wall, by name (lowercase, so a renamed capital doesn't bring one back).
@@ -48,7 +53,7 @@ export default function ListView() {
 			<header className={`${s.pageHead} pageHeadGlobal`}>
 				<h1 className={s.pageTitle}>Lists</h1>
 				<span className={s.spacer} />
-				{parent && (
+				{parent && !plusInBar && (
 					<Button icon="+" onClick={() => setAdding(true)}>
 						New list
 					</Button>
@@ -170,7 +175,7 @@ function Lists({ hidden, onNew }: { hidden: (title: string) => boolean; onNew?: 
 }
 
 /** Starting a new list of Sprig's own. */
-function NewListSheet({ onClose }: { onClose: () => void }) {
+function NewListSheet({ onClose, onMade }: { onClose: () => void; onMade?: (id: string) => void }) {
 	const { addList } = useListActions();
 	const [title, setTitle] = useState('');
 	return (
@@ -181,7 +186,15 @@ function NewListSheet({ onClose }: { onClose: () => void }) {
 				className={sheet.confirm}
 				onSubmit={(e) => {
 					e.preventDefault();
-					if (title.trim()) addList.mutate(title, { onSuccess: onClose });
+					const name = title.trim();
+					if (!name) return;
+					addList.mutate(name, {
+						onSuccess: (lists) => {
+							const made = lists.findLast((l) => l.title.toLowerCase() === name.toLowerCase());
+							if (made) onMade?.(made.id);
+							onClose();
+						},
+					});
 				}}
 			>
 				<h2 className={sheet.heading}>New list</h2>
@@ -209,78 +222,96 @@ function NewListSheet({ onClose }: { onClose: () => void }) {
 
 /**
  * Add to a list from anywhere (the phone's +): type it, pick the list, Add. It stays open for the next
- * one, so a few groceries go in one after another.
+ * one, so a few groceries go in one after another. A grown-up can make a new list from here too (on
+ * phones it's the only New list), and it's then the one picked.
  */
 export function AddToListSheet({
 	onClose,
 	onNewList,
 }: {
 	onClose: () => void;
-	/** No lists yet: go make one. */ onNewList: () => void;
+	/** No lists yet, and no grown-up here to make one: off to the Lists page. */ onNewList: () => void;
 }) {
 	const lists = useLists().data;
 	const { add } = useListActions();
+	const { parent } = useParent();
+	const [making, setMaking] = useState(false);
 	const [title, setTitle] = useState('');
 	const [listId, setListId] = useState<string | null>(null);
 	const [added, setAdded] = useState<string | null>(null);
 	const chosen = lists?.find((l) => l.id === listId) ?? lists?.[0];
 	return (
 		<>
-			<Sheet
-				label="Add to a list"
-				onClose={onClose}
-				className={sheet.confirm}
-				onSubmit={(e) => {
-					e.preventDefault();
-					if (!chosen || !title.trim()) return;
-					add.mutate({ listId: chosen.id, title: title.trim() });
-					setAdded(`${title.trim()} → ${chosen.title}`);
-					setTitle('');
-				}}
-			>
-				<header className={sheet.head}>
-					<h2 className={sheet.heading}>Add to a list</h2>
-					<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
-				</header>
-				{lists && lists.length === 0 ? (
-					<>
-						<p className={sheet.body}>No lists yet. Make one on the Lists page first: Groceries, To do, Packing…</p>
-						<div className={sheet.actions}>
-							<span className={sheet.spacer} />
-							<Button variant="primary" onClick={onNewList}>
-								Go to Lists
-							</Button>
-						</div>
-					</>
-				) : (
-					<>
-						<Field label="What to add">
-							<Input
-								value={title}
-								onChange={(e) => setTitle(e.target.value)}
-								placeholder="Milk, call the dentist…"
-								maxLength={300}
-								autoFocus
-							/>
-						</Field>
-						<Fieldset label="Which list">
-							{lists?.map((l) => (
-								<Chip key={l.id} pressed={l.id === chosen?.id} onClick={() => setListId(l.id)}>
-									{l.title}
-								</Chip>
-							))}
-						</Fieldset>
-						{added && <p className={s.added}>✓ {added}</p>}
-						<div className={sheet.actions}>
-							<span className={sheet.spacer} />
-							<Button onClick={onClose}>Done</Button>
-							<Button variant="primary" type="submit" disabled={!title.trim() || !chosen}>
-								Add
-							</Button>
-						</div>
-					</>
-				)}
-			</Sheet>
+			{/* Making a new list: this one steps aside for it, and comes back with the new list picked. */}
+			{!making && (
+				<Sheet
+					label="Add to a list"
+					onClose={onClose}
+					className={sheet.confirm}
+					onSubmit={(e) => {
+						e.preventDefault();
+						if (!chosen || !title.trim()) return;
+						add.mutate({ listId: chosen.id, title: title.trim() });
+						setAdded(`${title.trim()} → ${chosen.title}`);
+						setTitle('');
+					}}
+				>
+					<header className={sheet.head}>
+						<h2 className={sheet.heading}>Add to a list</h2>
+						<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+					</header>
+					{lists && lists.length === 0 ? (
+						<>
+							<p className={sheet.body}>No lists yet. Make one first: Groceries, To do, Packing…</p>
+							<div className={sheet.actions}>
+								<span className={sheet.spacer} />
+								{parent ? (
+									<Button variant="primary" icon="+" onClick={() => setMaking(true)}>
+										New list
+									</Button>
+								) : (
+									<Button variant="primary" onClick={onNewList}>
+										Go to Lists
+									</Button>
+								)}
+							</div>
+						</>
+					) : (
+						<>
+							<Field label="What to add">
+								<Input
+									value={title}
+									onChange={(e) => setTitle(e.target.value)}
+									placeholder="Milk, call the dentist…"
+									maxLength={300}
+									autoFocus
+								/>
+							</Field>
+							<Fieldset label="Which list">
+								{lists?.map((l) => (
+									<Chip key={l.id} pressed={l.id === chosen?.id} onClick={() => setListId(l.id)}>
+										{l.title}
+									</Chip>
+								))}
+								{parent && (
+									<Chip icon="+" onClick={() => setMaking(true)}>
+										New list
+									</Chip>
+								)}
+							</Fieldset>
+							{added && <p className={s.added}>✓ {added}</p>}
+							<div className={sheet.actions}>
+								<span className={sheet.spacer} />
+								<Button onClick={onClose}>Done</Button>
+								<Button variant="primary" type="submit" disabled={!title.trim() || !chosen}>
+									Add
+								</Button>
+							</div>
+						</>
+					)}
+				</Sheet>
+			)}
+			{making && <NewListSheet onClose={() => setMaking(false)} onMade={setListId} />}
 		</>
 	);
 }

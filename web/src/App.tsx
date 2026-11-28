@@ -447,7 +447,7 @@ export default function App() {
 								onEdit={(task) => setOpen({ kind: 'task', task })}
 							/>
 						) : page === 'lists' ? (
-							<ListView />
+							<ListView plusInBar={phoneBar} />
 						) : page === 'rewards' ? (
 							<RewardsPage today={today} members={members} />
 						) : page === 'settings' ? (
@@ -466,7 +466,12 @@ export default function App() {
 							)
 						) : page === 'recipes' ? (
 							<Suspense fallback={null}>
-								<RecipesPage parent={parentLock.parent} addNow={addingRecipe} onAdding={() => setAddingRecipe(false)} />
+								<RecipesPage
+									parent={parentLock.parent}
+									plusInBar={phoneBar}
+									addNow={addingRecipe}
+									onAdding={() => setAddingRecipe(false)}
+								/>
 							</Suspense>
 						) : page === 'photos' ? (
 							<Suspense fallback={null}>
