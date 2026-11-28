@@ -34,10 +34,11 @@ import { crashLog, watchServerErrors } from './crashes.ts';
 import { watchTiming } from './health.ts';
 
 /**
- * A Cooking together link's calls: /api/cook/<household>/<secret>, and its /me, /live and photos
+ * A Cooking together link's calls: /api/cook/<household>/<secret>, and its /me, /live, /share and photos
  * (cook.ts). Anything else under /api/cook/ isn't one, and needs signing in like the rest.
  */
-const COOK_LINK = /^\/api\/cook\/([0-9a-f-]{36})\/([A-Za-z0-9_-]{32})(\/(?:me|live|images\/[A-Za-z0-9-]{1,64}))?$/;
+const COOK_LINK =
+	/^\/api\/cook\/([0-9a-f-]{36})\/([A-Za-z0-9_-]{32})(\/(?:me|live|share|images\/[A-Za-z0-9-]{1,64}))?$/;
 
 /**
  * A recipe's read-only link's calls: /api/share/<household>/<secret>, and its /join (with the cooking's

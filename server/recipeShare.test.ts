@@ -143,6 +143,20 @@ describe('a recipe’s read-only link', () => {
 		expect((await call('POST', `/api/share/${secret}/join`, { code: room.code })).status).toBe(404);
 	});
 
+	it('opens a cooking link from before the codes as the recipe’s read-only link', async () => {
+		const { call, recipe, ends, as } = setup();
+		const r = await recipe();
+		const room = (await call('POST', `/api/recipes/${r.id}/cook`)).body.room;
+		as(undefined);
+		const moved = (await call('GET', `/api/cook/${room.secret}/share`)).body.share;
+		expect(moved.secret).toMatch(/^[A-Za-z0-9_-]{32}$/);
+		expect((await call('GET', `/api/share/${moved.secret}`)).body.recipe.title).toBe('Soup');
+		// The same link each time.
+		expect((await call('GET', `/api/cook/${room.secret}/share`)).body.share.secret).toBe(moved.secret);
+		ends('cook_rooms', Date.now() - 1);
+		expect((await call('GET', `/api/cook/${room.secret}/share`)).status).toBe(404);
+	});
+
 	it('stops taking codes after too many wrong ones', async () => {
 		dir = mkdtempSync(join(tmpdir(), 'share-'));
 		mkdirSync(join(dir, 'recipes'));

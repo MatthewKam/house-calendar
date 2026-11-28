@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, problemText } from '../../lib/api';
 import { SERVER } from '../../lib/native';
 import { codeInLink, shareBase } from '../../lib/share';
-import { untilWords } from '../../lib/cook';
+import { cookBase, untilWords } from '../../lib/cook';
 import { ingredientLine, mealPicture, minutesText, recipeText } from '../../lib/recipes';
 import Problem from '../ui/Problem';
 import { Loading, Skeleton, SkeletonLines } from '../ui/Skeleton';
@@ -22,9 +22,43 @@ function Page({ children }: { children: ReactNode }) {
 }
 
 /**
+ * A cooking link from before the codes (/cook/<household>/<secret>, main.tsx): it goes on to the recipe's
+ * read-only link, where the code lets them cook along.
+ */
+export function OldCookLink({ household, secret }: { household: string; secret: string }) {
+	const moved = useQuery({
+		queryKey: ['cook-share', household, secret],
+		queryFn: () => api.cookLinkShare(cookBase(household, secret)),
+		retry: 1,
+	});
+	useEffect(() => {
+		if (moved.data) location.replace(`/recipe/${household}/${moved.data.share.secret}`);
+	}, [moved.data, household]);
+	return (
+		<Page>
+			{moved.isError ? (
+				<>
+					<img src="/wordmark.svg" alt="Sprig" className={s.alongMark} />
+					<Problem
+						kind="page"
+						message={problemText(moved.error, 'This cooking link has ended. Ask for a new one.')}
+						onRetry={() => void moved.refetch()}
+					/>
+				</>
+			) : (
+				<Loading label="Opening the recipe">
+					<Skeleton height="12rem" />
+					<SkeletonLines count={6} />
+				</Loading>
+			)}
+		</Page>
+	);
+}
+
+/**
  * A recipe's read-only link (/recipe/<household>/<secret>, main.tsx; server/recipeShare.ts): anyone with
  * it, signed in or not, reads the recipe, its main photo and each step's photos, saves it as text or
- * prints it. Start cooking with someone asks for the code of the cooking going on (filled in when the
+ * prints it. Have a code? asks for the code of the cooking going on (filled in when the
  * link was sent with it); the right code opens the cooking (CookAlong), whose own time applies from then.
  */
 export default function SharedRecipe({ household, secret }: { household: string; secret: string }) {
@@ -118,9 +152,6 @@ export default function SharedRecipe({ household, secret }: { household: string;
 						</div>
 					)}
 					<div className={`${s.sharedActions} ${s.noPrint}`}>
-						<Button variant="primary" icon="👩‍🍳" onClick={() => setAsking(true)} aria-expanded={asking}>
-							Start cooking with someone
-						</Button>
 						<Button icon="📝" onClick={saveText}>
 							Save as text
 						</Button>
@@ -128,7 +159,12 @@ export default function SharedRecipe({ household, secret }: { household: string;
 							Print
 						</Button>
 					</div>
-					{/* The code of the cooking going on: from whoever sent the link. */}
+					{/* The code of the cooking going on, from whoever sent the link: a quiet ask, its box under it. */}
+					{!asking && (
+						<Button variant="link" className={`${s.textLink} ${s.noPrint}`} onClick={() => setAsking(true)}>
+							Have a code?
+						</Button>
+					)}
 					{asking && (
 						<form
 							className={`${s.alongName} ${s.noPrint}`}

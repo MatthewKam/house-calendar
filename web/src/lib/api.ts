@@ -465,6 +465,8 @@ export const api = {
 	/** The link's side (base: lib/share.ts shareBase): the recipe, and the cooking's code swapped for the cooking. */
 	sharedRecipe: (base: string) => call<SharedRecipe>('GET', base),
 	joinShared: (base: string, code: string) => call<ShareJoined>('POST', `${base}/join`, { code }),
+	/** A cooking link from before the codes (base: lib/cook.ts cookBase): its recipe's read-only link instead. */
+	cookLinkShare: (cookBase: string) => call<{ share: RecipeShare }>('GET', `${cookBase}/share`),
 	recipeShopping: (id: string) => call<RecipeShopping>('GET', `/api/recipes/${id}/shopping`),
 	setRecipeShopping: (id: string, on: boolean) => call<RecipeShopping>('PUT', `/api/recipes/${id}/shopping`, { on }),
 	tickIngredient: (id: string, index: number, done: boolean) =>

@@ -78,22 +78,35 @@ export function registerRecipeShare(app: FastifyInstance, db: DB, opts: { dir?: 
 		return { share: row ? shareFor(row) : null };
 	});
 
-	// The link: the one that shows now, or a new one for a week.
+	/** The recipe's link: the one that shows now, or a new one for a week (and whether it's new). */
+	function linkFor(recipeId: string) {
+		const row = shareOf(recipeId);
+		if (row) return { row, made: false };
+		db.prepare('INSERT INTO recipe_shares (id, secret, recipe_id, until) VALUES (?, ?, ?, ?)').run(
+			randomUUID(),
+			randomBytes(24).toString('base64url'),
+			recipeId,
+			Date.now() + SHARE_HOURS * 3_600_000,
+		);
+		return { row: shareOf(recipeId)!, made: true };
+	}
+
 	app.post<{ Params: { id: string } }>('/api/recipes/:id/share', async (req, reply) => {
 		if (notForKids(req)) return reply.code(403).send({ error: 'A recipe link is sent by a grown-up' });
 		if (!recipeExists(req.params.id)) return reply.code(404).send({ error: 'Recipe not found' });
-		let row = shareOf(req.params.id);
-		if (!row) {
-			db.prepare('INSERT INTO recipe_shares (id, secret, recipe_id, until) VALUES (?, ?, ?, ?)').run(
-				randomUUID(),
-				randomBytes(24).toString('base64url'),
-				req.params.id,
-				Date.now() + SHARE_HOURS * 3_600_000,
-			);
-			row = shareOf(req.params.id)!;
-			reply.code(201);
-		}
+		const { row, made } = linkFor(req.params.id);
+		if (made) reply.code(201);
 		return { share: shareFor(row) };
+	});
+
+	// A cooking link from before the codes (/cook/<household>/<secret>, cook.ts): it opens the recipe's
+	// read-only link instead, where the code lets them cook along. (It showed the whole recipe already.)
+	app.get<{ Params: { secret: string } }>('/api/cook/:secret/share', async (req, reply) => {
+		const room = db
+			.prepare('SELECT recipe_id FROM cook_rooms WHERE secret = ? AND until > ?')
+			.get(req.params.secret, Date.now()) as { recipe_id: string } | undefined;
+		if (!room) return reply.code(404).send({ error: 'This cooking link has ended. Ask for a new one.' });
+		return { share: shareFor(linkFor(room.recipe_id).row) };
 	});
 
 	// Stopped: the link shows nothing, for everyone.

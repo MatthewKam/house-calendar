@@ -9,8 +9,7 @@ import { guardTouch } from './lib/touchGuard';
 import { keys } from './lib/queries';
 import { api, problemText } from './lib/api';
 import { isApp, linksInSheet, openTappedAlerts, loadSession, syncPhoneCalendars } from './lib/native';
-import CookAlong from './components/recipes/CookAlong';
-import SharedRecipe from './components/recipes/SharedRecipe';
+import SharedRecipe, { OldCookLink } from './components/recipes/SharedRecipe';
 import { watchCrashes } from './lib/crashes';
 import { feel } from './lib/haptics';
 
@@ -67,7 +66,7 @@ const sendCalendars = () => void syncPhoneCalendars().catch(() => {});
 sendCalendars();
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sendCalendars());
 
-// A Cooking together link (server/cook.ts): its own page, open to anyone with it, no signing in.
+// A Cooking together link from before the codes (server/cook.ts): it goes on to the recipe's read-only link.
 const cookPage = /^\/cook\/([0-9a-f-]{36})\/([A-Za-z0-9_-]{32})\/?$/.exec(location.pathname);
 // A recipe's read-only link (server/recipeShare.ts): the same, the recipe to read (and cook along with a code).
 const recipePage = /^\/recipe\/([0-9a-f-]{36})\/([A-Za-z0-9_-]{32})\/?$/.exec(location.pathname);
@@ -112,7 +111,7 @@ createRoot(document.getElementById('app')!).render(
 						<AdminPage />
 					</Suspense>
 				) : cookPage ? (
-					<CookAlong household={cookPage[1]} secret={cookPage[2]} />
+					<OldCookLink household={cookPage[1]} secret={cookPage[2]} />
 				) : recipePage ? (
 					<SharedRecipe household={recipePage[1]} secret={recipePage[2]} />
 				) : (

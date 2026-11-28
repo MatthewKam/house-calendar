@@ -1261,6 +1261,9 @@ describe('a Cooking together link', () => {
 			404,
 		);
 
+		// From before the codes: the recipe's read-only link instead.
+		expect((await grandma.get(`${link}/share`)).body.share.secret).toMatch(/^[A-Za-z0-9_-]{32}$/);
+
 		// Someone in the family, signed in: shown as themselves.
 		const mine = await phone.put(`${link}/me`, { cookId: 'alex-phone', name: 'whoever', progress });
 		expect(mine.body.people[1]).toMatchObject({ name: 'Alex', memberId: expect.any(String) });

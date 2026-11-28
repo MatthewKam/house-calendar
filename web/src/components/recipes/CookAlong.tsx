@@ -48,11 +48,12 @@ export default function CookAlong({ household, secret }: { household: string; se
 	const phone = upright || sideways;
 	const [tab, setTab] = useState<'ingredients' | 'steps'>('ingredients');
 
-	// Back again: where this device had got to.
+	// Back again, mid-cook: where this device had got to. Finished before, it starts fresh (a name, then
+	// cooking), not on its old Done.
 	useEffect(() => {
 		if (progress || !along.data) return;
 		const was = along.data.people.find((p) => p.cookId === mine);
-		if (was?.progress.startedAt) setProgress(was.progress);
+		if (was?.progress.startedAt && !was.progress.doneAt) setProgress(was.progress);
 	}, [along.data, progress, mine]);
 
 	if (along.isPending)
