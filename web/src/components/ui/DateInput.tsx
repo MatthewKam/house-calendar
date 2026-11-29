@@ -3,7 +3,7 @@ import d from './styles/DateInput.module.css';
 import { useField } from './Field';
 
 /**
- * A date field with its calendar button beside it, not inside. Password managers (LastPass,
+ * A date field with its calendar button joined on, so the two look like one box. Password managers (LastPass,
  * 1Password, Bitwarden) are told to leave it alone, since their icon lands on the browser's own.
  * `className` styles the input.
  */

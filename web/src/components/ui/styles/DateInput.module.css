@@ -1,15 +1,40 @@
-/* A date field and its calendar button side by side (DateInput.tsx). */
+/* A date field and its calendar button, joined so they look like one box (DateInput.tsx). They stay two
+   things: a password manager's icon lands at the field's end, not on the button. The box is theirs
+   together, so the parts have none. */
 .wrap {
 	display: inline-flex;
-	align-items: center;
-	gap: var(--space-2);
+	align-items: stretch;
 	min-width: 0;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
+	background: var(--surface);
 }
 .input {
 	composes: box from './Field.module.css';
-	min-width: 0;
 }
-/* The browser's own calendar icon goes: the button beside the field replaces it. */
+.wrap > input.input {
+	/* The date and a little room, not the browser's own width (it leaves space for the icon that's gone). */
+	flex: 1 1 auto;
+	width: 6.9em;
+	min-width: 0;
+	min-height: calc(var(--tap) - 2px); /* own: the box's border makes up the rest */
+	padding-block: calc(var(--space-2) - 1px);
+	padding-right: 0;
+	border: 0;
+	border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+	background: none;
+	outline: none;
+}
+/* The field's focus and what's wrong with it, around the two of them. */
+.wrap:has(> .input:focus-visible) {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+	border-color: var(--accent);
+}
+.wrap:has(> .input[aria-invalid='true']) {
+	border-color: var(--danger);
+}
+/* The browser's own calendar icon goes: the button replaces it. */
 .input::-webkit-calendar-picker-indicator {
 	display: none;
 }
@@ -18,11 +43,11 @@
 	display: grid;
 	place-items: center;
 	width: var(--tap);
-	height: var(--tap);
+	min-height: 0;
 	padding: 0;
-	border: 1px solid var(--line);
-	border-radius: var(--radius-sm);
-	background: var(--surface);
+	border: 0;
+	border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+	background: none;
 	color: var(--muted);
 	cursor: pointer;
 }

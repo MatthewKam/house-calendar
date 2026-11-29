@@ -434,164 +434,174 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 					</button>
 				</header>
 
-				<input
-					className={s.title}
-					placeholder="What's happening?"
-					value={title}
-					maxLength={200}
-					autoFocus={!event}
-					onChange={(e) => setTitle(e.target.value)}
-				/>
+				<div className={s.form}>
+					<input
+						className={s.title}
+						placeholder="What's happening?"
+						value={title}
+						maxLength={200}
+						autoFocus={!event}
+						onChange={(e) => setTitle(e.target.value)}
+					/>
 
-				<div className={s.switches}>
-					<List>
-						<ListRow title="All day" trailing={<Switch on={allDay} onChange={setAllDay} label="All day" />} />
-					</List>
-					<div>
+					<div className={s.switches}>
 						<List>
-							<ListRow
-								title={
-									<span className={s.infoTitle}>
-										Special day
-										<InfoButton about="Special day" open={specialInfo} onToggle={() => setSpecialInfo(!specialInfo)} />
-									</span>
-								}
-								trailing={<Switch on={special} onChange={setSpecialDay} label="Special day" />}
-							/>
+							<ListRow title="All day" trailing={<Switch on={allDay} onChange={setAllDay} label="All day" />} />
 						</List>
-						{specialInfo && <p className={s.switchNote}>Adds a countdown on Today page</p>}
-					</div>
-				</div>
-				<div className={`${s.when} ${allDay ? s.whenDays : ''}`}>
-					<span className={s.whenLabel}>Starts</span>
-					<DateInput value={date} aria-label="Starts" onChange={(e) => setDate(e.target.value)} />
-					{!allDay && (
-						<Input
-							type="time"
-							step={300}
-							aria-label="Start time"
-							value={startTime}
-							onChange={(e) => setStartTime(e.target.value)}
-						/>
-					)}
-					<span className={s.whenLabel}>Ends</span>
-					<DateInput
-						value={lastDate}
-						min={date}
-						aria-label="Ends"
-						onChange={(e) => e.target.value && setLastDate(e.target.value)}
-					/>
-					{!allDay && (
-						<Input
-							type="time"
-							step={300}
-							aria-label="End time"
-							value={endTime}
-							onChange={(e) => setEndTime(e.target.value)}
-						/>
-					)}
-				</div>
-
-				{problem && title && <div className={s.problem}>{problem}</div>}
-
-				{canRepeat && <RepeatPick value={repeat} onChange={setRepeat} day={date} />}
-				{access.reminders && !event?.busy && (
-					<AlertPick value={alert} onChange={setAlertPick} allDay={allDay} disabled={alertOver} />
-				)}
-				{event ? (
-					<EventReminders event={event} />
-				) : (
-					<NewEventReminders
-						day={date}
-						start={allDay || !startTime ? undefined : toInstant(date, startTime)}
-						repeats={newRepeats}
-						onChange={setReminders}
-					/>
-				)}
-
-				<WhoPicker members={members} value={memberIds} onChange={setMemberIds} />
-				{/* What to bring: saved as it's changed, apart from Save (a new event gets one once it's added). */}
-				{event && <EventChecklist event={event} />}
-
-				<CalendarPick target={target} className={s.calendarPick} />
-
-				<AddressInput value={location} onChange={setLocation} />
-				{/* The saved address as a link for directions, and its travel time. */}
-				{event?.location && event.location === location.trim() && <TravelInfo event={event} />}
-				{event?.location && event.location === location.trim() && <EventForecast event={event} />}
-
-				<textarea
-					className={s.notes}
-					placeholder="Notes"
-					aria-label="Notes"
-					value={notes}
-					maxLength={4000}
-					rows={Math.min(8, Math.max(3, notes.split('\n').length))}
-					onChange={(e) => setNotes(e.target.value)}
-				/>
-				{event?.photoUrl && keepPhoto && (
-					// The flyer it was read from (Snap a flyer): tap for the full photo.
-					<div className={s.flyer}>
-						<a href={event.photoUrl} target="_blank" rel="noreferrer">
-							<img src={event.photoUrl} alt="The flyer" />
-						</a>
-						<Button onClick={() => setKeepPhoto(false)}>Remove photo</Button>
-					</div>
-				)}
-
-				{event && event.calendarId !== 'local' && (
-					<p className={s.note}>
-						{event.repeats && <strong>This event repeats: you'll choose this day or every day when you save. </strong>}
-						Saved here now and sent to iCloud shortly. Who it's for applies every time it repeats.
-					</p>
-				)}
-
-				{askScope ? (
-					// Like the iPhone: this day only, or every day it repeats.
-					<div className={s.scopeAsk}>
-						<span className={s.scopeQuestion}>This event repeats. Save the change for:</span>
-						<div className={sheet.actions}>
-							<Button onClick={() => setAskScope(null)}>Back</Button>
-							<span className={sheet.spacer} />
-							<Button onClick={() => onSave({ ...askScope, scope: 'one' })}>This day only</Button>
-							<Button
-								variant="primary"
-								disabled={askScope.allDay !== event!.allDay}
-								title={askScope.allDay !== event!.allDay ? 'Change all day for every repeat on your phone' : undefined}
-								onClick={() => onSave({ ...askScope, scope: 'all' })}
-							>
-								Every day
-							</Button>
+						<div>
+							<List>
+								<ListRow
+									title={
+										<span className={s.infoTitle}>
+											Special day
+											<InfoButton
+												about="Special day"
+												open={specialInfo}
+												onToggle={() => setSpecialInfo(!specialInfo)}
+											/>
+										</span>
+									}
+									trailing={<Switch on={special} onChange={setSpecialDay} label="Special day" />}
+								/>
+							</List>
+							{specialInfo && <p className={s.switchNote}>Adds a countdown on Today page</p>}
 						</div>
 					</div>
-				) : confirmDelete && repeating ? (
-					<div className={s.scopeAsk}>
-						<span className={s.scopeQuestion}>Delete this event:</span>
-						<div className={sheet.actions}>
-							<Button onClick={() => setConfirmDelete(false)}>Back</Button>
-							<span className={sheet.spacer} />
-							<Button variant="danger" haptic="warn" onClick={() => onDelete(event!, 'one')}>
-								This day only
-							</Button>
-							<Button variant="danger" haptic="warn" onClick={() => onDelete(event!, 'all')}>
-								Every day
-							</Button>
-						</div>
-					</div>
-				) : (
-					<div className={sheet.actions}>
-						{event && (
-							<Button variant="danger" onClick={() => setConfirmDelete(true)}>
-								Delete
-							</Button>
+					<div className={`${s.when} ${allDay ? s.whenDays : ''}`}>
+						<span className={s.whenLabel}>Starts</span>
+						<DateInput value={date} aria-label="Starts" onChange={(e) => setDate(e.target.value)} />
+						{!allDay && (
+							<Input
+								type="time"
+								step={300}
+								aria-label="Start time"
+								value={startTime}
+								onChange={(e) => setStartTime(e.target.value)}
+							/>
 						)}
-						<span className={sheet.spacer} />
-						<Button onClick={closing}>Cancel</Button>
-						<Button variant="primary" type="submit" disabled={!!problem || !!repeatWrong}>
-							Save
-						</Button>
+						<span className={s.whenLabel}>Ends</span>
+						<DateInput
+							value={lastDate}
+							min={date}
+							aria-label="Ends"
+							onChange={(e) => e.target.value && setLastDate(e.target.value)}
+						/>
+						{!allDay && (
+							<Input
+								type="time"
+								step={300}
+								aria-label="End time"
+								value={endTime}
+								onChange={(e) => setEndTime(e.target.value)}
+							/>
+						)}
 					</div>
-				)}
+
+					{problem && title && <div className={s.problem}>{problem}</div>}
+
+					{canRepeat && <RepeatPick value={repeat} onChange={setRepeat} day={date} />}
+					{access.reminders && !event?.busy && (
+						<AlertPick value={alert} onChange={setAlertPick} allDay={allDay} disabled={alertOver} />
+					)}
+					{event ? (
+						<EventReminders event={event} />
+					) : (
+						<NewEventReminders
+							day={date}
+							start={allDay || !startTime ? undefined : toInstant(date, startTime)}
+							repeats={newRepeats}
+							onChange={setReminders}
+						/>
+					)}
+
+					<WhoPicker members={members} value={memberIds} onChange={setMemberIds} />
+					{/* What to bring: saved as it's changed, apart from Save (a new event gets one once it's added). */}
+					{event && <EventChecklist event={event} />}
+
+					<CalendarPick target={target} className={s.calendarPick} />
+
+					<AddressInput value={location} onChange={setLocation} />
+					{/* The saved address as a link for directions, and its travel time. */}
+					{event?.location && event.location === location.trim() && <TravelInfo event={event} />}
+					{event?.location && event.location === location.trim() && <EventForecast event={event} />}
+
+					<textarea
+						className={s.notes}
+						placeholder="Notes"
+						aria-label="Notes"
+						value={notes}
+						maxLength={4000}
+						rows={Math.min(8, Math.max(3, notes.split('\n').length))}
+						onChange={(e) => setNotes(e.target.value)}
+					/>
+					{event?.photoUrl && keepPhoto && (
+						// The flyer it was read from (Snap a flyer): tap for the full photo.
+						<div className={s.flyer}>
+							<a href={event.photoUrl} target="_blank" rel="noreferrer">
+								<img src={event.photoUrl} alt="The flyer" />
+							</a>
+							<Button onClick={() => setKeepPhoto(false)}>Remove photo</Button>
+						</div>
+					)}
+
+					{event && event.calendarId !== 'local' && (
+						<p className={s.note}>
+							{event.repeats && (
+								<strong>This event repeats: you'll choose this day or every day when you save. </strong>
+							)}
+							Saved here now and sent to iCloud shortly. Who it's for applies every time it repeats.
+						</p>
+					)}
+
+					{askScope ? (
+						// Like the iPhone: this day only, or every day it repeats.
+						<div className={s.scopeAsk}>
+							<span className={s.scopeQuestion}>This event repeats. Save the change for:</span>
+							<div className={sheet.actions}>
+								<Button onClick={() => setAskScope(null)}>Back</Button>
+								<span className={sheet.spacer} />
+								<Button onClick={() => onSave({ ...askScope, scope: 'one' })}>This day only</Button>
+								<Button
+									variant="primary"
+									disabled={askScope.allDay !== event!.allDay}
+									title={
+										askScope.allDay !== event!.allDay ? 'Change all day for every repeat on your phone' : undefined
+									}
+									onClick={() => onSave({ ...askScope, scope: 'all' })}
+								>
+									Every day
+								</Button>
+							</div>
+						</div>
+					) : confirmDelete && repeating ? (
+						<div className={s.scopeAsk}>
+							<span className={s.scopeQuestion}>Delete this event:</span>
+							<div className={sheet.actions}>
+								<Button onClick={() => setConfirmDelete(false)}>Back</Button>
+								<span className={sheet.spacer} />
+								<Button variant="danger" haptic="warn" onClick={() => onDelete(event!, 'one')}>
+									This day only
+								</Button>
+								<Button variant="danger" haptic="warn" onClick={() => onDelete(event!, 'all')}>
+									Every day
+								</Button>
+							</div>
+						</div>
+					) : (
+						<div className={sheet.actions}>
+							{event && (
+								<Button variant="danger" onClick={() => setConfirmDelete(true)}>
+									Delete
+								</Button>
+							)}
+							<span className={sheet.spacer} />
+							<Button onClick={closing}>Cancel</Button>
+							<Button variant="primary" type="submit" disabled={!!problem || !!repeatWrong}>
+								Save
+							</Button>
+						</div>
+					)}
+				</div>
 			</Sheet>
 			{/* A one-off event: asked over the form (a repeating one asks which days, above). */}
 			{event && confirmDelete && !repeating && (

@@ -1,3 +1,13 @@
+/* The form under its title: no wider than reads well, in the middle of a wide drawer. */
+.form {
+	flex: none;
+	width: 100%;
+	max-width: 500px;
+	margin: 0 auto;
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4);
+}
 .title {
 	font-size: 1.3rem;
 	padding: 0.7rem 0.9rem;
@@ -304,6 +314,25 @@
 	font-weight: var(--weight-semibold);
 	color: var(--muted);
 }
+/* Phones: each label above its day and time, so the whole date fits. */
+@media (max-width: 440px) {
+	.when {
+		grid-template-columns: minmax(0, auto) auto;
+		row-gap: var(--space-1);
+	}
+	.when .whenLabel {
+		grid-column: 1 / -1;
+	}
+	.when .whenLabel:not(:first-child) {
+		margin-top: var(--space-2);
+	}
+}
+/* The narrowest: the time under the day. */
+@media (max-width: 359.98px) {
+	.when {
+		grid-template-columns: auto;
+	}
+}
 /* All day: no times, just the two days. */
 .whenDays {
 	grid-template-columns: auto auto;
@@ -314,6 +343,11 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--space-3);
+}
+/* As wide as the longest (Recurring), so the picks line up and are the same width. */
+.pickRow > .whenLabel {
+	flex: none;
+	width: 5.5em;
 }
 .pickRow select {
 	flex: 1 1 9rem;
