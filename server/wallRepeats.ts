@@ -3,10 +3,10 @@ import { randomUUID } from 'node:crypto';
 import type { DB } from './db.ts';
 import { expandCalendarData } from './providers/ical.ts';
 import { newEvent, type Details } from './providers/icalEdit.ts';
-import { firstDay } from './providers/repeat.ts';
+import { firstDay, repeatProblem } from './providers/repeat.ts';
 import { addDayKey } from '../shared/days.ts';
 import { atLocal } from '../shared/prepTimes.ts';
-import type { Repeat } from '../shared/repeat.ts';
+import { weekday, type Repeat } from '../shared/repeat.ts';
 
 // Repeating events kept on this wall only. Nothing outside works out their days, so Sprig does: the rule is in
 // event_repeats and each day is a row in events, as a synced calendar's are (series_id, and remote_id
@@ -103,11 +103,17 @@ const peopleOf = (db: DB, id: string) =>
 			.all(id) as { member_id: string }[]
 	).map((r) => r.member_id);
 
+/** How far its days are to be made: about a year from today or its start, and no less than they are (`atLeast`). */
+function madeTo(d: Repeating, atLeast: string) {
+	const first = firstDay(d, d.repeat.timeZone);
+	const to = addDayKey(first > today() ? first : today(), AHEAD_DAYS);
+	return to > atLeast ? to : atLeast;
+}
+
 /** Adds a repeating event kept on this wall; answers with its first day's id. */
 export function addWallRepeat(db: DB, d: Repeating, memberIds: string[]): string {
 	const id = randomUUID();
-	const first = firstDay(d, d.repeat.timeZone);
-	const to = addDayKey(first > today() ? first : today(), AHEAD_DAYS);
+	const to = madeTo(d, '');
 	const days = daysTo(d, to);
 	db.prepare('INSERT INTO event_repeats (id, details, made_to) VALUES (?, ?, ?)').run(id, JSON.stringify(d), to);
 	addDays(db, id, d, [...days.values()], memberIds);
@@ -165,6 +171,17 @@ function changed(d: Repeating, row: Row, next: Fields, timesChanged: boolean): {
 	return { details, by };
 }
 
+const UPDATE = `UPDATE events SET title = @title, location = @location, notes = @notes, all_day = @allDay,
+    start = @start, end = @end, remote_id = @remoteId, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = @id`;
+const timesOf = (r: Row) => ({ allDay: r.all_day, start: r.start, end: r.end });
+/** A day's words once `row`'s are changed to `next`: what that changes, over its own. */
+const words = (r: Row, row: Row, next: Fields) => ({
+	id: r.id,
+	title: next.title !== row.title ? next.title : r.title,
+	location: (next.location ?? null) !== (row.location ?? null) ? (next.location ?? null) : r.location,
+	notes: (next.notes ?? null) !== (row.notes ?? null) ? (next.notes ?? null) : r.notes,
+});
+
 /** A change to every day, made to one of them (`row`): what it changes is changed on them all, as the sync's is. */
 export function changeWallRepeat(db: DB, row: Row & { series_id: string | null }, next: Fields) {
 	const series = row.series_id ? seriesById(db, row.series_id) : undefined;
@@ -172,20 +189,24 @@ export function changeWallRepeat(db: DB, row: Row & { series_id: string | null }
 	const as: Day = { day: dayOf(row.remote_id), allDay: next.allDay, start: next.start, end: next.end };
 	const timesChanged = !sameTimes(row, as);
 	const { details, by } = changed(series.details, row, next, timesChanged);
-	const madeTo = addDayKey(series.made_to, Math.max(by, 0));
+	const to = addDayKey(series.made_to, Math.max(by, 0));
 	const before = daysTo(series.details, series.made_to);
-	const after = daysTo(details, madeTo);
+	const after = daysTo(details, to);
 	const rows = db
 		.prepare(`SELECT * FROM events WHERE calendar_id = 'local' AND series_id = ?`)
 		.all(series.id) as (Row & { remote_id: string })[];
 	const people = peopleOf(db, series.id);
-	const update = db.prepare(
-		`UPDATE events SET title = @title, location = @location, notes = @notes, all_day = @allDay, start = @start, end = @end,
-       remote_id = @remoteId, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = @id`,
-	);
+	const update = db.prepare(UPDATE);
 	const remove = db.prepare('DELETE FROM events WHERE id = ?');
 	const kept = new Set<string>();
+	const [first, newFirst] = [series.details, details].map((d) => firstDay(d, d.repeat.timeZone));
 	for (const r of rows) {
+		// From before how it repeats was changed: not the rule's any more, so only its words change.
+		if (dayOf(r.remote_id) < first && r.id !== row.id) {
+			if (dayOf(r.remote_id) >= newFirst) remove.run(r.id);
+			else update.run({ ...words(r, row, next), remoteId: r.remote_id, ...timesOf(r) });
+			continue;
+		}
 		const was = before.get(dayOf(r.remote_id));
 		const now = after.get(addDayKey(dayOf(r.remote_id), by));
 		// Not on that day any more (the 30th moved to the 31st, in April). The one opened stays where it was put.
@@ -208,11 +229,8 @@ export function changeWallRepeat(db: DB, row: Row & { series_id: string | null }
 			} else times = now!;
 		}
 		update.run({
-			id: r.id,
+			...words(r, row, next),
 			remoteId: `${series.id}#${day}`,
-			title: next.title !== row.title ? next.title : r.title,
-			location: (next.location ?? null) !== (row.location ?? null) ? (next.location ?? null) : r.location,
-			notes: (next.notes ?? null) !== (row.notes ?? null) ? (next.notes ?? null) : r.notes,
 			allDay: times.allDay ? 1 : 0,
 			start: times.start,
 			end: times.end,
@@ -222,8 +240,114 @@ export function changeWallRepeat(db: DB, row: Row & { series_id: string | null }
 	addDays(db, series.id, details, more, people);
 	db.prepare('UPDATE event_repeats SET details = ?, made_to = ? WHERE id = ?').run(
 		JSON.stringify(details),
-		madeTo,
+		to,
 		series.id,
+	);
+}
+
+/**
+ * Changes how it repeats, from `row`'s day on (with what else was changed on it): the days before stay as they
+ * were. Days that are still its days keep what was changed on them alone, and stay skipped if they were. null:
+ * it stops after this day, or when this is the first of it, is an ordinary event again. Answers with why it can't.
+ */
+export function changeWallRule(
+	db: DB,
+	row: Row & { series_id: string | null },
+	next: Fields,
+	rule: Repeat | null,
+): string | null {
+	const series = row.series_id ? seriesById(db, row.series_id) : undefined;
+	if (!series || !row.remote_id) return 'It no longer repeats';
+	const key = dayOf(row.remote_id);
+	const { timeZone } = series.details.repeat;
+	const first = firstDay(next, timeZone);
+	const rows = db
+		.prepare(`SELECT * FROM events WHERE calendar_id = 'local' AND series_id = ?`)
+		.all(series.id) as (Row & { remote_id: string; sync_state: string })[];
+	const remove = db.prepare('DELETE FROM events WHERE id = ?');
+	const update = db.prepare(UPDATE);
+	const as = { title: next.title, location: next.location ?? null, notes: next.notes ?? null };
+	const at = { allDay: next.allDay ? 1 : 0, start: next.start, end: next.end };
+	if (!rule && !rows.some((r) => dayOf(r.remote_id) < key && r.sync_state !== 'pending_delete')) {
+		for (const r of rows) if (r.id !== row.id) remove.run(r.id);
+		// It keeps its series_id, which its reminders and the rest are kept by.
+		update.run({ id: row.id, ...as, ...at, remoteId: null });
+		db.prepare(
+			`UPDATE events SET photo_id = (SELECT photo_id FROM event_flyers WHERE calendar_id = 'local' AND series_key = ?) WHERE id = ?`,
+		).run(series.id, row.id);
+		db.prepare(`DELETE FROM event_flyers WHERE calendar_id = 'local' AND series_key = ?`).run(series.id);
+		db.prepare('DELETE FROM event_repeats WHERE id = ?').run(series.id);
+		return null;
+	}
+	// It keeps the clock it was made on. Stopping on a day moved off its days of the week: that day's one of them.
+	const old = series.details.repeat;
+	const days = old.days && !old.days.includes(weekday(first)) ? [...old.days, weekday(first)] : old.days;
+	const repeat: Repeat = rule ? { ...rule, timeZone } : { ...old, ...(days ? { days } : {}), until: first };
+	const problem = repeatProblem(repeat, next);
+	if (problem) return problem;
+	const details: Repeating = { ...next, repeat };
+	const to = madeTo(details, series.made_to);
+	const before = daysTo(series.details, series.made_to);
+	const after = daysTo(details, to);
+	const people = peopleOf(db, series.id);
+	const kept = new Set<string>([first]);
+	update.run({ id: row.id, ...as, ...at, remoteId: `${series.id}#${first}` });
+	for (const r of rows) {
+		const day = dayOf(r.remote_id);
+		if (r.id === row.id || (day < key && day < first)) continue;
+		const now = after.get(day);
+		if (!now || kept.has(day)) {
+			remove.run(r.id);
+			continue;
+		}
+		kept.add(day);
+		const was = before.get(day);
+		const times = !was || sameTimes(r, was) ? { ...now, allDay: now.allDay ? 1 : 0 } : timesOf(r);
+		update.run({
+			...words(r, row, next),
+			remoteId: r.remote_id,
+			allDay: times.allDay,
+			start: times.start,
+			end: times.end,
+		});
+	}
+	addDays(
+		db,
+		series.id,
+		details,
+		[...after.values()].filter((d) => !kept.has(d.day)),
+		people,
+	);
+	db.prepare('UPDATE event_repeats SET details = ?, made_to = ? WHERE id = ?').run(
+		JSON.stringify(details),
+		to,
+		series.id,
+	);
+	return null;
+}
+
+/** Makes an ordinary event (already changed to `d`) repeat: it's the first day, and what's kept about it stays. */
+export function makeWallRepeat(db: DB, row: { id: string; series_id: string | null }, d: Repeating) {
+	const id = row.series_id ?? row.id;
+	const first = firstDay(d, d.repeat.timeZone);
+	const to = madeTo(d, '');
+	db.prepare('INSERT INTO event_repeats (id, details, made_to) VALUES (?, ?, ?)').run(id, JSON.stringify(d), to);
+	// Its flyer is kept for all its days.
+	db.prepare(
+		`INSERT OR REPLACE INTO event_flyers (calendar_id, series_key, photo_id)
+     SELECT 'local', ?, photo_id FROM events WHERE id = ? AND photo_id IS NOT NULL`,
+	).run(id, row.id);
+	db.prepare('UPDATE events SET series_id = ?, remote_id = ?, photo_id = NULL WHERE id = ?').run(
+		id,
+		`${id}#${first}`,
+		row.id,
+	);
+	addDays(
+		db,
+		id,
+		d,
+		[...daysTo(d, to).values()].filter((x) => x.day !== first),
+		peopleOf(db, id),
 	);
 }
 

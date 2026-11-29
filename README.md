@@ -160,7 +160,8 @@ time.
   Custom (every so many days, weeks on these days, months or years), until a date or for good. It keeps to the time
   zone of the device it's made on, so it doesn't move when the clocks change. A month without that day (the 31st) is
   skipped. A **This wall only** event's days are kept by Sprig itself, about a year ahead and added to as time goes
-  on. Changing how an event already there repeats isn't possible yet.
+  on, and how it repeats can be changed later: from the day opened on, with the days before left as they were
+  (**Never** stops it there). Not yet for iCloud, Google and iPhone events.
 - **This event is for:** an event can be for any number of people: tap each person (tap again to remove), or turn
   on **Everyone** for no one in particular (it's on when nobody, or every person, is picked). Shared events get a bar split into each person's color.
 - **Who sees it:** each event is for **👥 Everyone**, **⏳ Busy** or **🔒 Private**. Busy: anyone not on it sees a

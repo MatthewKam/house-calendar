@@ -112,6 +112,7 @@ export function useSaveEvent() {
 										visibility: details.visibility ?? 'everyone',
 										syncState: calendarId && calendarId !== 'local' ? 'pending_create' : 'synced',
 										repeats: !!repeat,
+										repeat: repeat ?? null,
 									},
 								],
 				},

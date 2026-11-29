@@ -31,8 +31,10 @@ import {
 import {
 	addWallRepeat,
 	changeWallRepeat,
+	changeWallRule,
 	forgetWallRepeat,
 	isWallRepeat,
+	makeWallRepeat,
 	registerWallRepeats,
 	removeWallRepeat,
 	restoreWallRepeat,
@@ -41,6 +43,7 @@ import {
 import { repeatProblem } from './providers/repeat.ts';
 import { setEventAlert } from './eventAlerts.ts';
 import { addReminder, reminderProblem } from './specialReminders.ts';
+import type { Repeat } from '../shared/repeat.ts';
 import type { z } from 'zod';
 
 // Events on the wall: its own, and synced ones (iCloud), whose edits go through the outbox
@@ -70,6 +73,8 @@ interface EventRow {
 	flyer_id: string | null;
 	/** What to bring (checklists.ts): a JSON array. */
 	checklist: string;
+	/** How it repeats, kept on this wall only: JSON. */
+	rule: string | null;
 }
 
 /** Keeps a synced event's flyer (every repeat of it), or lets it go (null). */
@@ -94,7 +99,9 @@ const EVENT_SELECT = `
     WHERE em.event_id = e.id ORDER BY m.sort_order, m.created_at)) AS member_ids,
     ${VISIBILITY_SQL} AS visibility,
     EXISTS (SELECT 1 FROM event_special s WHERE ${SERIES_OF}) AS special,
-    ${CHECKLIST_SQL} AS checklist
+    ${CHECKLIST_SQL} AS checklist,
+    CASE WHEN e.calendar_id = 'local' THEN (SELECT json_extract(r.details, '$.repeat') FROM event_repeats r
+      WHERE r.id = e.series_id) END AS rule
   FROM events e`;
 
 /** Each household's last events fingerprint, and how many writes its database had made when it was taken. */
@@ -152,6 +159,7 @@ const toEvent = (r: EventRow): CalEvent => ({
 	location: r.location,
 	// One day of a repeating event.
 	repeats: !!r.remote_id?.includes('#'),
+	repeat: r.rule ? (JSON.parse(r.rule) as Repeat) : null,
 	visibility: r.visibility,
 	special: !!r.special,
 	// Its notes (an iCloud event's are its own, synced both ways), and the flyer it was read from.
@@ -469,9 +477,33 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				if (req.body.memberIds && JSON.stringify(ev.memberIds) !== row.member_ids) assignManually(db, id, ev.memberIds);
 				return getEvent(id);
 			}
+			// How it repeats: from this day on, so `scope` says nothing.
+			const { repeat } = req.body;
+			if (repeat !== undefined && row.calendar_id !== 'local')
+				return reply.code(400).send({ error: "How that event repeats can't be changed from here yet" });
+			const fields = { ...next, notes: ev.notes ?? null };
+			if (isWallRepeat(row) && repeat !== undefined) {
+				const problem = db.transaction(() => {
+					const why = changeWallRule(db, row, fields, repeat);
+					if (why) return why;
+					if (req.body.memberIds) setWallRepeatPeople(db, row.series_id!, ev.memberIds);
+					if (req.body.photoId !== undefined) {
+						// An ordinary event again keeps its own.
+						if (getEvent(row.id).repeats) setFlyer(db, row.id, ev.photoId ?? null);
+						else db.prepare('UPDATE events SET photo_id = ? WHERE id = ?').run(ev.photoId ?? null, row.id);
+					}
+					return null;
+				})();
+				if (problem) return reply.code(400).send({ error: problem });
+				return getEvent(row.id);
+			}
+			if (repeat) {
+				const problem = repeatProblem(repeat, next);
+				if (problem) return reply.code(400).send({ error: problem });
+			}
 			if (isWallRepeat(row) && req.body.scope === 'all') {
 				db.transaction(() => {
-					changeWallRepeat(db, row, { ...next, notes: ev.notes ?? null });
+					changeWallRepeat(db, row, fields);
 					if (req.body.memberIds) setWallRepeatPeople(db, row.series_id!, ev.memberIds);
 					if (req.body.photoId !== undefined) setFlyer(db, row.id, ev.photoId ?? null);
 				})();
@@ -507,8 +539,10 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				if (isWallRepeat(row)) {
 					if (req.body.memberIds) setWallRepeatPeople(db, row.series_id!, ev.memberIds);
 					if (req.body.photoId !== undefined) setFlyer(db, row.id, ev.photoId ?? null);
-				} else if (row.calendar_id === 'local') setMembers(row.id, ev.memberIds);
-				else if (req.body.photoId !== undefined) setFlyer(db, row.id, ev.photoId ?? null);
+				} else if (row.calendar_id === 'local') {
+					setMembers(row.id, ev.memberIds);
+					if (repeat) makeWallRepeat(db, row, { ...fields, repeat });
+				} else if (req.body.photoId !== undefined) setFlyer(db, row.id, ev.photoId ?? null);
 			})();
 			if (row.calendar_id !== 'local' || copies.some((c) => c.calendar_id !== 'local')) syncedEdits?.soon();
 			// iCloud events: who it's for stays on this display (every repeat).
@@ -558,8 +592,10 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 			}
 			db.transaction(() => {
 				setVisibility(db, req.params.id, null);
-				dropChecklist(db, req.params.id);
-				db.prepare('DELETE FROM event_alerts WHERE key = ?').run(`series:local:${req.params.id}`);
+				// One that used to repeat is kept by its series.
+				const key = row.series_id ?? row.id;
+				dropChecklist(db, key);
+				db.prepare('DELETE FROM event_alerts WHERE key = ?').run(`series:local:${key}`);
 				db.prepare('DELETE FROM events WHERE id = ?').run(req.params.id);
 			})();
 			return reply.code(204).send();
@@ -634,7 +670,11 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 		{ schema: { body: schemaOf(EventPeople) } },
 		async (req, reply) => {
 			if (!allMembersExist(db, req.body.memberIds)) return reply.code(400).send({ error: 'Unknown member' });
-			if (!assignManually(db, req.params.id, req.body.memberIds)) {
+			const wall = db
+				.prepare(`SELECT series_id FROM events WHERE id = ? AND calendar_id = 'local' AND remote_id LIKE '%#%'`)
+				.get(req.params.id) as { series_id: string } | undefined;
+			if (wall) setWallRepeatPeople(db, wall.series_id, req.body.memberIds);
+			else if (!assignManually(db, req.params.id, req.body.memberIds)) {
 				return reply.code(404).send({ error: 'Synced event not found' });
 			}
 			return getEvent(req.params.id);

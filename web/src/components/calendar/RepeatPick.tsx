@@ -4,7 +4,7 @@ import DateInput from '../ui/DateInput';
 import { Input, Select } from '../ui/Field';
 import s from './styles/EventDialog.module.css';
 
-/** How a new event repeats, as it's being picked. */
+/** How an event repeats, as it's being picked. */
 export interface RepeatDraft {
 	freq: Freq;
 	/** As typed. */
@@ -32,6 +32,24 @@ const FREQ: Record<Freq, { label: string; unit: string }> = {
 };
 const WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
+/** How an event already repeats, to be changed. */
+export function fromRepeat(r: Repeat): RepeatDraft {
+	const usual = PRESETS.some((p) => p.freq === r.freq && p.every === r.every);
+	return {
+		freq: r.freq,
+		every: String(r.every),
+		days: r.days ?? [],
+		until: r.until ?? null,
+		custom: !usual || !!r.days,
+	};
+}
+
+/** Whether two come to the same: when it's on, whichever way it was picked. */
+export function sameRepeat(a: RepeatDraft | null, b: RepeatDraft | null, day: string) {
+	const said = (d: RepeatDraft | null) => JSON.stringify(d && toRepeat(d, day));
+	return said(a) === said(b);
+}
+
 const everyOf = (d: RepeatDraft) => Number(d.every);
 const goodEvery = (d: RepeatDraft) => Number.isInteger(everyOf(d)) && everyOf(d) >= 1 && everyOf(d) <= 99;
 
@@ -55,7 +73,7 @@ export function toRepeat(d: RepeatDraft, day: string): Repeat {
 }
 
 /**
- * How a new event repeats: never, one of the usual ways, or a way of its own (Custom: every so many days,
+ * How an event repeats: never, one of the usual ways, or a way of its own (Custom: every so many days,
  * weeks on these days, months or years), and when it stops.
  */
 export default function RepeatPick({

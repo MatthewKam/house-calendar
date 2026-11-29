@@ -18,7 +18,7 @@ import EventChecklist from './EventChecklist';
 import { EventReminders, NewEventReminders } from './Reminders';
 import EventForecast from './EventForecast';
 import AlertPick from './AlertPick';
-import RepeatPick, { repeatProblem, toRepeat, type RepeatDraft } from './RepeatPick';
+import RepeatPick, { fromRepeat, sameRepeat, repeatProblem, toRepeat, type RepeatDraft } from './RepeatPick';
 import { wholeDays } from '../../../../shared/eventAlerts.ts';
 import AddressInput from './AddressInput';
 import { PickChip } from '../ui/NameChip';
@@ -346,11 +346,15 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 	// A special day: a countdown on the kids' Today (the ones it's for, or all of them).
 	const [special, setSpecialDay] = useState(event?.special ?? !!newSpecial);
 	const target = useNewEventCalendar(!event && !!canEditSynced);
-	// How a new one repeats: in any calendar but a phone's whose app can't make it yet.
-	const [repeat, setRepeat] = useState<RepeatDraft | null>(null);
-	const canRepeat =
-		!event && (target.chosen === 'local' || !!target.options.find((c) => c.id === target.chosen)?.repeats);
+	// How it repeats: a new one, in any calendar but a phone's whose app can't make it yet; one
+	// that's there, when it's kept on this wall only. Changed, it's from the day opened on.
+	const [repeat, setRepeat] = useState<RepeatDraft | null>(event?.repeat ? fromRepeat(event.repeat) : null);
+	const canRepeat = event
+		? event.calendarId === 'local'
+		: target.chosen === 'local' || !!target.options.find((c) => c.id === target.chosen)?.repeats;
 	const newRepeats = canRepeat && repeat !== null;
+	const repeatChanged =
+		!!event && canRepeat && !sameRepeat(repeat, event.repeat ? fromRepeat(event.repeat) : null, date);
 	// Your alert on it: as picked, else as it was. Nothing to pick on a one-off that's started.
 	const access = usePlansAccess();
 	const savedAlerts = useEventAlerts(!!event && access.reminders).data;
@@ -359,7 +363,7 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 	const savedAlert = savedAlerts?.find((a) => a.key === event?.planKey)?.minutes ?? null;
 	const alert = alertPick === undefined ? savedAlert : alertPick;
 	const alertOver =
-		!event?.repeats &&
+		!(event?.repeats && !repeatChanged) &&
 		!newRepeats &&
 		(allDay ? date < dayKey(new Date()) : !!startTime && Date.parse(toInstant(date, startTime)) <= Date.now());
 	// A new event's reminders, saved with it.
@@ -377,7 +381,7 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 			: !allDay && toInstant(lastDate, endTime) <= toInstant(date, startTime)
 				? 'It ends before it starts'
 				: null;
-	const repeatWrong = newRepeats && repeatProblem(repeat, date);
+	const repeatWrong = newRepeats && (!event || repeatChanged) && repeatProblem(repeat, date);
 
 	function submit(e: FormEvent) {
 		e.preventDefault();
@@ -394,7 +398,7 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 		if (!event && alertNow !== null && !alertOver) where.alert = alertNow;
 		if (event && alertPick !== undefined && alertNow !== savedAlert)
 			setEventAlert.mutate({ id: event.id, key: event.planKey, minutes: alertNow });
-		if (newRepeats) where.repeat = toRepeat(repeat, date);
+		if (event ? repeatChanged : newRepeats) where.repeat = repeat && toRepeat(repeat, date);
 		if (!event && reminders.length) where.reminders = reminders;
 		if (event && special !== event.special) setSpecial.mutate({ id: event.id, special });
 		// Notes (an iCloud or Google event's go there too), only when changed; the flyer, when taken off.
@@ -555,11 +559,17 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 					{askScope ? (
 						// Like the iPhone: this day only, or every day it repeats.
 						<div className={s.scopeAsk}>
-							<span className={s.scopeQuestion}>This event repeats. Save the change for:</span>
+							<span className={s.scopeQuestion}>
+								{repeatChanged
+									? repeat
+										? 'How it repeats changes from this day on. Earlier days stay as they are.'
+										: 'It stops repeating: every day after this one goes. Earlier days stay as they are.'
+									: 'This event repeats. Save the change for:'}
+							</span>
 							<div className={sheet.actions}>
 								<Button onClick={() => setAskScope(null)}>Back</Button>
 								<span className={sheet.spacer} />
-								<Button onClick={() => onSave({ ...askScope, scope: 'one' })}>This day only</Button>
+								{!repeatChanged && <Button onClick={() => onSave({ ...askScope, scope: 'one' })}>This day only</Button>}
 								<Button
 									variant="primary"
 									disabled={event!.calendarId !== 'local' && askScope.allDay !== event!.allDay}
@@ -570,7 +580,7 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 									}
 									onClick={() => onSave({ ...askScope, scope: 'all' })}
 								>
-									Every day
+									{repeatChanged ? 'Save' : 'Every day'}
 								</Button>
 							</div>
 						</div>

@@ -54,14 +54,21 @@ export const EventInput = z.strictObject({
 	reminders: z.array(ReminderInput).max(20).optional(),
 	/** And their alert on it, minutes before (eventAlerts.ts). */
 	alert: AlertMinutes.optional(),
-	/** How it repeats (an iCloud or Google calendar's only, so far); left out, it's just the once. */
+	/** How it repeats; left out, it's just the once. */
 	repeat: Repeat.optional(),
 });
 
 /** Changing a repeating iCloud event: just the day opened, or every day. */
 export const Scope = z.enum(['one', 'all']);
 /** A change to an event (PATCH /api/events/:id): any of its fields, at least one. */
-export const EventPatch = z.strictObject({ ...eventFields, scope: Scope }).partial();
+export const EventPatch = z
+	.strictObject({
+		...eventFields,
+		scope: Scope,
+		/** How it repeats, from this day on (kept on this wall only, so far); null: it stops after it. */
+		repeat: Repeat.nullable(),
+	})
+	.partial();
 
 /** Who sees an event, every repeat of it (PUT /api/events/:id/visibility); null: its calendar's default. */
 export const EventVisibility = z.strictObject({ visibility: Visibility.nullable() });
@@ -110,6 +117,8 @@ export const CalEvent = z.object({
 	location: z.string().nullable(),
 	/** One day of a repeating iCloud event: edits here change that day only. */
 	repeats: z.boolean(),
+	/** How, when Sprig knows (kept on this wall only, so far). */
+	repeat: Repeat.nullable(),
 	/** Who sees it: its own setting, else its calendar's (server/privacy.ts). */
 	visibility: Visibility,
 	/** Marked special: a countdown on kid mode's Today, for the kids it's for (every repeat of it). */

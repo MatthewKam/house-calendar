@@ -54,6 +54,7 @@ async function wall() {
 			special: boolean;
 			photoUrl: string | null;
 			allDay: boolean;
+			repeat: { freq: string; until?: string; timeZone: string } | null;
 		}[];
 	const starts = async () => (await list()).map((e) => e.start.slice(0, 16)).sort();
 	return { db, app, call, add, list, starts };
@@ -268,5 +269,123 @@ describe('repeating events on this wall only', () => {
 		expect((await list()).every((e) => e.photoUrl)).toBe(true);
 		await call('PATCH', `/${made.id}`, { photoId: null, scope: 'one' });
 		expect((await list()).some((e) => e.photoUrl)).toBe(false);
+	});
+});
+
+describe('changing how one repeats', () => {
+	it('changes from the day opened on: earlier days stay, later ones keep their own changes and skips', async () => {
+		const { call, add, list, starts } = await wall();
+		await add({ memberIds: ['m1'] });
+		const days = await list();
+		await call('PATCH', `/${days[0].id}`, { title: 'Try-out' });
+		await call('PATCH', `/${days[3].id}`, { title: 'Match' });
+		await call('DELETE', `/${days[4].id}`);
+		const res = await call('PATCH', `/${days[1].id}`, {
+			repeat: { ...weekly, days: [2, 4], until: '2026-11-19' },
+			location: 'Gym',
+		});
+		expect(res.json()).toMatchObject({ id: days[1].id, repeat: { days: [2, 4] } });
+		// Tuesdays and Thursdays from Oct 27, but the skipped Nov 17.
+		expect(await starts()).toEqual([
+			'2026-10-21T00:30',
+			'2026-10-28T00:30',
+			'2026-10-30T00:30',
+			'2026-11-04T01:30',
+			'2026-11-06T01:30',
+			'2026-11-11T01:30',
+			'2026-11-13T01:30',
+			'2026-11-20T01:30',
+		]);
+		const all = await list();
+		expect(all[0]).toMatchObject({ title: 'Try-out', location: null });
+		expect(all.find((e) => e.id === days[3].id)).toMatchObject({ title: 'Match', location: 'Gym' });
+		expect(new Set(all.map((e) => e.planKey)).size).toBe(1);
+		expect(all.every((e) => e.memberIds[0] === 'm1')).toBe(true);
+	});
+
+	it('then changed for every day, leaves the times of the days before alone but not their words', async () => {
+		const { call, add, list, starts } = await wall();
+		await add();
+		const days = await list();
+		await call('PATCH', `/${days[3].id}`, { repeat: { ...weekly, every: 2, until: '2026-12-01' } });
+		expect(await starts()).toEqual([...STARTS.slice(0, 4), '2026-11-25T01:30']);
+		await call('PATCH', `/${days[3].id}`, {
+			title: 'Soccer',
+			start: '2026-11-11T02:00:00.000Z',
+			end: '2026-11-11T03:00:00.000Z',
+			scope: 'all',
+		});
+		expect(await starts()).toEqual([...STARTS.slice(0, 3), '2026-11-11T02:00', '2026-11-25T02:00']);
+		expect((await list()).every((e) => e.title === 'Soccer')).toBe(true);
+	});
+
+	it('never again: stops after the day opened; on the first, an ordinary event that keeps its things', async () => {
+		const { db, call, add, list, starts } = await wall();
+		db.prepare(`INSERT INTO photos (id, width, height, flyer) VALUES ('p1', 1, 1, 1)`).run();
+		const made = await add({ memberIds: ['m1'], photoId: 'p1', special: true, alert: 15 });
+		const days = await list();
+		const res = await call('PATCH', `/${days[2].id}`, { repeat: null });
+		expect(res.json()).toMatchObject({ repeats: true, repeat: { until: '2026-11-03' } });
+		expect(await starts()).toEqual(STARTS.slice(0, 3));
+		const one = (await call('PATCH', `/${made.id}`, { repeat: null })).json();
+		expect(one).toMatchObject({ id: made.id, repeats: false, repeat: null, memberIds: ['m1'], special: true });
+		expect(one.photoUrl).toContain('p1');
+		expect(one.planKey).toBe(made.planKey);
+		expect(db.prepare('SELECT * FROM event_repeats').all()).toEqual([]);
+		// Repeating again, and off again, and gone: its things with it.
+		const again = (await call('PATCH', `/${made.id}`, { repeat: weekly })).json();
+		expect(again).toMatchObject({ repeats: true, special: true, planKey: made.planKey });
+		expect(await starts()).toEqual(STARTS);
+		await call('PATCH', `/${made.id}`, { repeat: null, photoId: null });
+		expect((await list()).map((e) => e.photoUrl)).toEqual([null]);
+		await call('DELETE', `/${made.id}`);
+		expect(db.prepare('SELECT * FROM event_alerts').all()).toEqual([]);
+		expect(await starts()).toEqual([]);
+	});
+
+	it('makes an ordinary event repeat, keeping its id, alert and who it is for', async () => {
+		const { db, call, add, list, starts } = await wall();
+		const made = await add({ repeat: undefined, memberIds: ['m1'], alert: 15 });
+		expect(made).toMatchObject({ repeats: false, repeat: null });
+		const res = await call('PATCH', `/${made.id}`, { title: 'Class', repeat: weekly });
+		expect(res.json()).toMatchObject({ id: made.id, repeats: true, planKey: made.planKey, title: 'Class' });
+		expect(await starts()).toEqual(STARTS);
+		expect((await list()).every((e) => e.memberIds[0] === 'm1' && e.title === 'Class')).toBe(true);
+		expect(alertsDue(db, null, zone, new Date(Date.parse(STARTS[3] + ':00Z') - 15 * 60_000))).toHaveLength(1);
+	});
+
+	it('moves the day and how it repeats in one go, and on from a day moved on its own', async () => {
+		const { call, add, list, starts } = await wall();
+		await add();
+		const days = await list();
+		// The third, opened and put two days earlier, over nothing else.
+		await call('PATCH', `/${days[2].id}`, {
+			start: '2026-11-02T01:30:00.000Z',
+			end: '2026-11-02T02:30:00.000Z',
+			repeat: { ...weekly, until: '2026-11-16' },
+		});
+		// Sunday Nov 1, 5:30 PM, after the clocks changed.
+		const now = [...STARTS.slice(0, 2), '2026-11-02T01:30', '2026-11-09T01:30', '2026-11-16T01:30'];
+		expect(await starts()).toEqual(now);
+	});
+
+	it('goes on for good from then, as the old rule no longer would', async () => {
+		const { db, call, add, list } = await wall();
+		const made = await add();
+		await call('PATCH', `/${made.id}`, { repeat: { freq: 'weekly', every: 1, timeZone: zone } });
+		expect((await list('2026-01-01', '2035-01-01')).length).toBeGreaterThan(50);
+		keepWallRepeats(db, new Date(Date.now() + 100 * 86_400_000));
+		const all = await list('2026-01-01', '2035-01-01');
+		expect(all.length).toBeGreaterThan(64);
+		expect(new Set(all.map((e) => e.start)).size).toBe(all.length);
+	});
+
+	it('refuses what cannot be, changing nothing', async () => {
+		const { call, add, starts } = await wall();
+		const made = await add();
+		const bad = async (repeat: object) => (await call('PATCH', `/${made.id}`, { title: 'No', repeat })).statusCode;
+		expect(await bad({ ...weekly, days: [4] })).toBe(400);
+		expect(await bad({ ...weekly, until: '2026-10-01' })).toBe(400);
+		expect(await starts()).toEqual(STARTS);
 	});
 });

@@ -56,7 +56,7 @@ export type {
 	Scope,
 } from '../../../shared/events.ts';
 /** What the event form saves: a new event as sent (what's left out is filled in), or with `scope`, an edit. */
-export type EventInput = NewEvent & Pick<EventPatch, 'scope'>;
+export type EventInput = Omit<NewEvent, 'repeat'> & Pick<EventPatch, 'scope' | 'repeat'>;
 
 // "Time to leave" alerts: written once in shared/travel.ts, for the server and here.
 export type { LeaveAlert } from '../../../shared/travel.ts';
