@@ -257,3 +257,140 @@ describe('changes made in Sprig to a phone calendar', () => {
 		expect((await call('POST', '/api/phone-calendars/nope/edits', { results: [] })).status).toBe(404);
 	});
 });
+
+describe('new repeating events on a phone', () => {
+	const timeZone = 'America/Los_Angeles';
+	/** Practice, Tuesdays at 5:30 PM in Los Angeles, over the clocks' change on November 1. */
+	const body = (extra: object = {}) => ({
+		title: 'Practice',
+		allDay: false,
+		start: '2026-10-21T00:30:00.000Z',
+		end: '2026-10-21T01:30:00.000Z',
+		memberIds: ['sam'],
+		repeat: { freq: 'weekly', every: 1, until: '2026-11-03', timeZone },
+		...extra,
+	});
+	const starts = ['2026-10-21T00:30:00Z', '2026-10-28T00:30:00Z', '2026-11-04T01:30:00Z'];
+	async function repeating() {
+		const t = setup();
+		const send = async (events: Ev[] = [], repeats = true) => {
+			const res = await t.call('PUT', '/api/phone-calendars/p1?member=matt', { ...sent(events), repeats });
+			expect(res.status).toBe(200);
+			return res.body.edits as PhoneEdit[];
+		};
+		await send();
+		const post = (extra?: object) => t.call('POST', '/api/events', { ...body(extra), calendarId: t.calId() });
+		/** What the phone has once it's made it. */
+		const onPhone = (over: Partial<Ev> = {}): Ev[] =>
+			starts.map((start) => ({
+				calendarId: 'home',
+				id: `made#${start}`,
+				title: 'Practice',
+				allDay: false,
+				start,
+				end: new Date(Date.parse(start) + 3_600_000).toISOString(),
+				location: null,
+				notes: null,
+				...over,
+			}));
+		const rows = () =>
+			t.db
+				.prepare(
+					`SELECT e.remote_id AS rid, e.title, e.start, e.sync_state AS state,
+             (SELECT group_concat(member_id) FROM event_members m WHERE m.event_id = e.id) AS who
+           FROM events e WHERE e.sync_state != 'pending_delete' ORDER BY e.start`,
+				)
+				.all() as { rid: string; title: string; start: string; state: string; who: string | null }[];
+		const made = (e: PhoneEdit) =>
+			t.results([{ id: e.id, version: e.version, saved: true, eventId: `made#${starts[0]}` }]);
+		return { ...t, send, post, onPhone, rows, made };
+	}
+
+	it('only with an app that can make them', async () => {
+		const { call, post, send } = await repeating();
+		const can = async () => ((await call('GET', '/api/calendars')).body as { repeats: boolean }[])[0].repeats;
+		expect(await can()).toBe(true);
+		await send([], false);
+		expect(await can()).toBe(false);
+		expect((await post()).status).toBe(400);
+	});
+
+	it('is handed over with its rule, and its days stay the same days under the phone’s id', async () => {
+		const { call, post, send, onPhone, rows, made, outbox } = await repeating();
+		const res = await post({ alert: 15, reminders: [{ before: null, note: 'Water' }] });
+		expect(res.status).toBe(201);
+		expect(res.body).toMatchObject({ repeats: true, start: '2026-10-21T00:30:00.000Z' });
+		expect(rows().map((r) => Date.parse(r.start))).toEqual(starts.map((x) => Date.parse(x)));
+		const [edit] = await send();
+		expect(edit).toMatchObject({ op: 'create', eventId: null, series: false, changes: { repeat: body().repeat } });
+		await made(edit);
+		const expected = starts.map((x) => ({ rid: `made#${x}`, title: 'Practice', state: 'synced', who: 'sam' }));
+		expect(rows()).toMatchObject(expected);
+		expect(outbox()).toEqual([]);
+		expect(await send(onPhone())).toEqual([]);
+		expect(rows()).toMatchObject(expected);
+		// Its alert and reminder came along.
+		const key = `series:${(await call('GET', '/api/calendars')).body[0].id}:made`;
+		expect((await call('GET', '/api/event-alerts')).body).toEqual([{ key, minutes: 15 }]);
+		expect((await call('GET', '/api/special-reminders')).body).toMatchObject([{ key, note: 'Water' }]);
+	});
+
+	it('all day: each day by when it starts on the phone’s clock', async () => {
+		const { post, rows } = await repeating();
+		await post({
+			allDay: true,
+			start: '2026-10-31',
+			end: '2026-11-01',
+			repeat: { freq: 'daily', every: 1, until: '2026-11-02', timeZone },
+		});
+		expect(rows().map((r) => r.rid.split('#')[1])).toEqual([
+			'2026-10-31T07:00:00Z',
+			'2026-11-01T07:00:00Z',
+			'2026-11-02T08:00:00Z',
+		]);
+	});
+
+	it('one day taken off before the phone has it waits, then goes to the phone under its id', async () => {
+		const { call, post, send, onPhone, rows, made, undoPasses, outbox, idOf } = await repeating();
+		await post();
+		const second = rows()[1].rid;
+		expect((await call('DELETE', `/api/events/${idOf(second)}`)).status).toBe(204);
+		undoPasses();
+		const edits = await send();
+		expect(edits.map((e) => e.op)).toEqual(['create']);
+		await made(edits[0]);
+		expect(outbox()).toMatchObject([{ op: 'delete', remote_id: `made#${starts[1]}` }]);
+		expect(rows()).toHaveLength(2);
+		expect(await send(onPhone())).toMatchObject([{ op: 'delete', eventId: `made#${starts[1]}`, series: false }]);
+	});
+
+	it('every day changed while the phone was making it: the change follows', async () => {
+		const { call, post, send, onPhone, rows, made, undoPasses, idOf } = await repeating();
+		await post();
+		const [edit] = await send();
+		const patch = { title: 'Practice (late)', scope: 'all' };
+		expect((await call('PATCH', `/api/events/${idOf(rows()[0].rid)}`, patch)).status).toBe(200);
+		undoPasses();
+		await made(edit);
+		expect(rows().map((r) => r.title)).toEqual(Array(3).fill('Practice (late)'));
+		expect(await send(onPhone())).toMatchObject([
+			{ op: 'update', eventId: 'made', series: true, changes: { title: 'Practice (late)' } },
+		]);
+	});
+
+	it('Undo before the phone has it, and while the phone was making it', async () => {
+		const { call, post, send, onPhone, rows, made, outbox } = await repeating();
+		const undo = (id: string) => call('DELETE', `/api/events/${id}?scope=all&undo=1`);
+		await undo((await post()).body.id);
+		expect(rows()).toEqual([]);
+		expect(await send()).toEqual([]);
+		expect(outbox()).toEqual([]);
+		const again = (await post()).body;
+		const [edit] = await send();
+		await undo(again.id);
+		await made(edit);
+		expect(rows()).toEqual([]);
+		expect(await send(onPhone())).toMatchObject([{ op: 'delete', eventId: 'made', series: true }]);
+		expect(rows()).toEqual([]);
+	});
+});

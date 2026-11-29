@@ -551,6 +551,21 @@ describe('new repeating events', () => {
 			repeat: { freq: 'monthly', every: 1, until: '2026-12-01', timeZone: zone },
 		});
 		expect(rows('Rent').map((r) => r.start)).toEqual(['2026-10-01', '2026-11-01', '2026-12-01']);
+		// The 31st, only in the months that have one.
+		await post(
+			practice({
+				title: 'Bills',
+				start: '2026-10-31T17:00:00.000Z',
+				end: '2026-10-31T18:00:00.000Z',
+				repeat: { freq: 'monthly', every: 1, until: '2027-03-31', timeZone: zone },
+			}),
+		);
+		expect(rows('Bills').map((r) => r.start.slice(0, 10))).toEqual([
+			'2026-10-31',
+			'2026-12-31',
+			'2027-01-31',
+			'2027-03-31',
+		]);
 	});
 
 	it('Undo before or after it is sent takes all of it back', async () => {

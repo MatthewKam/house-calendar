@@ -1,3 +1,4 @@
+import { atLocal } from '../shared/prepTimes.ts';
 import { weekday } from '../shared/repeat.ts';
 import { newEvent } from './providers/icalEdit.ts';
 import { expandCalendarData } from './providers/ical.ts';
@@ -137,9 +138,14 @@ export function queueCreate(db: DB, calendar: { id: string; remote_id: string },
 /** How far ahead a new repeating event's days show before it's sent (as far as the sync keeps them: sync.ts). */
 const NEW_DAYS_MS = 396 * 86_400_000;
 
+/** When a day of an event starts, as a phone tells it apart from the rest: 2026-10-07T00:30:00Z. */
+const phoneDay = (e: { allDay: boolean; start: string }, timeZone: string) =>
+	new Date(e.allDay ? atLocal(e.start, 0, timeZone) : Date.parse(e.start)).toISOString().replace(/\.\d+Z$/, 'Z');
+
 /**
  * A new repeating event's days, under the ids the sync will give them: iCloud's its resource's URL and the
- * day's time there; Google's made from when it starts.
+ * day's time there; Google's made from when it starts. A phone's are a stand-in's, but for the part after
+ * "#" (when it starts: PhoneCalendars.swift occurrenceId), so each can be found once the phone has made it.
  */
 function newDays(href: string, d: Details, provider?: string) {
 	const start = new Date(d.allDay ? `${d.start}T00:00:00` : d.start);
@@ -149,7 +155,9 @@ function newDays(href: string, d: Details, provider?: string) {
 		remoteId:
 			provider === 'google'
 				? `${href}#${href}_${e.allDay ? e.start.replaceAll('-', '') : basic(Date.parse(e.start))}`
-				: e.remoteId,
+				: provider === 'phone'
+					? `${href}#${phoneDay(e, d.repeat!.timeZone)}`
+					: e.remoteId,
 	}));
 }
 
@@ -221,7 +229,7 @@ export function queueEdit(
 }
 
 /** Changes to every day of a repeating event are kept under the series' id (its resource URL). */
-type Series = SeriesChanges & { series: true };
+export type Series = SeriesChanges & { series: true };
 export const isSeries = (r: OutboxRow) => (JSON.parse(r.changes) as { series?: boolean }).series === true;
 
 /**
@@ -551,14 +559,15 @@ export async function pushOutbox(db: DB, to: EventStore | CalendarWriter, now = 
 }
 
 /** A new repeating event got there while it was being changed here: what changed is now a change to every day. */
-function madeWhileChanged(db: DB, r: OutboxRow, sent: Details) {
+export function madeWhileChanged(db: DB, r: OutboxRow, sent: Details, remoteId = r.remote_id) {
 	const row = db.prepare('SELECT * FROM event_outbox WHERE id = ?').get(r.id) as OutboxRow | undefined;
 	// Deleted meanwhile: the delete goes next.
 	if (row?.op !== 'create') return;
 	const series: Series = { ...sentSince(sent, JSON.parse(row.changes) as Details), series: true };
-	db.prepare(`UPDATE event_outbox SET op = 'update', changes = ?, before = ? WHERE id = ?`).run(
+	db.prepare(`UPDATE event_outbox SET op = 'update', changes = ?, before = ?, remote_id = ? WHERE id = ?`).run(
 		JSON.stringify(series),
 		JSON.stringify({ title: sent.title, location: sent.location ?? null }),
+		remoteId,
 		r.id,
 	);
 }

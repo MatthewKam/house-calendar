@@ -1122,6 +1122,8 @@ const migrations: Migration[] = [
     PRIMARY KEY (member_id, key)
   );
   `,
+	// Whether a phone's app can make a repeating event (newer builds; an older one would save just the first day).
+	`ALTER TABLE phones ADD COLUMN repeats INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */

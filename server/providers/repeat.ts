@@ -56,6 +56,10 @@ export function rrule(r: Repeat, e: Times) {
 				.map((d) => DAYS[d])
 				.join(',')}`,
 		);
+	// Past the 28th, the day said outright: months without it are skipped (Apple's calendars would move it to
+	// their last day).
+	const day = Number(firstDay(e, r.timeZone).slice(8));
+	if (r.freq === 'monthly' && day > 28) parts.push(`BYMONTHDAY=${day}`);
 	return parts.join(';');
 }
 

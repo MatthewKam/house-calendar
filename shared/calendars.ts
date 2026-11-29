@@ -42,6 +42,8 @@ export const SyncedCalendar = z.object({
 	events: z.int(),
 	/** New events can be added to it from the wall. */
 	writable: z.boolean(),
+	/** New ones can repeat: iCloud's and Google's, and a phone's whose app can make them. */
+	repeats: z.boolean(),
 	visibility: Visibility,
 	/** A few upcoming titles, to tell same-named calendars apart. */
 	sample: z.array(z.string()),
@@ -127,6 +129,8 @@ export const PhoneSync = z.strictObject({
 	name: z.string().min(1).max(100),
 	calendars: z.array(PhoneCalendar).max(100),
 	events: z.array(PhoneEvent).max(20_000),
+	/** It can make repeating events (newer app builds). */
+	repeats: z.boolean().optional(),
 	/** Its address with Apple, to wake it with a silent push when a change waits for it (newer app builds). */
 	wake: z.strictObject({ token: z.string().regex(/^[0-9a-fA-F]{64,200}$/), sandbox: z.boolean() }).optional(),
 });

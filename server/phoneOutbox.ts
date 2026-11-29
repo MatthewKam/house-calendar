@@ -5,6 +5,7 @@ import {
 	changedThere,
 	eventId,
 	isSeries,
+	madeWhileChanged,
 	markConflict,
 	NEW_ON_PHONE,
 	overlayOutbox,
@@ -70,6 +71,8 @@ export function editsForPhone(db: DB, phone: string, events: RemoteEvent[], now 
 		});
 	db.transaction(() => {
 		for (const r of rows) {
+			// A day of a new repeating event the phone hasn't made yet: after it has.
+			if (r.remote_id.startsWith(NEW_ON_PHONE) && r.remote_id.includes('#')) continue;
 			if (r.op === 'create') {
 				hand(r);
 				continue;
@@ -135,8 +138,10 @@ export function takePhoneResults(db: DB, phone: string, results: PhoneEditResult
 			const unchanged = res.version === r.changes;
 			if (isNew && r.op !== 'delete') {
 				madeOnPhone(db, r, res.eventId!);
-				// Changed again while the phone was saving it: that change is now an edit to the saved event.
+				// Changed again while the phone was saving it: that change is now an edit to the saved event (a repeating
+				// one's, to every day of it).
 				if (unchanged) db.prepare('DELETE FROM event_outbox WHERE id = ?').run(r.id);
+				else if (sent.repeat) madeWhileChanged(db, r, sent as unknown as Details, res.eventId!.split('#')[0]);
 				else
 					db.prepare(`UPDATE event_outbox SET op = 'update', remote_id = ?, before = ? WHERE id = ?`).run(
 						res.eventId,
@@ -146,8 +151,18 @@ export function takePhoneResults(db: DB, phone: string, results: PhoneEditResult
 				continue;
 			}
 			if (isNew) {
-				// Created, then deleted (Undo) while on its way: delete the one the phone just made.
+				// Created, then deleted (Undo) while on its way: delete the one the phone just made (every day of it).
 				madeOnPhone(db, r, res.eventId!);
+				if (sent.repeat) {
+					db.prepare(`UPDATE event_outbox SET remote_id = ?, before = ?, changes = ?, send_after = ? WHERE id = ?`).run(
+						res.eventId!.split('#')[0],
+						JSON.stringify({ title: sent.title, location: sent.location ?? null }),
+						JSON.stringify({ series: true }),
+						new Date().toISOString(),
+						r.id,
+					);
+					continue;
+				}
 				db.prepare(`UPDATE event_outbox SET remote_id = ?, before = ?, send_after = ? WHERE id = ?`).run(
 					res.eventId,
 					res.version,
@@ -187,6 +202,22 @@ export function takePhoneResults(db: DB, phone: string, results: PhoneEditResult
 function madeOnPhone(db: DB, r: Row, phoneEventId: string) {
 	const series = phoneEventId.split('#')[0];
 	moveSeries(db, r.calendar_id, r.calendar_id, [[r.remote_id, series]]);
+	// A repeating one's days, and changes waiting for any of them: the same days under the phone's id.
+	const days = db
+		.prepare(`SELECT id, remote_id FROM events WHERE calendar_id = ? AND series_id = ? AND remote_id LIKE '%#%'`)
+		.all(r.calendar_id, r.remote_id) as { id: string; remote_id: string }[];
+	for (const d of days) {
+		const remoteId = `${series}${d.remote_id.slice(r.remote_id.length)}`;
+		db.prepare('DELETE FROM event_members WHERE event_id = ?').run(d.id);
+		db.prepare(
+			`UPDATE OR IGNORE events SET id = ?, remote_id = ?, series_id = ?,
+         sync_state = CASE sync_state WHEN 'pending_create' THEN 'synced' ELSE sync_state END WHERE id = ?`,
+		).run(eventId(r.calendar_id, remoteId), remoteId, series, d.id);
+		db.prepare('DELETE FROM events WHERE id = ?').run(d.id);
+	}
+	db.prepare(
+		`UPDATE event_outbox SET remote_id = ? || substr(remote_id, ?) WHERE calendar_id = ? AND substr(remote_id, 1, ?) = ?`,
+	).run(series, r.remote_id.length + 1, r.calendar_id, r.remote_id.length + 1, `${r.remote_id}#`);
 	const old = eventId(r.calendar_id, r.remote_id);
 	db.prepare('DELETE FROM event_members WHERE event_id = ?').run(old);
 	db.prepare(

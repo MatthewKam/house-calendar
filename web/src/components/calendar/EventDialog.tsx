@@ -346,10 +346,9 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 	// A special day: a countdown on the kids' Today (the ones it's for, or all of them).
 	const [special, setSpecialDay] = useState(event?.special ?? !!newSpecial);
 	const target = useNewEventCalendar(!event && !!canEditSynced);
-	// How a new one repeats: in the calendars that take it so far (iCloud's and Google's).
+	// How a new one repeats: in the calendars that take it so far (not this wall only).
 	const [repeat, setRepeat] = useState<RepeatDraft | null>(null);
-	const provider = target.options.find((c) => c.id === target.chosen)?.provider;
-	const canRepeat = !event && (provider === 'icloud' || provider === 'google');
+	const canRepeat = !event && !!target.options.find((c) => c.id === target.chosen)?.repeats;
 	const newRepeats = canRepeat && repeat !== null;
 	// Your alert on it: as picked, else as it was. Nothing to pick on a one-off that's started.
 	const access = usePlansAccess();

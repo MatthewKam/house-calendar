@@ -51,6 +51,16 @@ interface CalendarRow {
 	visibility: Visibility;
 }
 
+/** Whether a new event in this calendar can repeat: iCloud's and Google's, and a phone's whose app can make them. */
+export function canRepeat(db: DB, calendarId: string) {
+	const c = db
+		.prepare(
+			`SELECT c.provider, p.repeats FROM calendars c LEFT JOIN phones p ON c.source = 'phone:' || p.id WHERE c.id = ?`,
+		)
+		.get(calendarId) as { provider: string; repeats: number | null } | undefined;
+	return c?.provider === 'icloud' || c?.provider === 'google' || (c?.provider === 'phone' && c.repeats === 1);
+}
+
 export function registerCalendars(app: FastifyInstance, db: DB, opts: CalendarOptions) {
 	const calendarSummary = (c: CalendarRow): SyncedCalendar => ({
 		id: c.id,
@@ -63,6 +73,7 @@ export function registerCalendars(app: FastifyInstance, db: DB, opts: CalendarOp
 		visibility: c.visibility,
 		// New events can be added to it from the wall.
 		writable: c.writable === 1 && !!opts.syncedEdits,
+		repeats: canRepeat(db, c.id),
 		events: (
 			db.prepare('SELECT COUNT(DISTINCT series_id) n FROM events WHERE calendar_id = ?').get(c.id) as { n: number }
 		).n,

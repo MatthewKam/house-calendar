@@ -18,6 +18,55 @@ private struct Setup: Codable {
     var calendarIds: [String]
 }
 
+/// How a new event made in Sprig repeats (shared/repeat.ts), in EventKit's terms.
+enum PhoneRepeat {
+    enum Problem: LocalizedError {
+        case unread
+        var errorDescription: String? { "How it repeats couldn't be read" }
+    }
+
+    /// Sets an event's rule, and the clock it keeps to (so it stays at 5:30 when the clocks change).
+    static func set(_ event: EKEvent, _ rule: [String: Any]) throws {
+        let frequencies: [String: EKRecurrenceFrequency] = [
+            "daily": .daily, "weekly": .weekly, "monthly": .monthly, "yearly": .yearly,
+        ]
+        guard let frequency = (rule["freq"] as? String).flatMap({ frequencies[$0] }),
+              let every = rule["every"] as? Int, every >= 1,
+              let zone = (rule["timeZone"] as? String).flatMap(TimeZone.init(identifier:))
+        else { throw Problem.unread }
+        if !event.isAllDay { event.timeZone = zone }
+        // Sprig's days start at 0 for Sunday, EventKit's at 1.
+        let days = try (rule["days"] as? [Int])?.map { n -> EKRecurrenceDayOfWeek in
+            guard let day = EKWeekday(rawValue: n + 1) else { throw Problem.unread }
+            return EKRecurrenceDayOfWeek(day)
+        }
+        // Past the 28th, the day said outright: months without it are skipped, as Sprig shows it (left to itself,
+        // EventKit moves those to their last day).
+        var here = Calendar(identifier: .gregorian)
+        here.timeZone = event.isAllDay ? .current : zone
+        let number = here.component(.day, from: event.startDate)
+        let monthDays: [NSNumber]? = frequency == .monthly && number > 28 ? [NSNumber(value: number)] : nil
+        var end: EKRecurrenceEnd?
+        if let until = rule["until"] as? String {
+            let f = DateFormatter()
+            f.calendar = Calendar(identifier: .gregorian)
+            f.locale = Locale(identifier: "en_US_POSIX")
+            f.timeZone = event.isAllDay ? .current : zone
+            f.dateFormat = "yyyy-MM-dd"
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = f.timeZone
+            // The last moment of that day.
+            guard let day = f.date(from: until), let next = calendar.date(byAdding: .day, value: 1, to: day)
+            else { throw Problem.unread }
+            end = EKRecurrenceEnd(end: next.addingTimeInterval(-1))
+        }
+        event.recurrenceRules = [
+            EKRecurrenceRule(recurrenceWith: frequency, interval: every, daysOfTheWeek: days, daysOfTheMonth: monthDays,
+                             monthsOfTheYear: nil, weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: end),
+        ]
+    }
+}
+
 enum PhoneCalendarSync {
     static let task = "com.sprigfamily.app.calendars"
     private static let setupKey = "phoneCalendars.setup"
@@ -113,7 +162,7 @@ enum PhoneCalendarSync {
                 ].merging(newer ? ["writable": c.allowsContentModifications] : [:]) { a, _ in a } as [String: Any]
             },
             "events": events.compactMap(json),
-        ].merging(newer ? wake : [:]) { a, _ in a } }
+        ].merging(newer ? wake.merging(["repeats": true]) { a, _ in a } : [:]) { a, _ in a } }
         let path = "/api/phone-calendars/\(setup.phone)"
         // Changes made in Sprig can be saved to a calendar that allows it (not a subscribed or shared read-only one).
         var (data, status) = try await request("PUT", path, body(true), token: token)
@@ -187,7 +236,13 @@ enum PhoneCalendarSync {
             event.calendar = calendar
             event.title = ""
             try set(event, changes)
-            try store.save(event, span: .thisEvent, commit: true)
+            guard let rule = changes["repeat"] as? [String: Any] else {
+                try store.save(event, span: .thisEvent, commit: true)
+                return occurrenceId(event)
+            }
+            try PhoneRepeat.set(event, rule)
+            // Every day of it.
+            try store.save(event, span: .futureEvents, commit: true)
             return occurrenceId(event)
         }
         guard let eventId = edit["eventId"] as? String else { throw EditError.notFound }

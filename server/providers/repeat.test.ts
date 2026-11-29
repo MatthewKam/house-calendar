@@ -41,5 +41,5 @@ it('rules', () => {
 	);
 	expect(
 		rrule({ freq: 'monthly', every: 1, until: '2026-12-31', timeZone }, { allDay: true, start: '2026-10-31' }),
-	).toBe('FREQ=MONTHLY;UNTIL=20261231');
+	).toBe('FREQ=MONTHLY;UNTIL=20261231;BYMONTHDAY=31');
 });

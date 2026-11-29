@@ -1,4 +1,4 @@
-import type { SyncedEdits } from './calendars.ts';
+import { canRepeat, type SyncedEdits } from './calendars.ts';
 import type { FastifyInstance } from 'fastify';
 import { createHash, randomUUID } from 'node:crypto';
 import { LIVE_TIMES, liveAnswer, type LiveTimes } from './shopping.ts';
@@ -265,9 +265,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 		if (!allMembersExist(db, ev.memberIds)) return reply.code(400).send({ error: 'Unknown member' });
 		if (!knownPhoto(ev.photoId)) return reply.code(400).send({ error: 'Unknown photo' });
 		if (ev.repeat) {
-			const calendar = db.prepare('SELECT provider FROM calendars WHERE id = ?').get(ev.calendarId ?? 'local') as
-				{ provider: string } | undefined;
-			if (calendar?.provider !== 'icloud' && calendar?.provider !== 'google')
+			if (!canRepeat(db, ev.calendarId ?? 'local'))
 				return reply.code(400).send({ error: "Events in that calendar can't repeat from here yet" });
 			const problem = repeatProblem(ev.repeat, ev);
 			if (problem) return reply.code(400).send({ error: problem });
