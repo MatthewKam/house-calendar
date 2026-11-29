@@ -26,6 +26,7 @@ import {
 	EventVisibility,
 	Resolve,
 	type CalEvent,
+	type EventRule,
 	type OutboxStatus,
 } from '../shared/events.ts';
 import {
@@ -41,6 +42,7 @@ import {
 	setWallRepeatPeople,
 } from './wallRepeats.ts';
 import { repeatProblem } from './providers/repeat.ts';
+import { changeEventRule, readEventRule, RuleError } from './rules.ts';
 import { setEventAlert } from './eventAlerts.ts';
 import { addReminder, reminderProblem } from './specialReminders.ts';
 import type { Repeat } from '../shared/repeat.ts';
@@ -412,6 +414,31 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 	});
 	const rowDetails = (r: EventRow) => details({ ...r, allDay: r.all_day === 1 });
 
+	const RULE_ELSEWHERE = "How it repeats can't be changed here. Change it in its own calendar.";
+	/** Where a synced event's rule is changed, while the person waits; null: it can't be (a phone's). */
+	function ruleStore(row: EventRow) {
+		const cal = db
+			.prepare('SELECT id, remote_id, provider, source FROM calendars WHERE id = ?')
+			.get(row.calendar_id) as { id: string; remote_id: string; provider: string; source: string | null };
+		const store = row.remote_id ? syncedEdits?.store?.(cal.source ?? cal.provider) : null;
+		return store ? { cal, store } : null;
+	}
+
+	// How an iCloud or Google event repeats, asked of its calendar (nothing here keeps it).
+	app.get<{ Params: { id: string } }>('/api/events/:id/rule', async (req, reply): Promise<EventRule> => {
+		const row = db.prepare(`${EVENT_SELECT} WHERE e.id = ?`).get(req.params.id) as EventRow | undefined;
+		if (!row) return reply.code(404).send({ error: 'Event not found' }) as never;
+		if (row.calendar_id === 'local') return { repeat: row.rule ? JSON.parse(row.rule) : null, why: null };
+		const at = writable(row.calendar_id) ? ruleStore(row) : null;
+		if (!at) return { repeat: null, why: RULE_ELSEWHERE };
+		try {
+			return await readEventRule(db, at.store, at.cal, row);
+		} catch (err) {
+			if (err instanceof RuleError) return reply.code(err.status).send({ error: err.message }) as never;
+			throw err;
+		}
+	});
+
 	// scope "all": a repeating iCloud event's every day (otherwise just the day that was opened).
 	app.patch<{ Params: { id: string }; Body: EventPatch }>(
 		'/api/events/:id',
@@ -446,7 +473,12 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				Object.keys(diff({ ...rowDetails(row), notes: row.notes }, { ...next, ...notesChange })).length
 			)
 				return reply.code(409).send({ error: readOnlyWhy(row.calendar_id) });
-			if (row.calendar_id !== 'local' && req.body.scope === 'all' && row.remote_id?.includes('#')) {
+			if (
+				row.calendar_id !== 'local' &&
+				req.body.scope === 'all' &&
+				req.body.repeat === undefined &&
+				row.remote_id?.includes('#')
+			) {
 				// Every day of a repeating event: a new title or address, and the same move for every day.
 				const was = rowDetails(row);
 				if (next.allDay !== was.allDay)
@@ -479,9 +511,30 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 			}
 			// How it repeats: from this day on, so `scope` says nothing.
 			const { repeat } = req.body;
-			if (repeat !== undefined && row.calendar_id !== 'local')
-				return reply.code(400).send({ error: "How that event repeats can't be changed from here yet" });
 			const fields = { ...next, notes: ev.notes ?? null };
+			if (row.calendar_id !== 'local' && repeat !== undefined) {
+				const at = writable(row.calendar_id) ? ruleStore(row) : null;
+				if (!at) return reply.code(409).send({ error: RULE_ELSEWHERE });
+				const { title, allDay, start, end, location } = next;
+				const day = { title, allDay, start, end, location, notes: ev.notes ?? null };
+				const changes = diff({ ...rowDetails(row), notes: row.notes }, day);
+				const changed = Object.keys(changes).length > 0;
+				let done: { id: string; rest: boolean };
+				try {
+					done = await changeEventRule(db, at.store, at.cal, row, day, changed, repeat);
+				} catch (err) {
+					if (err instanceof RuleError) return reply.code(err.status).send({ error: err.message });
+					throw err;
+				}
+				// It only stopped: what else was changed is that day's.
+				if (done.rest) queueEdit(db, row, 'update', changes);
+				if (req.body.memberIds && JSON.stringify(ev.memberIds) !== row.member_ids)
+					assignManually(db, done.id, ev.memberIds);
+				if (req.body.photoId !== undefined) setFlyer(db, done.id, ev.photoId ?? null);
+				if (done.rest) syncedEdits!.soon();
+				else (syncedEdits!.now ?? syncedEdits!.soon)();
+				return getEvent(done.id);
+			}
 			if (isWallRepeat(row) && repeat !== undefined) {
 				const problem = db.transaction(() => {
 					const why = changeWallRule(db, row, fields, repeat);

@@ -1,5 +1,7 @@
-import { rrule } from './repeat.ts';
+import { parseRule, fromBasic, untilOf, withUntil } from './rule.ts';
+import { basic, rrule } from './repeat.ts';
 import type { CalendarSource, EventStore, RemoteCalendar, RemoteEvent } from './types.ts';
+import type { Repeat } from '../../shared/repeat.ts';
 import type { Details } from './icalEdit.ts';
 
 // Google Calendar, connected by each person with their own Google account (OAuth): Google asks
@@ -94,6 +96,14 @@ interface GEvent {
 	recurringEventId?: string;
 	start?: { date?: string; dateTime?: string; timeZone?: string };
 	end?: { date?: string; dateTime?: string; timeZone?: string };
+	recurrence?: string[];
+	conferenceData?: unknown;
+	attachments?: unknown[];
+	/** What a new event like this one takes from it. */
+	reminders?: unknown;
+	colorId?: string;
+	visibility?: string;
+	transparency?: string;
 	attendees?: { self?: boolean; responseStatus?: string }[];
 }
 
@@ -152,6 +162,29 @@ function repeatOf(d: Details): Record<string, unknown> {
 	const at = (t: string) => (d.allDay ? { date: t } : { dateTime: t, timeZone: d.repeat!.timeZone });
 	return { start: at(d.start), end: at(d.end), recurrence: [`RRULE:${rrule(d.repeat, d)}`] };
 }
+
+/** How an event repeats, as the form shows it, or why that's left to Google. */
+function ruleOf(e: GEvent): { repeat: Repeat | null; why: string | null } {
+	const no = (why: string) => ({ repeat: null, why });
+	const OTHER = "How it repeats can't be changed here. Change it in Google Calendar.";
+	if ((e.eventType && e.eventType !== 'default') || !e.start) return no(OTHER);
+	if (e.attendees?.some((a) => !a.self))
+		return no("It has guests, so how it repeats can't be changed here. Change it in Google Calendar.");
+	const lines = e.recurrence ?? [];
+	if (!lines.length) return { repeat: null, why: null };
+	// A video call or a file wouldn't come along to the new event.
+	if (e.conferenceData || e.attachments?.length) return no(OTHER);
+	const rules = lines.filter((l) => /^RRULE:/i.test(l));
+	if (rules.length !== 1 || lines.some((l) => !/^(RRULE|EXDATE)[:;]/i.test(l))) return no(OTHER);
+	const allDay = !!e.start.date;
+	const start = e.start.date ?? new Date(e.start.dateTime!).toISOString();
+	const repeat = parseRule(rules[0], { allDay, start }, e.start.timeZone ?? 'UTC');
+	return repeat ? { repeat, why: null } : no(OTHER);
+}
+
+/** Its recurrence with when it ends replaced (null: never). */
+const endedAt = (e: GEvent, until: string | null) =>
+	(e.recurrence ?? []).map((l) => (/^RRULE:/i.test(l) ? `RRULE:${withUntil(l, until)}` : l));
 
 /** One person's Google calendars, read with their refresh token, and changed from the wall. */
 export class GoogleSource implements CalendarSource {
@@ -369,5 +402,48 @@ export class GoogleSource implements CalendarSource {
 			return this.write('PATCH', calendar, seriesId, main.etag, body);
 		},
 		removeSeries: (calendar, seriesId, version) => this.write('DELETE', calendar, seriesId, (version as GEvent).etag),
+		readRule: async (calendar, seriesId) => {
+			const e = await this.event(calendar, seriesId);
+			return e && { ...ruleOf(e), version: e };
+		},
+		addRule: (calendar, seriesId, version, d) => {
+			const { start, end, recurrence } = repeatOf(d);
+			// PATCH merges: the kind of time it had (all day or not) goes.
+			const only = (t: unknown) => ({ date: null, dateTime: null, ...(t as object) });
+			return this.write('PATCH', calendar, seriesId, (version as GEvent).etag, {
+				...toGoogle(d),
+				start: only(start),
+				end: only(end),
+				recurrence,
+			});
+		},
+		setUntil: (calendar, seriesId, version, repeat) => {
+			const main = version as GEvent;
+			return this.write('PATCH', calendar, seriesId, main.etag, {
+				recurrence: endedAt(main, untilOf(repeat, !!main.start?.date)),
+			});
+		},
+		endSeries: async (calendar, remoteId, version, keep) => {
+			const main = version as GEvent;
+			// When this day was first meant to be, which its id ends with: 20261104T013000Z, or 20261104.
+			const day = remoteId.slice(remoteId.lastIndexOf('_') + 1);
+			const allDay = !day.includes('T');
+			const at = allDay ? Date.parse(`${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`) : fromBasic(day);
+			if (Number.isNaN(at)) throw this.fail("that day couldn't be read");
+			const first = Date.parse((main.start?.date ?? main.start?.dateTime)!);
+			if (!keep && at <= first) return (await this.write('DELETE', calendar, main.id, main.etag)) && 'all';
+			const last = keep ? at : at - (allDay ? 86_400_000 : 1000);
+			const until = allDay ? basic(last).slice(0, 8) : basic(last);
+			const body = { recurrence: endedAt(main, until) };
+			return (await this.write('PATCH', calendar, main.id, main.etag, body)) && 'part';
+		},
+		createLike: async (calendar, seriesId, version, d) => {
+			const { reminders, colorId, visibility, transparency } = version as GEvent;
+			const like = { reminders, colorId, visibility, transparency };
+			const res = await this.call('POST', this.path(calendar), {
+				body: { id: seriesId, ...like, ...toGoogle(d), ...repeatOf(d) },
+			});
+			await this.check(res);
+		},
 	};
 }

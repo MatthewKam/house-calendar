@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { DB } from './db.ts';
 import { REFUSED_PATIENCE_MS } from './sync.ts';
 
@@ -151,6 +152,30 @@ export function moveSeries(db: DB, from: string, to: string, pairs: [string, str
 		reminders.run(keys);
 		alerts.run(keys);
 	}
+}
+
+/** Copies what Sprig keeps about a series to another one in its calendar: a repeating event split in two. */
+export function copySeries(db: DB, calendarId: string, a: string, b: string) {
+	const copy = (table: string, col: string, from: string, to: string, newId = false) => {
+		const inCal = col === 'key' ? '' : ' AND calendar_id = ?';
+		const rows = db
+			.prepare(`SELECT * FROM ${table} WHERE ${col} = ?${inCal}`)
+			.all(from, ...(inCal ? [calendarId] : [])) as Record<string, unknown>[];
+		for (const r of rows) {
+			const next = { ...r, [col]: to, ...(newId ? { id: randomUUID() } : {}) };
+			const cols = Object.keys(next);
+			db.prepare(`INSERT OR IGNORE INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(
+				...Object.values(next),
+			);
+		}
+	};
+	copy('event_people', 'series_id', a, b);
+	for (const t of ['event_privacy', 'event_special', 'event_flyers']) copy(t, 'series_key', a, b);
+	copy('event_checklist', 'series_key', a, b, true);
+	const [from, to] = [`series:${calendarId}:${a}`, `series:${calendarId}:${b}`];
+	copy('event_alerts', 'key', from, to);
+	copy('special_reminders', 'key', from, to, true);
+	copy('day_notes', 'key', from, to);
 }
 
 /**

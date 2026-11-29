@@ -127,6 +127,7 @@ const households = householdRegistry((h) => {
 		syncNow: () => Promise.all([sync?.now(), google?.now(), icloud?.now()]).then(() => {}),
 		// Any household can connect iCloud or Google, so edits to its calendars can always be sent back.
 		syncedEdits: {
+			store: (key) => (key === 'icloud' ? sync?.store : (icloud?.store(key) ?? google?.store(key))) ?? null,
 			soon: () => {
 				if (sync?.canWrite) sync.soon();
 				icloud?.soon();

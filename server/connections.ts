@@ -163,6 +163,9 @@ export function calendarConnections(
 			sync?.changed();
 			return !!sync;
 		},
+		/** Where edits made while someone waits go, for the account with this source key. */
+		store: (key: string) =>
+			(key.startsWith(`${provider}:`) && syncs.get(key.slice(provider.length + 1))?.store) || null,
 		/** Sends what's waiting to the accounts that take them, now. */
 		sendNow() {
 			for (const s of syncs.values()) if (s.canWrite) s.sendNow();

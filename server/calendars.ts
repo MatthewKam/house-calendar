@@ -11,6 +11,7 @@ import {
 	type SyncStatus,
 	type Visibility,
 } from '../shared/calendars.ts';
+import type { EventStore } from './providers/types.ts';
 import { localDay } from './stages.ts';
 
 // Synced calendars (who each is for, whether it shows, who sees its events), how syncing is going,
@@ -20,6 +21,8 @@ import { localDay } from './stages.ts';
 export interface SyncedEdits {
 	soon: () => void;
 	now?: () => void;
+	/** The account's calendars (by source key) to change while someone waits (rules.ts); null: it can't now. */
+	store?: (source: string) => EventStore | null;
 }
 
 export interface CalendarOptions {

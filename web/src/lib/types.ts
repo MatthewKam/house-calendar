@@ -48,6 +48,7 @@ export type {
 // server and here.
 export type {
 	CalEvent,
+	EventRule,
 	ChecklistInput,
 	ChecklistItem,
 	EventDetails,

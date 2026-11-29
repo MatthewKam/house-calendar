@@ -6,6 +6,7 @@ import type {
 } from '@simplewebauthn/browser';
 import type {
 	CalEvent,
+	EventRule,
 	EventWeather,
 	LeaveAlert,
 	MemberPatch,
@@ -511,6 +512,8 @@ export const api = {
 			})}`,
 		),
 	addEvent: (e: EventInput) => call<CalEvent>('POST', '/api/events', e),
+	/** How an iCloud or Google event repeats, asked of its calendar. */
+	eventRule: (id: string) => call<EventRule>('GET', `/api/events/${id}/rule`),
 	updateEvent: (id: string, e: EventPatch) => call<CalEvent>('PATCH', `/api/events/${id}`, e),
 	/** Drive time from home and when to leave (Google Maps, on the server). */
 	/** Minutes from home to each of today's events still to come that has an address, by event id. */

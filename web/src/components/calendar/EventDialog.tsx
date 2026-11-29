@@ -4,6 +4,7 @@ import { UNASSIGNED } from '../../lib/color';
 import {
 	useCalendars,
 	useEventAlerts,
+	useEventRule,
 	usePlansAccess,
 	useSetEventAlert,
 	useSetPeople,
@@ -347,14 +348,19 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 	const [special, setSpecialDay] = useState(event?.special ?? !!newSpecial);
 	const target = useNewEventCalendar(!event && !!canEditSynced);
 	// How it repeats: a new one, in any calendar but a phone's whose app can't make it yet; one
-	// that's there, when it's kept on this wall only. Changed, it's from the day opened on.
-	const [repeat, setRepeat] = useState<RepeatDraft | null>(event?.repeat ? fromRepeat(event.repeat) : null);
+	// that's there, unless it's for its own calendar to change. Changed, it's from the day opened on.
+	// An iCloud or Google one's is asked of its calendar as the form opens.
+	const synced = !!event && event.calendarId !== 'local';
+	const asked = useEventRule(synced ? event.id : undefined);
+	const rule = synced ? asked.data : event && { repeat: event.repeat, why: null };
+	const wasRepeat = rule?.repeat ? fromRepeat(rule.repeat) : null;
+	const [repeatPick, setRepeat] = useState<RepeatDraft | null | undefined>(undefined);
+	const repeat = repeatPick === undefined ? wasRepeat : repeatPick;
 	const canRepeat = event
-		? event.calendarId === 'local'
+		? !!rule && !rule.why
 		: target.chosen === 'local' || !!target.options.find((c) => c.id === target.chosen)?.repeats;
 	const newRepeats = canRepeat && repeat !== null;
-	const repeatChanged =
-		!!event && canRepeat && !sameRepeat(repeat, event.repeat ? fromRepeat(event.repeat) : null, date);
+	const repeatChanged = !!event && canRepeat && !sameRepeat(repeat, wasRepeat, date);
 	// Your alert on it: as picked, else as it was. Nothing to pick on a one-off that's started.
 	const access = usePlansAccess();
 	const savedAlerts = useEventAlerts(!!event && access.reminders).data;
@@ -502,6 +508,14 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 					{problem && title && <div className={s.problem}>{problem}</div>}
 
 					{canRepeat && <RepeatPick value={repeat} onChange={setRepeat} day={date} />}
+					{synced && !canRepeat && (
+						<div className={s.pickRow}>
+							<span className={s.whenLabel}>Recurring</span>
+							<span className={s.ruleNote}>
+								{rule?.why ?? (asked.error ? "Its calendar couldn't be reached to ask." : 'Asking its calendar…')}
+							</span>
+						</div>
+					)}
 					{access.reminders && !event?.busy && (
 						<AlertPick value={alert} onChange={setAlertPick} allDay={allDay} disabled={alertOver} />
 					)}
@@ -562,7 +576,7 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 							<span className={s.scopeQuestion}>
 								{repeatChanged
 									? repeat
-										? 'How it repeats changes from this day on. Earlier days stay as they are.'
+										? `How it repeats changes from this day on. Earlier days stay as they are.${synced && event.repeats ? ' Later days changed or skipped on their own start over.' : ''}`
 										: 'It stops repeating: every day after this one goes. Earlier days stay as they are.'
 									: 'This event repeats. Save the change for:'}
 							</span>
@@ -572,7 +586,7 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 								{!repeatChanged && <Button onClick={() => onSave({ ...askScope, scope: 'one' })}>This day only</Button>}
 								<Button
 									variant="primary"
-									disabled={event!.calendarId !== 'local' && askScope.allDay !== event!.allDay}
+									disabled={!repeatChanged && event!.calendarId !== 'local' && askScope.allDay !== event!.allDay}
 									title={
 										event!.calendarId !== 'local' && askScope.allDay !== event!.allDay
 											? 'Change all day for every repeat on your phone'

@@ -103,6 +103,14 @@ export const ChecklistItem = z.object({
 	done: z.boolean(),
 });
 
+/** How an event repeats in its own calendar (GET /api/events/:id/rule). */
+export const EventRule = z.object({
+	/** null: it doesn't, or it's not for the form (`why`). */
+	repeat: Repeat.nullable(),
+	/** Why it can't be changed here; null when it can. */
+	why: z.string().nullable(),
+});
+
 /** An event as the server gives it back. */
 export const CalEvent = z.object({
 	id: z.string(),
@@ -173,6 +181,7 @@ export type Scope = z.infer<typeof Scope>;
 export type EventPatch = z.infer<typeof EventPatch>;
 export type ChecklistInput = z.infer<typeof ChecklistInput>;
 export type ChecklistItem = z.infer<typeof ChecklistItem>;
+export type EventRule = z.infer<typeof EventRule>;
 export type CalEvent = z.infer<typeof CalEvent>;
 export type EventDetails = z.infer<typeof EventDetails>;
 export type OutboxStatus = z.infer<typeof OutboxStatus>;

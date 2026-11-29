@@ -324,7 +324,7 @@ describe('changing how one repeats', () => {
 		db.prepare(`INSERT INTO photos (id, width, height, flyer) VALUES ('p1', 1, 1, 1)`).run();
 		const made = await add({ memberIds: ['m1'], photoId: 'p1', special: true, alert: 15 });
 		const days = await list();
-		const res = await call('PATCH', `/${days[2].id}`, { repeat: null });
+		const res = await call('PATCH', `/${days[2].id}`, { repeat: null, scope: 'all' });
 		expect(res.json()).toMatchObject({ repeats: true, repeat: { until: '2026-11-03' } });
 		expect(await starts()).toEqual(STARTS.slice(0, 3));
 		const one = (await call('PATCH', `/${made.id}`, { repeat: null })).json();

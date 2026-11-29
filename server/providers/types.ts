@@ -1,3 +1,4 @@
+import type { Repeat } from '../../shared/repeat.ts';
 import type { Details, SeriesChanges } from './icalEdit.ts';
 
 // Contract every calendar backend implements. iCloud (CalDAV) and Google (Calendar API v3) read and
@@ -74,6 +75,21 @@ export interface EventStore {
 	): Promise<{ details: { title: string; location: string | null } | null; version: unknown } | null>;
 	updateSeries(calendar: string, seriesId: string, version: unknown, changes: SeriesChanges): Promise<boolean>;
 	removeSeries(calendar: string, seriesId: string, version: unknown): Promise<boolean>;
+
+	// How it repeats (rules.ts). Writes are only made if it's still as `version` has it; false: it isn't.
+	/** How an event repeats now (null: it doesn't), or why that's not for Sprig to change; null when it's gone. */
+	readRule(
+		calendar: string,
+		seriesId: string,
+	): Promise<{ repeat: Repeat | null; why: string | null; version: unknown } | null>;
+	/** Makes an ordinary event repeat. */
+	addRule(calendar: string, seriesId: string, version: unknown, d: Details & { repeat: Repeat }): Promise<boolean>;
+	/** Changes only the last day it can be on. */
+	setUntil(calendar: string, seriesId: string, version: unknown, repeat: Repeat): Promise<boolean>;
+	/** Ends it at one of its days: after it (`keep`), or before. 'all': that was all of it, so it's deleted. */
+	endSeries(calendar: string, remoteId: string, version: unknown, keep: boolean): Promise<'all' | 'part' | false>;
+	/** Makes a new event like the one `version` has (its alarms, color), but for these details. */
+	createLike(calendar: string, seriesId: string, version: unknown, d: Details & { repeat: Repeat }): Promise<void>;
 }
 
 /**

@@ -147,7 +147,7 @@ const phoneDay = (e: { allDay: boolean; start: string }, timeZone: string) =>
  * day's time there; Google's made from when it starts. A phone's are a stand-in's, but for the part after
  * "#" (when it starts: PhoneCalendars.swift occurrenceId), so each can be found once the phone has made it.
  */
-function newDays(href: string, d: Details, provider?: string) {
+export function newDays(href: string, d: Details, provider?: string) {
 	const start = new Date(d.allDay ? `${d.start}T00:00:00` : d.start);
 	const to = new Date(Math.max(Date.now(), start.getTime()) + NEW_DAYS_MS);
 	return expandCalendarData(newEvent('new', d), href, '', new Date(start.getTime() - 86_400_000), to).map((e) => ({

@@ -279,6 +279,9 @@ h2.formTitle {
 }
 
 /* "This day only or every day?" for a repeating event. */
+.ruleNote {
+	color: var(--muted);
+}
 .scopeAsk {
 	display: flex;
 	flex-direction: column;

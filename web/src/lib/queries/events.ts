@@ -292,6 +292,20 @@ export function useTravelTimes(eventIds: string[]) {
 	});
 }
 
+/** How an iCloud or Google event repeats, asked of its calendar when the form opens. */
+export function useEventRule(id: string | undefined) {
+	return useQuery({
+		queryKey: ['eventRule', id],
+		queryFn: () => api.eventRule(id!),
+		enabled: !!id,
+		retry: 1,
+		staleTime: 0,
+		gcTime: 0,
+		refetchInterval: false,
+		refetchOnWindowFocus: false,
+	});
+}
+
 /** Your alerts on events (server/eventAlerts.ts): how long before each, by its planKey. */
 export function useEventAlerts(enabled = true) {
 	return useQuery({ queryKey: keys.eventAlerts, queryFn: api.eventAlerts, enabled });
