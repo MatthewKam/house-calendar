@@ -40,6 +40,9 @@ const count = (n: number, unit: Unit) => `${n} ${unit}${n > 1 ? 's' : ''}`;
 export const beforeLabel = (before: Before | null) =>
 	before ? `${count(before.amount, before.unit)} before` : 'On the day';
 
+/** Reminders by the day come at this hour, on each phone's own clock. */
+export const REMIND_HOUR = 8;
+
 /** For an alert: "today", "tomorrow", "in a week", "in 3 months", "in 2 hours". */
 export function inLabel(before: Before | null) {
 	if (!before) return 'today';
@@ -58,3 +61,31 @@ export function remindDay(day: string, before: Before | null) {
 	const last = new Date(back.getFullYear(), back.getMonth() + 1, 0).getDate();
 	return dayKey(new Date(back.getFullYear(), back.getMonth(), Math.min(d.getDate(), last)));
 }
+
+/** What a reminder's on: its day (YYYY-MM-DD), and an event's start when it has a time. */
+export interface RemindOn {
+	day: string;
+	start?: string;
+}
+
+/** Whether a reminder that long before is still to come, by this device's clock. */
+export function stillAhead(before: Before | null, { day, start }: RemindOn, now: Date) {
+	if (before?.unit === 'hour') return !!start && Date.parse(start) - before.amount * 3_600_000 > now.getTime();
+	const at = fromDayKey(remindDay(day, before));
+	at.setHours(REMIND_HOUR);
+	return at > now;
+}
+
+/**
+ * The reminder a one-off day or event's form opens on: the day before, else on the day, else an hour
+ * before. Undefined when none is still to come (nothing more can be added).
+ */
+export function firstAhead(on: RemindOn, now: Date): Before | null | undefined {
+	if (on.start && Date.parse(on.start) <= now.getTime()) return undefined;
+	const choices: (Before | null)[] = [{ amount: 1, unit: 'day' }, null, { amount: 1, unit: 'hour' }];
+	return choices.find((b) => stillAhead(b, on, now));
+}
+
+/** Whether a day (YYYY-MM-DD) is over everywhere: the last time zone (UTC-12) is past its end. */
+export const overEverywhere = (day: string, now: Date) =>
+	Date.parse(`${day}T00:00:00Z`) + 36 * 3_600_000 <= now.getTime();

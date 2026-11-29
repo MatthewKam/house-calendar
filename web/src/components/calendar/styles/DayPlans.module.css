@@ -60,6 +60,13 @@
 	color: var(--text);
 	min-width: 0;
 }
+/* Reminders on a day or event gone by (Reminders). */
+.input:disabled {
+	color: var(--muted);
+	background: var(--bg);
+	opacity: 0.6;
+	cursor: default;
+}
 .note {
 	resize: vertical;
 	line-height: 1.4;

@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sendDue, type Alert, type Pusher } from './push.ts';
 import { household } from './testing.ts';
+import { firstAhead } from '../shared/specialReminders.ts';
 
 function setup() {
 	const sent: Alert[] = [];
@@ -21,6 +22,10 @@ async function phone(db: ReturnType<typeof setup>['db'], call: ReturnType<typeof
 
 /** How long before: a number of days (or `unit`s); 0, on the day. */
 const before = (amount: number, unit = 'day') => (amount ? { amount, unit } : null);
+
+// Before all the days below: a day gone by takes no new reminders.
+beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-01T18:00:00Z') }));
+afterEach(() => void vi.useRealTimers());
 
 describe('special day reminders', () => {
 	it('keeps yours, several on a day, each with what to do, and takes one off', async () => {
@@ -182,5 +187,47 @@ describe('special day reminders', () => {
 		expect((await call('POST', '/api/special-reminders', { key: 'someday', name: 'x', before: null })).status).toBe(
 			400,
 		);
+	});
+
+	it('takes none on a one-off day or event gone by; what comes round again is fine', async () => {
+		const { db, call } = setup();
+		const add = async (key: string) =>
+			(await call('POST', '/api/special-reminders', { key, name: 'x', before: null })).status;
+		const event = async (start: string, end: string, allDay = false) =>
+			(await call('POST', '/api/events', { title: 'x', allDay, start, end, memberIds: [] })).body;
+		const past = await event('2026-10-01T17:00:00.000Z', '2026-10-01T19:00:00.000Z');
+		const soon = await event('2026-10-01T18:30:00.000Z', '2026-10-01T19:00:00.000Z');
+		const pastDay = await event('2026-09-29', '2026-09-30', true);
+		const repeat = await event('2026-09-20T17:00:00.000Z', '2026-09-20T18:00:00.000Z');
+		db.prepare(`UPDATE events SET remote_id = 'x.ics#20260920' WHERE id = ?`).run(repeat.id);
+		expect(await add(past.planKey)).toBe(400);
+		expect(await add(pastDay.planKey)).toBe(400);
+		expect(await add('date:2026-09-29')).toBe(400);
+		expect(await add(soon.planKey)).toBe(201);
+		expect(await add(repeat.planKey)).toBe(201);
+		expect(await add('birthday:alex')).toBe(201);
+		expect(await add('date:2026-10-01')).toBe(201);
+		expect(await add('date:2026-10-02')).toBe(201);
+		// Yesterday isn't over in every time zone until noon UTC today.
+		vi.setSystemTime(new Date('2026-10-01T11:59:00Z'));
+		expect(await add('date:2026-09-30')).toBe(201);
+		vi.setSystemTime(new Date('2026-10-01T12:00:00Z'));
+		expect(await add('date:2026-09-30')).toBe(400);
+	});
+});
+
+describe('what a one-off form opens on', () => {
+	const at = (h: number, m = 0) => new Date(2026, 9, 1, h, m);
+	const start = at(17).toISOString();
+	it('the day before, else on the day until 8, else an hour before an event', () => {
+		expect(firstAhead({ day: '2026-10-03' }, at(15))).toEqual({ amount: 1, unit: 'day' });
+		expect(firstAhead({ day: '2026-10-02' }, at(15))).toBeNull();
+		expect(firstAhead({ day: '2026-10-01' }, at(7, 59))).toBeNull();
+		expect(firstAhead({ day: '2026-10-01' }, at(8))).toBeUndefined();
+		expect(firstAhead({ day: '2026-09-30' }, at(7))).toBeUndefined();
+		expect(firstAhead({ day: '2026-10-01', start }, at(15))).toEqual({ amount: 1, unit: 'hour' });
+		expect(firstAhead({ day: '2026-10-01', start }, at(16))).toBeUndefined();
+		// An event before 8 that's started.
+		expect(firstAhead({ day: '2026-10-01', start: at(6).toISOString() }, at(7))).toBeUndefined();
 	});
 });

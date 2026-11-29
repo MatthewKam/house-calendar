@@ -8,6 +8,7 @@ import { birthdays, specialDaysBetween, specialEvent, type SpecialDay } from '..
 import {
 	MOST,
 	SpecialReminderNew,
+	overEverywhere,
 	remindDay,
 	type Before,
 	type SpecialReminder,
@@ -105,6 +106,30 @@ const beforeOf = (r: Row): Before | null => (r.amount && r.unit ? { amount: r.am
 const HOURS: Record<Unit, number> = { hour: 1, day: 24, week: 168, month: 730 };
 const length = (b: Before | null) => (b ? b.amount * HOURS[b.unit] : 0);
 
+/**
+ * Whether it's just the once and over: a day that's past in every time zone, or an event that doesn't
+ * repeat and has started (all day: its first day's past). Special days and repeating events come round again.
+ */
+function isOver(db: DB, key: string, now: Date) {
+	const date = dateOfKey(key);
+	if (date) return overEverywhere(date, now);
+	if (!key.startsWith('series:')) return false;
+	const events = db
+		.prepare(
+			`SELECT start, all_day, remote_id FROM events WHERE 'series:' || calendar_id || ':' || COALESCE(series_id, id) = ?`,
+		)
+		.all(key) as { start: string; all_day: number; remote_id: string | null }[];
+	return (
+		events.length > 0 &&
+		events.every(
+			(e) =>
+				// A repeat, as in events.ts.
+				!e.remote_id?.includes('#') &&
+				(e.all_day ? overEverywhere(e.start, now) : Date.parse(e.start) <= now.getTime()),
+		)
+	);
+}
+
 export function registerSpecialReminders(app: FastifyInstance, db: DB) {
 	/** Whose they are: the signed-in grown-up (on your own machine with no sign-in, everyone's are one). */
 	const mine = (req: FastifyRequest) => req.raw.viewer?.memberId ?? '';
@@ -131,6 +156,7 @@ export function registerSpecialReminders(app: FastifyInstance, db: DB) {
 				return reply.code(400).send({ error: 'Hours before are for events' });
 			if (before && before.amount > MOST[before.unit])
 				return reply.code(400).send({ error: `At most ${MOST[before.unit]} ${before.unit}s before` });
+			if (isOver(db, key, new Date())) return reply.code(400).send({ error: 'That day has already gone by' });
 			const id = randomUUID();
 			db.prepare(
 				'INSERT INTO special_reminders (id, member_id, key, name, amount, unit, note) VALUES (?, ?, ?, ?, ?, ?, ?)',

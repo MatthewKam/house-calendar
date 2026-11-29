@@ -1,8 +1,18 @@
 import { useState } from 'react';
-import { MOST, UNITS, beforeLabel, remindDay, type Before, type Unit } from '../../../../shared/specialReminders.ts';
+import { dateOfKey } from '../../../../shared/dayPlans.ts';
+import {
+	MOST,
+	UNITS,
+	beforeLabel,
+	firstAhead,
+	stillAhead,
+	type Before,
+	type Unit,
+} from '../../../../shared/specialReminders.ts';
 import { dayKey } from '../../lib/dates';
 import { useChangeSpecialReminders, usePlansAccess, useSpecialReminders } from '../../lib/queries';
 import type { CalEvent } from '../../lib/types';
+import { useNow } from '../../lib/useNow';
 import { usePush } from '../../lib/usePush';
 import { Button } from '../ui/Button';
 import { Segmented } from '../ui/Segmented';
@@ -21,11 +31,12 @@ interface Props {
 	hint: string;
 }
 
-/** Whether a reminder that long before would still come (it's not just the once, or the time's ahead). */
-function stillAhead(before: Before | null, { day, start, once }: Pick<Props, 'day' | 'start' | 'once'>, now: Date) {
-	if (!once) return true;
-	if (before?.unit === 'hour') return !!start && Date.parse(start) - before.amount * 3_600_000 > now.getTime();
-	return remindDay(day, before) >= dayKey(now);
+/** Why nothing more can be added to a one-off day or event. */
+function overLabel({ day, start, planKey }: Props, now: Date) {
+	const what = dateOfKey(planKey) ? 'day' : 'event';
+	if (day < dayKey(now)) return `This ${what} has passed.`;
+	if (!start) return "Today's reminder time has passed.";
+	return Date.parse(start) <= now.getTime() ? 'This event has started.' : "It's too close for a reminder now.";
 }
 
 /**
@@ -33,24 +44,28 @@ function stillAhead(before: Before | null, { day, start, once }: Pick<Props, 'da
  * and what to do then ("Pick up a present"). Just yours, as alerts on your phone (server/specialReminders.ts).
  */
 export default function Reminders(props: Props) {
-	const { planKey, name, start, hint } = props;
+	const { planKey, name, start, once, hint } = props;
+	const now = useNow();
 	const mine = (useSpecialReminders().data ?? []).filter((r) => r.key === planKey);
 	const { add, remove } = useChangeSpecialReminders();
 	const push = usePush();
 	// Hours only for an event with a time.
 	const units = UNITS.filter((u) => u !== 'hour' || !!start);
-	const [onTheDay, setOnTheDay] = useState(false);
+	// Just the once: it opens on one that's still to come, and with none left, all of it's disabled.
+	const first = once ? firstAhead(props, now) : undefined;
+	const over = once && first === undefined;
+	const [onTheDay, setOnTheDay] = useState(first === null);
 	const [amount, setAmount] = useState('1');
-	const [unit, setUnit] = useState<Unit>('day');
+	const [unit, setUnit] = useState<Unit>(first?.unit ?? 'day');
 	const [note, setNote] = useState('');
 
 	const n = Number(amount);
 	const valid = onTheDay || (Number.isInteger(n) && n >= 1 && n <= MOST[unit]);
 	const before: Before | null = onTheDay || !valid ? null : { amount: n, unit };
-	const ahead = valid && stillAhead(before, props, new Date());
+	const ahead = valid && (!once || stillAhead(before, props, now));
 
 	function addIt() {
-		if (!valid || !ahead) return;
+		if (over || !valid || !ahead || (once && !stillAhead(before, props, new Date()))) return;
 		add.mutate({ key: planKey, name, before, note: note.trim() || null }, { onSuccess: () => setNote('') });
 	}
 
@@ -77,10 +92,11 @@ export default function Reminders(props: Props) {
 					))}
 				</ul>
 			)}
-			<p className={s.none}>{hint}</p>
+			<p className={s.none}>{over ? overLabel(props, now) : hint}</p>
 			<div className={s.whenRow}>
 				<Segmented
 					className={s.whenBar}
+					disabled={over}
 					label="When"
 					value={onTheDay ? 'day' : 'before'}
 					onChange={(id) => setOnTheDay(id === 'day')}
@@ -93,6 +109,7 @@ export default function Reminders(props: Props) {
 					<div className={s.howLong}>
 						<input
 							className={`${s.input} ${s.amount}`}
+							disabled={over}
 							type="number"
 							inputMode="numeric"
 							min={1}
@@ -102,6 +119,7 @@ export default function Reminders(props: Props) {
 							aria-label="How many"
 						/>
 						<select
+							disabled={over}
 							className={s.input}
 							value={unit}
 							onChange={(e) => setUnit(e.target.value as Unit)}
@@ -121,6 +139,7 @@ export default function Reminders(props: Props) {
 				<input
 					className={s.input}
 					value={note}
+					disabled={over}
 					onChange={(e) => setNote(e.target.value)}
 					onKeyDown={(e) => {
 						if (e.key === 'Enter') {
@@ -132,18 +151,23 @@ export default function Reminders(props: Props) {
 					placeholder="What to do then? (Pick up a present)"
 					aria-label="What to do then"
 				/>
-				<Button variant="primary" className={s.add} onClick={addIt} disabled={!valid || !ahead || add.isPending}>
+				<Button
+					variant="primary"
+					className={s.add}
+					onClick={addIt}
+					disabled={over || !valid || !ahead || add.isPending}
+				>
 					Add
 				</Button>
 			</div>
-			{!valid && (
+			{!over && !valid && (
 				<p className={s.problem}>
 					From 1 to {MOST[unit]} {unit}s before.
 				</p>
 			)}
-			{valid && !ahead && <p className={s.problem}>That time has already gone by.</p>}
+			{!over && valid && !ahead && <p className={s.problem}>That time has already gone by.</p>}
 			{(add.isError || remove.isError) && <p className={s.problem}>{(add.error ?? remove.error)?.message}</p>}
-			{push.state !== 'on' && push.state !== 'loading' && (
+			{!over && push.state !== 'on' && push.state !== 'loading' && (
 				<p className={s.none}>Reminders come as alerts: turn them on in Settings → Notifications on your phone.</p>
 			)}
 		</section>
