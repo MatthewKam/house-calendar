@@ -544,37 +544,6 @@
 	align-items: center;
 	gap: var(--space-1);
 }
-/* ⓘ beside a title: what it does, shown when tapped. A small circle, with room around it to tap. */
-.info {
-	display: grid;
-	place-items: center;
-	width: 1.75rem;
-	height: 1.75rem;
-	min-width: 0;
-	min-height: 0;
-	padding: 0;
-	/* A little room from the title before it. */
-	margin: 0 calc(-1 * var(--space-1)) 0 var(--space-1);
-	background: none;
-	color: var(--muted);
-	font:
-		italic 700 0.85rem/1 Georgia,
-		serif;
-}
-.info::before {
-	content: '';
-	position: absolute;
-	width: 1rem;
-	height: 1rem;
-	border: 1.5px solid currentColor;
-	border-radius: 50%;
-}
-.info {
-	position: relative;
-}
-.info[aria-expanded='true'] {
-	color: var(--accent);
-}
 .switchHint {
 	margin: 0 0 var(--space-4);
 	color: var(--muted);

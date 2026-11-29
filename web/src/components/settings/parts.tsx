@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { InfoButton } from '../ui/InfoButton';
 import Switch from '../ui/Switch';
 import type { Feel } from '../../lib/haptics';
 import ErrorBoundary from '../ui/ErrorBoundary';
@@ -7,15 +8,6 @@ import s from './styles/Settings.module.css';
 
 // The pieces Settings is built from: its groups (each a view of its own, or one column of them that open
 // in place), the parts folded inside them, the parts that are on or off, and the ⓘ beside a title.
-
-/** ⓘ beside a title: shows what it is (and hides it again). */
-export function InfoButton({ about, open, onToggle }: { about: string; open: boolean; onToggle: () => void }) {
-	return (
-		<button type="button" className={s.info} aria-label={`About ${about}`} aria-expanded={open} onClick={onToggle}>
-			i
-		</button>
-	);
-}
 
 /**
  * Which group of Settings is showing (its title; null: none), and how this copy of the groups shows:
