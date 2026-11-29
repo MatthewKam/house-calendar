@@ -1,3 +1,4 @@
+import { rrule } from './repeat.ts';
 import type { CalendarSource, EventStore, RemoteCalendar, RemoteEvent } from './types.ts';
 import type { Details } from './icalEdit.ts';
 
@@ -143,6 +144,13 @@ function toGoogle(c: Partial<Details>): Record<string, unknown> {
 		body.end = at(c.end);
 	}
 	return body;
+}
+
+/** A new event that repeats, in Google's terms: its rule, and the clock it keeps to. */
+function repeatOf(d: Details): Record<string, unknown> {
+	if (!d.repeat) return {};
+	const at = (t: string) => (d.allDay ? { date: t } : { dateTime: t, timeZone: d.repeat!.timeZone });
+	return { start: at(d.start), end: at(d.end), recurrence: [`RRULE:${rrule(d.repeat, d)}`] };
 }
 
 /** One person's Google calendars, read with their refresh token, and changed from the wall. */
@@ -324,7 +332,9 @@ export class GoogleSource implements CalendarSource {
 	 */
 	readonly store: EventStore = {
 		create: async (calendar, remoteId, d) => {
-			const res = await this.call('POST', this.path(calendar), { body: { id: remoteId, ...toGoogle(d) } });
+			const res = await this.call('POST', this.path(calendar), {
+				body: { id: remoteId, ...toGoogle(d), ...repeatOf(d) },
+			});
 			// Already made (sent before, but the reply was lost): done.
 			if (res.status === 409) return;
 			await this.check(res);

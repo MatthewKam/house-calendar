@@ -311,11 +311,12 @@
 /* Alert: its label, and the pick taking the rest of the line; a custom one's number and unit under it. */
 .pickRow {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--space-3);
 }
 .pickRow select {
-	flex: 1;
+	flex: 1 1 9rem;
 }
 .pickCustom {
 	display: flex;
@@ -325,4 +326,18 @@
 }
 .pickCustom input {
 	width: 5.5rem;
+}
+/* Recurring, weekly: the days of the week, sharing the line. */
+.weekDays {
+	display: flex;
+	gap: var(--space-1);
+}
+.weekDays > .weekDay {
+	flex: 1;
+	min-width: 0;
+	padding-inline: 0;
+	justify-content: center;
+}
+.weekDays > .weekDay:disabled {
+	opacity: 1;
 }

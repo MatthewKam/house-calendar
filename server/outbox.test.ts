@@ -484,3 +484,179 @@ describe('repeating events and copies', () => {
 			expect(currentDetails(cloud.store.get(href)!.data, href, href)?.title).toBe('Dentist (Dr. Lee)');
 	});
 });
+
+describe('new repeating events', () => {
+	const zone = 'America/Los_Angeles';
+	/** Practice, Tuesdays at 5:30 PM in Los Angeles from October 6: past the clocks' change on November 1. */
+	const practice = (extra: object = {}) => ({
+		title: 'Practice',
+		allDay: false,
+		start: '2026-10-07T00:30:00.000Z',
+		end: '2026-10-07T01:30:00.000Z',
+		location: null,
+		repeat: { freq: 'weekly', every: 1, until: '2026-11-10', timeZone: zone },
+		...extra,
+	});
+	async function repeating() {
+		const t = await setup();
+		const cal = (t.db.prepare(`SELECT id FROM calendars WHERE remote_id = ?`).get(CAL) as { id: string }).id;
+		const post = (body: object) =>
+			t.app.inject({ method: 'POST', url: '/api/events', payload: { calendarId: cal, ...body } });
+		const rows = (title = 'Practice') =>
+			t.db
+				.prepare(
+					`SELECT id, start, end, sync_state AS state, remote_id AS rid FROM events WHERE title = ? AND sync_state != 'pending_delete' ORDER BY start`,
+				)
+				.all(title) as { id: string; start: string; end: string; state: string; rid: string }[];
+		const stored = () => [...t.cloud.store].filter(([, r]) => r.data.includes('Practice'));
+		const queue = () => t.db.prepare('SELECT op FROM event_outbox').all();
+		const send = () => pushOutbox(t.db, t.cloud.source, new Date(Date.now() + SEND_AFTER_MS + 1000));
+		return { ...t, cal, post, rows, stored, queue, send };
+	}
+	const starts = ['10-07T00:30', '10-14T00:30', '10-21T00:30', '10-28T00:30', '11-04T01:30', '11-11T01:30'].map(
+		(x) => `2026-${x}:00.000Z`,
+	);
+
+	it('shows every day at once and keeps them the same events once synced, at 5:30 after the clocks change', async () => {
+		const { post, rows, send, resync, stored, queue } = await repeating();
+		const res = await post(practice({ memberIds: [] }));
+		expect(res.statusCode).toBe(201);
+		expect(res.json()).toMatchObject({ start: starts[0], repeats: true, syncState: 'pending_create' });
+		const was = rows();
+		expect(was.map((r) => r.start)).toEqual(starts);
+		// A sync that doesn't have it yet.
+		await resync();
+		expect(rows()).toEqual(was);
+		expect(await send()).toMatchObject({ sent: 1, failed: 0 });
+		expect(stored()).toHaveLength(1);
+		const data = stored()[0][1].data;
+		expect(data).toContain(`DTSTART;TZID=${zone}:20261006T173000`);
+		expect(data).toContain('RRULE:FREQ=WEEKLY;UNTIL=20261111T075959Z');
+		expect(data).toContain('BEGIN:VTIMEZONE');
+		await resync();
+		expect(rows()).toEqual(was.map((r) => ({ ...r, state: 'synced' })));
+		expect(queue()).toEqual([]);
+	});
+
+	it('every other week on some days, and all day', async () => {
+		const { post, rows } = await repeating();
+		await post(practice({ repeat: { freq: 'weekly', every: 2, days: [2, 4], until: '2026-10-23', timeZone: zone } }));
+		// October 6 and 8 (Tuesday, Thursday), then 20 and 22.
+		expect(rows().map((r) => r.start.slice(0, 10))).toEqual(['2026-10-07', '2026-10-09', '2026-10-21', '2026-10-23']);
+		await post({
+			title: 'Rent',
+			allDay: true,
+			start: '2026-10-01',
+			end: '2026-10-02',
+			repeat: { freq: 'monthly', every: 1, until: '2026-12-01', timeZone: zone },
+		});
+		expect(rows('Rent').map((r) => r.start)).toEqual(['2026-10-01', '2026-11-01', '2026-12-01']);
+	});
+
+	it('Undo before or after it is sent takes all of it back', async () => {
+		const { app, post, rows, send, resync, stored, queue } = await repeating();
+		const undo = (id: string) => app.inject({ method: 'DELETE', url: `/api/events/${id}?scope=all&undo=1` });
+		expect((await undo((await post(practice())).json().id)).statusCode).toBe(204);
+		expect(rows()).toEqual([]);
+		await send();
+		expect(stored()).toEqual([]);
+		const sent = (await post(practice())).json();
+		await send();
+		await resync();
+		expect((await undo(sent.id)).statusCode).toBe(204);
+		await send();
+		await resync();
+		expect(stored()).toEqual([]);
+		expect(rows()).toEqual([]);
+		expect(queue()).toEqual([]);
+	});
+
+	it('a delete before it is sent can be taken back', async () => {
+		const { app, post, rows, send, stored, queue } = await repeating();
+		const made = (await post(practice())).json();
+		await app.inject({ method: 'DELETE', url: `/api/events/${made.id}?scope=all` });
+		expect(rows()).toEqual([]);
+		await app.inject({ method: 'POST', url: `/api/events/${made.id}/restore` });
+		expect(rows().map((r) => r.state)).toEqual(starts.map(() => 'pending_create'));
+		await send();
+		expect(stored()).toHaveLength(1);
+		expect(queue()).toEqual([]);
+	});
+
+	it('every day changed before it is sent is made that way; one day skipped stays skipped', async () => {
+		const { app, post, rows, send, resync } = await repeating();
+		const made = (await post(practice())).json();
+		const patch = { start: '2026-10-07T01:30:00.000Z', end: '2026-10-07T03:00:00.000Z', location: 'Gym', scope: 'all' };
+		expect((await app.inject({ method: 'PATCH', url: `/api/events/${made.id}`, payload: patch })).statusCode).toBe(200);
+		const second = rows()[1];
+		expect(second.start).toBe('2026-10-14T01:30:00.000Z');
+		await app.inject({ method: 'DELETE', url: `/api/events/${second.id}` });
+		expect(await send()).toMatchObject({ sent: 2, failed: 0 });
+		await resync();
+		const after = rows();
+		expect(after.map((r) => r.start)).toEqual(
+			starts.filter((_, i) => i !== 1).map((s) => new Date(Date.parse(s) + 3_600_000).toISOString()),
+		);
+		expect(Date.parse(after[0].end) - Date.parse(after[0].start)).toBe(5_400_000);
+	});
+
+	it('moved to another day before it is sent, the days it is on move along', async () => {
+		const { app, post, rows } = await repeating();
+		const repeat = { freq: 'weekly', every: 1, days: [2, 4], until: '2026-10-16', timeZone: zone };
+		const made = (await post(practice({ repeat }))).json();
+		const patch = { start: '2026-10-08T00:30:00.000Z', end: '2026-10-08T01:30:00.000Z', scope: 'all' };
+		const res = await app.inject({ method: 'PATCH', url: `/api/events/${made.id}`, payload: patch });
+		expect(res.json()).toMatchObject({ start: patch.start });
+		// Wednesdays and Fridays.
+		expect(rows().map((r) => r.start.slice(0, 10))).toEqual(['2026-10-08', '2026-10-10', '2026-10-15', '2026-10-17']);
+	});
+
+	it('changed while it is on its way, the change follows as a change to every day', async () => {
+		const { app, cloud, post, rows, send, resync, queue } = await repeating();
+		const made = (await post(practice())).json();
+		const write = cloud.source.writeEvent;
+		cloud.source.writeEvent = async (...args) => {
+			cloud.source.writeEvent = write;
+			const ok = await write(...args);
+			await app.inject({
+				method: 'PATCH',
+				url: `/api/events/${made.id}`,
+				payload: { title: 'Practice (late)', scope: 'all' },
+			});
+			return ok;
+		};
+		await send();
+		await resync();
+		expect(rows('Practice (late)')).toHaveLength(6);
+		expect(await send()).toMatchObject({ sent: 1, conflicts: 0 });
+		await resync();
+		expect(rows('Practice (late)').every((r) => r.state === 'synced')).toBe(true);
+		expect(queue()).toEqual([]);
+	});
+
+	it('a change to one of its days waits while it cannot be made', async () => {
+		const { app, cloud, post, rows, send, resync, queue } = await repeating();
+		await post(practice());
+		await app.inject({ method: 'DELETE', url: `/api/events/${rows()[2].id}` });
+		cloud.net.down = true;
+		await send();
+		expect(queue()).toEqual([{ op: 'create' }, { op: 'delete' }]);
+		cloud.net.down = false;
+		expect(await send()).toMatchObject({ sent: 2, failed: 0 });
+		await resync();
+		expect(rows()).toHaveLength(5);
+	});
+
+	it('refuses what cannot be', async () => {
+		const { post, app } = await repeating();
+		const status = async (repeat: object) => (await post(practice({ repeat }))).statusCode;
+		const weekly = { freq: 'weekly', every: 1, timeZone: zone };
+		expect(await status({ ...weekly, every: 0 })).toBe(400);
+		expect(await status({ ...weekly, timeZone: 'Mars/Base' })).toBe(400);
+		expect(await status({ ...weekly, days: [4] })).toBe(400);
+		expect(await status({ ...weekly, until: '2026-10-05' })).toBe(400);
+		expect(await status({ ...weekly, freq: 'daily', days: [2] })).toBe(400);
+		const local = await app.inject({ method: 'POST', url: '/api/events', payload: practice() });
+		expect(local.statusCode).toBe(400);
+	});
+});

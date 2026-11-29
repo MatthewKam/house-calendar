@@ -86,7 +86,7 @@ export function useSaveEvent() {
 		mutationFn: ({ id, input }: { id?: string; input: EventInput }) =>
 			id ? api.updateEvent(id, input) : api.addEvent(input),
 		onMutate: ({ id, input }) => {
-			const { scope: _scope, calendarId, reminders: _reminders, alert: _alert, ...details } = input;
+			const { scope: _scope, calendarId, reminders: _reminders, alert: _alert, repeat, ...details } = input;
 			return showNow(qc, [
 				{
 					key: keys.events,
@@ -111,7 +111,7 @@ export function useSaveEvent() {
 										location: details.location ?? null,
 										visibility: details.visibility ?? 'everyone',
 										syncState: calendarId && calendarId !== 'local' ? 'pending_create' : 'synced',
-										repeats: false,
+										repeats: !!repeat,
 									},
 								],
 				},

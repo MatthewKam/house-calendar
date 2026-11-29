@@ -28,6 +28,7 @@ import {
 	type CalEvent,
 	type OutboxStatus,
 } from '../shared/events.ts';
+import { repeatProblem } from './providers/repeat.ts';
 import { setEventAlert } from './eventAlerts.ts';
 import { addReminder, reminderProblem } from './specialReminders.ts';
 import type { z } from 'zod';
@@ -184,7 +185,7 @@ function dedupe(rows: EventRow[], access?: Map<EventRow, Access>): EventRow[] {
 }
 
 /** An event's own fields, as a new one has them once filled in, or an edit merged with what it had. */
-type EventFields = Omit<EventInput, 'calendarId' | 'visibility' | 'special' | 'reminders' | 'alert'>;
+type EventFields = Omit<EventInput, 'calendarId' | 'visibility' | 'special' | 'reminders' | 'alert' | 'repeat'>;
 
 function validateTimes(ev: Pick<EventFields, 'allDay' | 'start' | 'end'>): string | null {
 	if (ev.allDay) {
@@ -263,6 +264,14 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 		if (err) return reply.code(400).send({ error: err });
 		if (!allMembersExist(db, ev.memberIds)) return reply.code(400).send({ error: 'Unknown member' });
 		if (!knownPhoto(ev.photoId)) return reply.code(400).send({ error: 'Unknown photo' });
+		if (ev.repeat) {
+			const calendar = db.prepare('SELECT provider FROM calendars WHERE id = ?').get(ev.calendarId ?? 'local') as
+				{ provider: string } | undefined;
+			if (calendar?.provider !== 'icloud' && calendar?.provider !== 'google')
+				return reply.code(400).send({ error: "Events in that calendar can't repeat from here yet" });
+			const problem = repeatProblem(ev.repeat, ev);
+			if (problem) return reply.code(400).send({ error: problem });
+		}
 		// Its maker's own reminders, saved with it (a phone gives a new event another id once it has it, and
 		// what's kept about it moves along: phoneOutbox.ts).
 		const reminders = ev.reminders ?? [];
@@ -292,6 +301,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				end: ev.end,
 				location: ev.location?.trim() || null,
 				notes: ev.notes?.trim() || null,
+				...(ev.repeat ? { repeat: ev.repeat } : {}),
 			});
 			// Who it's for, who sees it, special and the flyer are kept on this display, like any iCloud event's.
 			if (ev.memberIds.length) assignManually(db, id, ev.memberIds);
@@ -415,9 +425,16 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 					queueSeries(db, row, 'update', changes);
 					syncedEdits!.soon();
 				}
-				if (req.body.memberIds && JSON.stringify(ev.memberIds) !== row.member_ids)
-					assignManually(db, row.id, ev.memberIds);
-				return getEvent(row.id);
+				// A new one moved before it's sent has other ids for its days: the one that's where this was put.
+				const moved = db
+					.prepare(
+						`SELECT id FROM events WHERE calendar_id = ? AND series_id = ?
+             ORDER BY id = ? DESC, start = ? DESC, start LIMIT 1`,
+					)
+					.get(row.calendar_id, row.series_id, row.id, next.start) as { id: string } | undefined;
+				const id = moved?.id ?? row.id;
+				if (req.body.memberIds && JSON.stringify(ev.memberIds) !== row.member_ids) assignManually(db, id, ev.memberIds);
+				return getEvent(id);
 			}
 			const copies = copiesOf(row);
 			/** Makes the change to one copy: on the wall directly, or queued for iCloud. */
@@ -471,7 +488,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				if (!writable(row.calendar_id)) return reply.code(409).send({ error: readOnlyWhy(row.calendar_id) });
 				// Hidden here now; deleted in iCloud after the Undo window.
 				if (req.query.scope === 'all' && row.remote_id?.includes('#')) {
-					queueSeries(db, row, 'delete', {});
+					queueSeries(db, row, 'delete', {}, new Date(), undo ? 0 : undefined);
 				} else {
 					const wait = undo ? 0 : undefined;
 					db.transaction(() => {

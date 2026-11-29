@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { Visibility } from './calendars.ts';
 import { AlertMinutes } from './eventAlerts.ts';
+import { Repeat } from './repeat.ts';
 import { ReminderInput } from './remindBefore.ts';
 
 /** A day, YYYY-MM-DD. */
@@ -53,6 +54,8 @@ export const EventInput = z.strictObject({
 	reminders: z.array(ReminderInput).max(20).optional(),
 	/** And their alert on it, minutes before (eventAlerts.ts). */
 	alert: AlertMinutes.optional(),
+	/** How it repeats (an iCloud or Google calendar's only, so far); left out, it's just the once. */
+	repeat: Repeat.optional(),
 });
 
 /** Changing a repeating iCloud event: just the day opened, or every day. */

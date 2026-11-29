@@ -260,6 +260,47 @@ describe('changing Google events from the wall', () => {
 		expect(await google.source.store.create(HOME, String(post.body!.id), {} as never)).toBeUndefined();
 	});
 
+	it('adds a new repeating event, its days under the ids Google will give them', async () => {
+		const { app, google, send, db } = await setup();
+		const cal = db.prepare(`SELECT id FROM calendars WHERE name = 'Alex'`).get() as { id: string };
+		const make = (body: object) =>
+			app.inject({ method: 'POST', url: '/api/events', payload: { memberIds: [], calendarId: cal.id, ...body } });
+		const ids = (title: string) =>
+			(db.prepare('SELECT remote_id r FROM events WHERE title = ? ORDER BY start').all(title) as { r: string }[]).map(
+				(x) => x.r,
+			);
+		const timeZone = 'America/Los_Angeles';
+		const res = await make({
+			title: 'Swim team',
+			allDay: false,
+			start: '2026-10-29T00:30:00.000Z',
+			end: '2026-10-29T01:30:00.000Z',
+			repeat: { freq: 'weekly', every: 1, until: '2026-11-04', timeZone },
+		});
+		expect(res.statusCode).toBe(201);
+		const days = ids('Swim team');
+		expect(await send()).toEqual({ sent: 1, conflicts: 0, failed: 0 });
+		const body = google.calls.find((c) => c.method === 'POST')!.body!;
+		expect(body).toMatchObject({
+			start: { dateTime: '2026-10-29T00:30:00.000Z', timeZone },
+			recurrence: ['RRULE:FREQ=WEEKLY;UNTIL=20261105T075959Z'],
+		});
+		expect(days).toEqual([`${body.id}#${body.id}_20261029T003000Z`, `${body.id}#${body.id}_20261105T013000Z`]);
+		await make({
+			title: 'Trash day',
+			allDay: true,
+			start: '2026-10-07',
+			end: '2026-10-08',
+			repeat: { freq: 'weekly', every: 1, until: '2026-10-14', timeZone },
+		});
+		expect(ids('Trash day').map((r) => r.split('_')[1])).toEqual(['20261007', '20261014']);
+		await send();
+		expect(google.calls.at(-1)!.body).toMatchObject({
+			start: { date: '2026-10-07' },
+			recurrence: ['RRULE:FREQ=WEEKLY;UNTIL=20261014'],
+		});
+	});
+
 	it('changes or deletes one day of a repeating event, or every day', async () => {
 		const { app, google, events, send, resync } = await setup();
 		const soccer = (await events()).filter((e) => e.title === 'Soccer');

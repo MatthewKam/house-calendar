@@ -1,5 +1,7 @@
 import ICAL from 'ical.js';
+import type { Repeat } from '../../shared/repeat.ts';
 import { expandCalendarData } from './ical.ts';
+import { icalZone, rrule, zonedTime } from './repeat.ts';
 
 // Changes to one CalDAV resource (a VCALENDAR) for edits made on the wall. A repeating event is
 // changed one day at a time: that day gets its own copy of the event (an override with a
@@ -14,6 +16,8 @@ export interface Details {
 	location: string | null;
 	/** Its notes (DESCRIPTION). Left out: not being changed. */
 	notes?: string | null;
+	/** A new event's only: how it repeats. */
+	repeat?: Repeat;
 }
 
 const DAY_MS = 86_400_000;
@@ -201,9 +205,19 @@ export function newEvent(uid: string, d: Details): string {
 	ev.updatePropertyWithValue('uid', uid);
 	ev.updatePropertyWithValue('dtstamp', ICAL.Time.fromJSDate(new Date(), true));
 	ev.updatePropertyWithValue('summary', d.title);
-	const time = (v: string) => (d.allDay ? ICAL.Time.fromDateString(v) : ICAL.Time.fromJSDate(new Date(v), true));
-	ev.addProperty(timeProp('dtstart', time(d.start)));
-	ev.addProperty(timeProp('dtend', time(d.end)));
+	// One that repeats keeps to its own clock, so it doesn't move when the clocks change.
+	const zoned = d.repeat && !d.allDay ? icalZone(d.repeat.timeZone, new Date(d.start).getUTCFullYear()) : null;
+	if (zoned) root.addSubcomponent(zoned.component);
+	const time = (v: string) =>
+		d.allDay
+			? ICAL.Time.fromDateString(v)
+			: zoned
+				? zonedTime(v, d.repeat!.timeZone, zoned.zone)
+				: ICAL.Time.fromJSDate(new Date(v), true);
+	const tzid = zoned && d.repeat!.timeZone;
+	ev.addProperty(timeProp('dtstart', time(d.start), tzid));
+	ev.addProperty(timeProp('dtend', time(d.end), tzid));
+	if (d.repeat) ev.addPropertyWithValue('rrule', ICAL.Recur.fromString(rrule(d.repeat, d)));
 	if (d.location) ev.updatePropertyWithValue('location', d.location);
 	if (d.notes) ev.updatePropertyWithValue('description', d.notes);
 	root.addSubcomponent(ev);

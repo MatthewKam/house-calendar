@@ -1,3 +1,7 @@
+import { weekday } from '../shared/repeat.ts';
+import { newEvent } from './providers/icalEdit.ts';
+import { expandCalendarData } from './providers/ical.ts';
+import { basic, firstDay } from './providers/repeat.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { DB } from './db.ts';
 import type { CalendarWriter, EventStore } from './providers/types.ts';
@@ -127,7 +131,59 @@ export function queueCreate(db: DB, calendar: { id: string; remote_id: string },
 		).run(calendar.id, href, JSON.stringify(details), now.toISOString());
 		overlayOutbox(db);
 	})();
-	return eventId(calendar.id, href);
+	return eventId(calendar.id, details.repeat ? newDays(href, details, provider)[0].remoteId : href);
+}
+
+/** How far ahead a new repeating event's days show before it's sent (as far as the sync keeps them: sync.ts). */
+const NEW_DAYS_MS = 396 * 86_400_000;
+
+/**
+ * A new repeating event's days, under the ids the sync will give them: iCloud's its resource's URL and the
+ * day's time there; Google's made from when it starts.
+ */
+function newDays(href: string, d: Details, provider?: string) {
+	const start = new Date(d.allDay ? `${d.start}T00:00:00` : d.start);
+	const to = new Date(Math.max(Date.now(), start.getTime()) + NEW_DAYS_MS);
+	return expandCalendarData(newEvent('new', d), href, '', new Date(start.getTime() - 86_400_000), to).map((e) => ({
+		...e,
+		remoteId:
+			provider === 'google'
+				? `${href}#${href}_${e.allDay ? e.start.replaceAll('-', '') : basic(Date.parse(e.start))}`
+				: e.remoteId,
+	}));
+}
+
+/** A change to every day, made to a new repeating event that hasn't been sent: its first day and its rule. */
+function changeNew(d: Details, c: SeriesChanges): Details {
+	const out = { ...d };
+	if (c.title !== undefined) out.title = c.title;
+	if (c.location !== undefined) out.location = c.location;
+	if (!d.allDay) {
+		const start = Date.parse(d.start) + (c.shiftMs ?? 0);
+		out.start = new Date(start).toISOString();
+		out.end = new Date(
+			c.durationMs !== undefined ? start + c.durationMs : Date.parse(d.end) + (c.shiftMs ?? 0),
+		).toISOString();
+		// Moved to another day: the days of the week it's on move along.
+		if (d.repeat?.days) {
+			const on = (x: Details) => weekday(firstDay(x, d.repeat!.timeZone));
+			const by = on(out) - on(d) + 7;
+			out.repeat = { ...d.repeat, days: d.repeat.days.map((n) => (n + by) % 7) };
+		}
+	}
+	return out;
+}
+
+/** What changed between a new repeating event as sent and as it is now, as a change to every day. */
+function sentSince(sent: Details, now: Details): SeriesChanges {
+	const out: SeriesChanges = {};
+	if (now.title !== sent.title) out.title = now.title;
+	if ((now.location ?? null) !== (sent.location ?? null)) out.location = now.location ?? null;
+	const [from, to] = [Date.parse(sent.start), Date.parse(now.start)];
+	if (!sent.allDay && from !== to) out.shiftMs = to - from;
+	const length = Date.parse(now.end) - to;
+	if (!sent.allDay && length !== Date.parse(sent.end) - from) out.durationMs = length;
+	return out;
 }
 
 /**
@@ -178,11 +234,25 @@ export function queueSeries(
 	op: 'update' | 'delete',
 	changes: SeriesChanges,
 	now = new Date(),
+	/** How long Undo has; 0 sends it straight away (undoing a new event). */
+	waitMs = SEND_AFTER_MS,
 ) {
 	if (!row.series_id) throw new Error('Not a repeating event');
-	const sendAfter = new Date(now.getTime() + SEND_AFTER_MS).toISOString();
+	const sendAfter = new Date(now.getTime() + waitMs).toISOString();
 	db.transaction(() => {
 		const old = find(db, row.calendar_id, row.series_id!);
+		// New and not sent yet: the change is made to what will be created; deleted, it goes if it got there.
+		if (old?.op === 'create') {
+			const d = JSON.parse(old.changes) as Details;
+			db.prepare('UPDATE event_outbox SET op = ?, changes = ?, error = NULL, send_after = ? WHERE id = ?').run(
+				op === 'delete' ? 'delete' : 'create',
+				JSON.stringify(op === 'delete' ? { ...d, series: true } : changeNew(d, changes)),
+				sendAfter,
+				old.id,
+			);
+			overlayOutbox(db);
+			return;
+		}
 		const prev = old ? (JSON.parse(old.changes) as Series) : null;
 		const merged: Series = {
 			...prev,
@@ -235,7 +305,14 @@ export function cancelDelete(db: DB, row: SyncedRow & { series_id?: string | nul
 	if (seriesDelete && seriesDelete.op === 'delete' && isSeries(seriesDelete)) {
 		db.transaction(() => {
 			const { series: _s, ...rest } = JSON.parse(seriesDelete.changes) as Series;
-			if (Object.keys(rest).length)
+			const created = JSON.parse(seriesDelete.before) === null;
+			// A new one goes back to being created.
+			if (created)
+				db.prepare(`UPDATE event_outbox SET op = 'create', changes = ? WHERE id = ?`).run(
+					JSON.stringify(rest),
+					seriesDelete.id,
+				);
+			else if (Object.keys(rest).length)
 				db.prepare(`UPDATE event_outbox SET op = 'update' WHERE id = ?`).run(seriesDelete.id);
 			else db.prepare('DELETE FROM event_outbox WHERE id = ?').run(seriesDelete.id);
 			db.prepare(
@@ -268,7 +345,10 @@ export function cancelDelete(db: DB, row: SyncedRow & { series_id?: string | nul
  * edit). Safe to run again: a series move only applies to days not moved yet.
  */
 export function overlayOutbox(db: DB) {
-	const rows = db.prepare('SELECT * FROM event_outbox').all() as OutboxRow[];
+	// In the order they were made: a new repeating event, then a change to one of its days.
+	const rows = db
+		.prepare(`SELECT o.*, c.provider FROM event_outbox o LEFT JOIN calendars c ON c.id = o.calendar_id ORDER BY o.id`)
+		.all() as (OutboxRow & { provider?: string })[];
 	const seriesRows = db.prepare(
 		'SELECT id, start, end, all_day, sync_state FROM events WHERE calendar_id = ? AND series_id = ?',
 	);
@@ -286,8 +366,12 @@ export function overlayOutbox(db: DB) {
 	// A new event isn't in iCloud's snapshot yet, so it's added back after each sync.
 	const insert =
 		db.prepare(`INSERT INTO events (id, calendar_id, title, all_day, start, end, location, notes, remote_id, series_id, sync_state)
-    VALUES (@id, @calendarId, @title, @allDay, @start, @end, @location, @notes, @remoteId, @remoteId, 'pending_create')
+    VALUES (@id, @calendarId, @title, @allDay, @start, @end, @location, @notes, @remoteId, @seriesId, 'pending_create')
     ON CONFLICT(id) DO NOTHING`);
+	const dropDays = db.prepare(`DELETE FROM events WHERE calendar_id = ? AND series_id = ?
+    AND sync_state IN ('pending_create', 'pending_delete') AND remote_id NOT IN (SELECT value FROM json_each(?))`);
+	const updateDay = db.prepare(`UPDATE events SET title = @title, start = @start, end = @end, location = @location,
+      sync_state = 'pending_create' WHERE calendar_id = @calendarId AND remote_id = @remoteId`);
 	const remove = db.prepare(`UPDATE events SET sync_state = 'pending_delete' WHERE calendar_id = ? AND remote_id = ?`);
 	for (const r of rows) {
 		if (isSeries(r)) {
@@ -328,8 +412,37 @@ export function overlayOutbox(db: DB) {
 			continue;
 		}
 		const c = JSON.parse(r.changes) as Partial<Details>;
+		if (r.op === 'create' && c.repeat) {
+			// Each of its days; ones it's no longer on go.
+			const days = newDays(r.remote_id, c as Details, r.provider);
+			dropDays.run(r.calendar_id, r.remote_id, JSON.stringify(days.map((d) => d.remoteId)));
+			for (const d of days) {
+				insert.run({
+					id: eventId(r.calendar_id, d.remoteId),
+					calendarId: r.calendar_id,
+					remoteId: d.remoteId,
+					seriesId: r.remote_id,
+					title: d.title,
+					allDay: d.allDay ? 1 : 0,
+					start: d.start,
+					end: d.end,
+					location: c.location ?? null,
+					notes: c.notes ?? null,
+				});
+				updateDay.run({
+					calendarId: r.calendar_id,
+					remoteId: d.remoteId,
+					title: c.title,
+					start: d.start,
+					end: d.end,
+					location: c.location ?? null,
+				});
+			}
+			continue;
+		}
 		if (r.op === 'create') {
 			insert.run({
+				seriesId: r.remote_id,
 				id: eventId(r.calendar_id, r.remote_id),
 				calendarId: r.calendar_id,
 				remoteId: r.remote_id,
@@ -379,8 +492,11 @@ export async function pushOutbox(db: DB, to: EventStore | CalendarWriter, now = 
 	const created = db.prepare(`DELETE FROM event_outbox WHERE id = ? AND op = 'create' AND changes = ?`);
 	const nowThere = db.prepare(`UPDATE event_outbox SET op = 'update', before = ? WHERE id = ? AND op = 'create'`);
 	const result = { sent: 0, conflicts: 0, failed: 0 };
+	/** New events that couldn't be made this time: changes to their days wait for them. */
+	const unmade: string[] = [];
 	for (const r of rows) {
 		const cal = r.calendar_remote;
+		if (unmade.some((href) => r.remote_id.startsWith(`${href}#`))) continue;
 		try {
 			// It can change there between reading and writing; then read it again (twice at most).
 			let outcome: 'sent' | 'conflict' | 'retry' = 'retry';
@@ -411,7 +527,11 @@ export async function pushOutbox(db: DB, to: EventStore | CalendarWriter, now = 
 			}
 			if (outcome === 'sent') {
 				if (r.op !== 'create') done.run(r.id);
-				else if (!created.run(r.id, r.changes).changes) nowThere.run(r.changes, r.id);
+				else if (!created.run(r.id, r.changes).changes) {
+					const sent = JSON.parse(r.changes) as Details;
+					if (!sent.repeat) nowThere.run(r.changes, r.id);
+					else madeWhileChanged(db, r, sent);
+				}
 				result.sent++;
 			} else if (outcome === 'conflict') {
 				result.conflicts++;
@@ -423,10 +543,24 @@ export async function pushOutbox(db: DB, to: EventStore | CalendarWriter, now = 
 				err instanceof Error ? err.message : String(err),
 				r.id,
 			);
+			if (r.op === 'create') unmade.push(r.remote_id);
 			result.failed++;
 		}
 	}
 	return result;
+}
+
+/** A new repeating event got there while it was being changed here: what changed is now a change to every day. */
+function madeWhileChanged(db: DB, r: OutboxRow, sent: Details) {
+	const row = db.prepare('SELECT * FROM event_outbox WHERE id = ?').get(r.id) as OutboxRow | undefined;
+	// Deleted meanwhile: the delete goes next.
+	if (row?.op !== 'create') return;
+	const series: Series = { ...sentSince(sent, JSON.parse(row.changes) as Details), series: true };
+	db.prepare(`UPDATE event_outbox SET op = 'update', changes = ?, before = ? WHERE id = ?`).run(
+		JSON.stringify(series),
+		JSON.stringify({ title: sent.title, location: sent.location ?? null }),
+		r.id,
+	);
 }
 
 /** Sends a change to every day of a repeating event (or deletes it all), unless its title or address changed there too. */
@@ -476,7 +610,7 @@ export function outboxStatus(
 				return {
 					id: r.id,
 					// Only these are sent if the wall's version is kept; the rest stays as iCloud has it.
-					changed: Object.keys(changes) as (keyof Details)[],
+					changed: Object.keys(changes) as Exclude<keyof Details, 'repeat'>[],
 					mine: { ...before, ...changes },
 					theirs: r.theirs ? (JSON.parse(r.theirs) as Details) : null,
 				};

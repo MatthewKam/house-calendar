@@ -227,10 +227,13 @@ export function EventReminders({ event }: { event: CalEvent }) {
 export function NewEventReminders({
 	day,
 	start,
+	repeats,
 	onChange,
 }: {
 	day: string;
 	start?: string;
+	/** It repeats: a time gone by still comes round. */
+	repeats: boolean;
 	onChange: (reminders: ReminderInput[]) => void;
 }) {
 	const access = usePlansAccess();
@@ -238,7 +241,9 @@ export function NewEventReminders({
 	const [typed, setTyped] = useState<ReminderInput | null>(null);
 	// The day or time can change after one's added: hours need a time, and it still has to come.
 	const now = useNow();
-	const kept = added.filter((r) => stillAhead(r.before, { day, start }, now));
+	const kept = added.filter((r) =>
+		repeats ? !!start || r.before?.unit !== 'hour' : stillAhead(r.before, { day, start }, now),
+	);
 	const all = JSON.stringify([...kept.map(({ before, note }) => ({ before, note })), ...(typed ? [typed] : [])]);
 	useEffect(() => onChange(JSON.parse(all)), [all]); // eslint-disable-line react-hooks/exhaustive-deps
 	if (!access.reminders) return null;
@@ -246,8 +251,8 @@ export function NewEventReminders({
 		<ReminderForm
 			day={day}
 			start={start}
-			once
-			hint="Just for you."
+			once={!repeats}
+			hint={repeats ? 'Every time it repeats, just for you.' : 'Just for you.'}
 			mine={kept}
 			onAdd={(r, done) => {
 				setAdded([...added, { id: String(Math.random()), before: r.before, note: r.note ?? null }]);
