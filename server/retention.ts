@@ -29,7 +29,7 @@ export function deleteOldHistory(db: DB, now = new Date()) {
 				db
 					.prepare(
 						`DELETE FROM task_done WHERE member_id = ? AND day < ?
-          AND task_id IN (SELECT id FROM tasks WHERE due_by IS NULL)`,
+          AND task_id IN (SELECT id FROM tasks WHERE once = 0)`,
 					)
 					.run(id, before).changes +
 				db.prepare('DELETE FROM moments WHERE member_id = ? AND day < ?').run(id, before).changes +

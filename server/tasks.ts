@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { DB } from './db.ts';
 import { memberExists, noneOrMember, schemaOf } from './schemas.ts';
@@ -33,6 +33,9 @@ interface TaskRow {
 	points: number;
 	icon: string | null;
 	due_by: string | null;
+	once: number;
+	keep: number;
+	household: number;
 }
 /** Tasks are always required; goals never are, and only goals carry points. */
 function rules(category: TaskCategory, points: number) {
@@ -54,6 +57,9 @@ const toTask = (r: TaskRow, doneOn: Record<string, string> = {}): Task => ({
 	points: r.points,
 	icon: r.icon,
 	dueBy: r.due_by,
+	once: r.once === 1,
+	keep: r.keep === 1,
+	household: r.household === 1,
 	doneOn,
 });
 /** A one-time task is on the list every day until it's done, so its weekdays are all of them. */
@@ -64,6 +70,11 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 	const KIDS_ONLY = 'Goals are for kids.';
 	/** Goals are a kid's, or (no one) all the kids': grown-ups earn no stars. */
 	const goalFor = (memberId: string | null) => !memberId || kidIds(db).has(memberId);
+	const NO_GOAL = "A household task can't be a goal.";
+	const ONE_OWNER = "A household task isn't one person's.";
+	const NEEDS_DAY = 'Pick the day it has to be done by.';
+	/** Whose one-time tasks stay until they're done: the household's, and a grown-up's. */
+	const stays = (memberId: string | null, household: boolean) => household || (!!memberId && !kidIds(db).has(memberId));
 	const GOALS_FULL = `That's ${MAX_GOALS} goals already. Remove one to add another.`;
 	/**
 	 * Whether one more goal for `memberId` (null: all the kids) would be over MAX_GOALS on someone's list,
@@ -91,7 +102,7 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 		for (const d of db
 			.prepare(
 				`SELECT d.task_id, d.member_id, MIN(d.day) AS day FROM task_done d
-      JOIN tasks t ON t.id = d.task_id WHERE t.due_by IS NOT NULL GROUP BY d.task_id, d.member_id`,
+      JOIN tasks t ON t.id = d.task_id WHERE t.once = 1 GROUP BY d.task_id, d.member_id`,
 			)
 			.all() as { task_id: string; member_id: string; day: string }[]) {
 			doneOn.set(d.task_id, { ...doneOn.get(d.task_id), [d.member_id]: d.day });
@@ -101,7 +112,8 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 		);
 	}
 
-	app.get('/api/tasks', async () => listTasks());
+	// A kid's own device doesn't get the household's: they're for grown-ups.
+	app.get('/api/tasks', async (req) => listTasks().filter((t) => !t.household || req.raw.viewer?.role !== 'kid'));
 
 	app.post<{ Body: TaskInput }>(
 		'/api/tasks',
@@ -112,25 +124,34 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 			if (!noneOrMember(db, req.body.memberId)) return reply.code(400).send({ error: 'Unknown member' });
 			const id = randomUUID();
 			const next = (db.prepare('SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM tasks').get() as { n: number }).n;
-			const { category, dueBy } = req.body;
+			const { category, dueBy, household, memberId } = req.body;
+			const once = req.body.once ?? !!dueBy;
+			if (household && memberId) return reply.code(400).send({ error: ONE_OWNER });
+			if (household && category === 'bonus') return reply.code(400).send({ error: NO_GOAL });
+			const keep = once && stays(memberId, household);
+			if (once && !keep && !dueBy) return reply.code(400).send({ error: NEEDS_DAY });
 			const r = rules(category, req.body.points);
 			if (!r.required && !goalFor(req.body.memberId)) return reply.code(400).send({ error: KIDS_ONLY });
 			if (!r.required && tooManyGoals(req.body.memberId)) return reply.code(409).send({ error: GOALS_FULL });
 			db.prepare(
-				`INSERT INTO tasks (id, title, member_id, days, sort_order, time, category, required, points, icon, due_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				`INSERT INTO tasks (id, title, member_id, days, sort_order, time, category, required, points, icon, due_by,
+                once, keep, household)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			).run(
 				id,
 				req.body.title.trim(),
 				req.body.memberId,
-				dueBy ? ALL_DAYS : daysText(req.body.days),
+				once ? ALL_DAYS : daysText(req.body.days),
 				next,
 				req.body.time,
 				category,
 				r.required ? 1 : 0,
 				r.points,
 				req.body.icon || null,
-				dueBy,
+				once ? dueBy : null,
+				once ? 1 : 0,
+				keep ? 1 : 0,
+				household ? 1 : 0,
 			);
 			reply.code(201);
 			return toTask(get(id)!);
@@ -148,11 +169,26 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 			const title = req.body.title ?? row.title;
 			const memberId = req.body.memberId === undefined ? row.member_id : req.body.memberId;
 			if (!noneOrMember(db, memberId)) return reply.code(400).send({ error: 'Unknown member' });
-			const dueBy = req.body.dueBy === undefined ? row.due_by : req.body.dueBy;
-			const days = dueBy ? ALL_DAYS : req.body.days ? daysText(req.body.days) : row.days;
+			// Given to someone, it isn't the household's any more.
+			const household = req.body.household ?? (row.household === 1 && !memberId);
+			if (household && memberId) return reply.code(400).send({ error: ONE_OWNER });
+			const asked = req.body.dueBy === undefined ? row.due_by : req.body.dueBy;
+			// An app from before `once` sends just the due day: one that's the same changes nothing.
+			const once = req.body.once ?? (asked === row.due_by ? row.once === 1 : !!asked);
+			const dueBy = once ? asked : null;
+			// Nothing about that changed: as it was (a grown-up's from before, already over, stays over).
+			const same =
+				memberId === row.member_id &&
+				household === (row.household === 1) &&
+				once === (row.once === 1) &&
+				dueBy === row.due_by;
+			const keep = same ? row.keep === 1 : once && stays(memberId, household);
+			if (once && !keep && !dueBy) return reply.code(400).send({ error: NEEDS_DAY });
+			const days = once ? ALL_DAYS : req.body.days ? daysText(req.body.days) : row.days;
 			const time = req.body.time === undefined ? row.time : req.body.time;
 			const icon = req.body.icon === undefined ? row.icon : req.body.icon || null;
 			const category = req.body.category ?? row.category;
+			if (household && category === 'bonus') return reply.code(400).send({ error: NO_GOAL });
 			const r = rules(category, req.body.points ?? row.points);
 			// A grown-up's goal from before can still be changed, but not given to one or made theirs anew.
 			const newlyTheirs = row.category !== 'bonus' || memberId !== row.member_id;
@@ -160,8 +196,22 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 			if (!r.required && tooManyGoals(memberId, row.id)) return reply.code(409).send({ error: GOALS_FULL });
 			db.transaction(() => {
 				db.prepare(
-					'UPDATE tasks SET title = ?, member_id = ?, days = ?, time = ?, category = ?, required = ?, points = ?, icon = ?, due_by = ? WHERE id = ?',
-				).run(title.trim(), memberId, days, time, category, r.required ? 1 : 0, r.points, icon, dueBy, row.id);
+					'UPDATE tasks SET title = ?, member_id = ?, days = ?, time = ?, category = ?, required = ?, points = ?, icon = ?, due_by = ?, once = ?, keep = ?, household = ? WHERE id = ?',
+				).run(
+					title.trim(),
+					memberId,
+					days,
+					time,
+					category,
+					r.required ? 1 : 0,
+					r.points,
+					icon,
+					dueBy,
+					once ? 1 : 0,
+					keep ? 1 : 0,
+					household ? 1 : 0,
+					row.id,
+				);
 				// Moved to one person: other people's ticks no longer belong to this task.
 				if (memberId) db.prepare('DELETE FROM task_done WHERE task_id = ? AND member_id != ?').run(row.id, memberId);
 			})();
@@ -214,6 +264,16 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 	// Check off (PUT) or un-check (DELETE) a task for one person on one day. Both are safe to repeat.
 	type DoneParams = z.infer<typeof TaskDoneParams>;
 	const doneParams = schemaOf(TaskDoneParams);
+	/** Why this person, on this device, can't tick or untick a task (null: they can): the household's are for grown-ups. */
+	function refusal(task: TaskRow, req: FastifyRequest<{ Params: DoneParams }>) {
+		if (!task.household) return null;
+		const viewer = req.raw.viewer;
+		if (viewer && !viewer.parent)
+			return { code: 403, error: "Locked: unlock with a guardian's PIN to change this", locked: true };
+		if (kidIds(db).has(req.params.memberId)) return { code: 400, error: 'Household tasks are for grown-ups' };
+		viewer?.stillParent();
+		return null;
+	}
 	app.put<{ Params: DoneParams }>(
 		'/api/tasks/:id/done/:memberId/:day',
 		{ schema: { params: doneParams } },
@@ -224,6 +284,17 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 			if (task.member_id && task.member_id !== req.params.memberId) {
 				return reply.code(400).send({ error: 'This task belongs to someone else' });
 			}
+			const no = refusal(task, req);
+			if (no) {
+				const { code, ...body } = no;
+				return reply.code(code).send(body);
+			}
+			// The household's, ticked by someone else already: theirs stands.
+			if (
+				task.household &&
+				db.prepare('SELECT 1 FROM task_done WHERE task_id = ? AND day = ?').get(task.id, req.params.day)
+			)
+				return reply.code(204).send();
 			// An extra's points are kept with the tick, so changing the task later doesn't change past totals.
 			// A grown-up's tick earns none.
 			const earns = !task.required && kidIds(db).has(req.params.memberId);
@@ -238,6 +309,17 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 		{ schema: { params: doneParams } },
 		async (req, reply) => {
 			const { id, memberId, day } = req.params;
+			const task = get(id);
+			if (task?.household) {
+				const no = refusal(task, req);
+				if (no) {
+					const { code, ...body } = no;
+					return reply.code(code).send(body);
+				}
+				// Whoever ticked it.
+				db.prepare('DELETE FROM task_done WHERE task_id = ? AND day = ?').run(id, day);
+				return reply.code(204).send();
+			}
 			// Stars can't be taken back once they're in a jar: the bucket never goes below zero.
 			const tick = db
 				.prepare('SELECT points FROM task_done WHERE task_id = ? AND member_id = ? AND day = ?')

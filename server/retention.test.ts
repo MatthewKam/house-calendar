@@ -13,7 +13,7 @@ function family() {
 	db.prepare("INSERT INTO members (id, name, color, birthdate) VALUES ('sam', 'Sam', '#2f6b3a', '2022-01-01')").run();
 	db.prepare("INSERT INTO tasks (id, title, days) VALUES ('teeth', 'Brush teeth', '[0,1,2,3,4,5,6]')").run();
 	db.prepare(
-		"INSERT INTO tasks (id, title, days, due_by) VALUES ('library', 'Library book back', '[]', '2024-06-01')",
+		"INSERT INTO tasks (id, title, days, due_by, once) VALUES ('library', 'Library book back', '[]', '2024-06-01', 1)",
 	).run();
 	const tick = (task: string, day: string, points: number) =>
 		db

@@ -23,6 +23,8 @@ interface TaskRow {
 	days: string;
 	created_at: string;
 	due_by: string | null;
+	once: number;
+	keep: number;
 }
 
 /**
@@ -34,17 +36,17 @@ export function dailyTasksDone(db: DB, memberId: string, today: string) {
 	const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
 	const tasks = db
 		.prepare(
-			`SELECT id, member_id, days, created_at, due_by FROM tasks
-    WHERE category = 'non_negotiable' AND (member_id = ? OR member_id IS NULL)`,
+			`SELECT id, member_id, days, created_at, due_by, once, keep FROM tasks
+    WHERE category = 'non_negotiable' AND household = 0 AND (member_id = ? OR member_id IS NULL)`,
 		)
 		.all(memberId) as TaskRow[];
 	const firstDone = db.prepare('SELECT MIN(day) AS day FROM task_done WHERE task_id = ? AND member_id = ?');
 	const doneToday = db.prepare('SELECT 1 FROM task_done WHERE task_id = ? AND member_id = ? AND day = ?');
 	const due = tasks.filter((t) => {
 		if (today < localDay(new Date(t.created_at))) return false;
-		if (!t.due_by) return t.days.includes(String(weekday));
+		if (!t.once) return t.days.includes(String(weekday));
 		const first = (firstDone.get(t.id, memberId) as { day: string | null }).day;
-		return today <= t.due_by && (!first || today <= first);
+		return (t.keep === 1 || today <= (t.due_by ?? '')) && (!first || today <= first);
 	});
 	return due.every((t) => !!doneToday.get(t.id, memberId, today));
 }

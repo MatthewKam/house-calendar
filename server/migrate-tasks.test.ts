@@ -101,3 +101,26 @@ describe('rewards migration', () => {
 		).not.toContain('reward_title');
 	});
 });
+
+describe("grown-ups' tasks migration", () => {
+	it("keeps a grown-up's open one-time tasks until they're done, and leaves ones already over", () => {
+		const file = join(mkdtempSync(join(tmpdir(), 'cal-')), 'cal.db');
+		openDb(file, 78).close();
+		const old = new Database(file);
+		old.exec(`INSERT INTO members (id, name, color, birthdate, stage) VALUES
+        ('dad', 'Dad', '#000000', '1988-01-01', NULL), ('pat', 'Pat', '#000000', NULL, NULL),
+        ('sam', 'Sam', '#000000', '2021-03-01', NULL), ('kim', 'Kim', '#000000', '1988-01-01', 'teen');
+      INSERT INTO tasks (id, title, member_id, days, due_by) VALUES
+        ('dad-open', 'a', 'dad', '0123456', '2999-01-01'), ('pat-open', 'a', 'pat', '0123456', '2999-01-01'),
+        ('dad-over', 'a', 'dad', '0123456', '2020-01-01'), ('sam-open', 'a', 'sam', '0123456', '2999-01-01'),
+        ('kim-open', 'a', 'kim', '0123456', '2999-01-01'), ('all-open', 'a', NULL, '0123456', '2999-01-01'),
+        ('daily', 'a', 'dad', '0123456', NULL);`);
+		old.close();
+		const db = openDb(file);
+		const ids = (where: string) =>
+			(db.prepare(`SELECT id FROM tasks WHERE ${where} ORDER BY id`).all() as { id: string }[]).map((r) => r.id);
+		expect(ids('keep = 1')).toEqual(['dad-open', 'pat-open']);
+		expect(ids('once = 0')).toEqual(['daily']);
+		expect(ids('household = 1')).toEqual([]);
+	});
+});

@@ -139,6 +139,7 @@ async function addCard(
 			points: 0,
 			icon: null,
 			dueBy: c.day,
+			household: false,
 		});
 	}
 }

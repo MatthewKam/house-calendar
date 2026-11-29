@@ -137,6 +137,7 @@ export default function TaskDialog({
 				points: isGoal ? points : 0,
 				icon,
 				dueBy,
+				household: task?.household ?? false,
 			});
 		}
 	}

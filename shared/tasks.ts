@@ -31,8 +31,12 @@ const taskFields = {
 	points: z.int().min(0).max(1000),
 	/** An emoji shown before the title, or null (one emoji can be several code points: skin tones, ZWJ sequences). */
 	icon: z.string().max(16).nullable(),
-	/** One-time: on the list until it's done or this day ends. Null: it repeats on `days`. */
+	/** One-time: the day it's due by. A kid's is off the list after it; a grown-up's stays until it's done. */
 	dueBy: day.nullable(),
+	/** One-time, not on `days`. A grown-up's or the household's needs no due day. Left out: one with a due day. */
+	once: z.boolean(),
+	/** The household's (no memberId): a grown-up's tick finishes it for everyone. Kids don't have it. */
+	household: z.boolean(),
 };
 
 /** A new task (POST /api/tasks). Left out, the rest are filled in: a Daily task, any time, no points. */
@@ -44,6 +48,9 @@ export const TaskInput = z.strictObject({
 	points: taskFields.points.default(0),
 	icon: taskFields.icon.default(null),
 	dueBy: taskFields.dueBy.default(null),
+	// No default: an app from before it sends just a due day.
+	once: taskFields.once.optional(),
+	household: taskFields.household.default(false),
 });
 /** A change to a task (PATCH /api/tasks/:id): any of its fields, at least one. */
 export const TaskPatch = z.strictObject(taskFields).partial();
@@ -52,6 +59,8 @@ export const TaskPatch = z.strictObject(taskFields).partial();
 export const Task = z.object({
 	id: z.string(),
 	...z.object(taskFields).shape,
+	/** One-time, and stays until it's done: a grown-up's or the household's (the server works this out). */
+	keep: z.boolean(),
 	sortOrder: z.int(),
 	/** When it was added (UTC instant); days before that aren't counted as missed. */
 	createdAt: z.string(),

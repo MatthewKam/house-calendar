@@ -254,6 +254,108 @@ describe('tasks', () => {
 		]);
 	});
 
+	describe("grown-ups' and the household's", () => {
+		const call = async (method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, payload?: object) => {
+			const res = await app.inject({ method, url, payload });
+			return { status: res.statusCode, body: res.body ? json(res) : undefined };
+		};
+		const days = [0, 1, 2, 3, 4, 5, 6];
+		const add = (p: object) => call('POST', '/api/tasks', { title: 'Fix the gate', days, ...p });
+		const list = async () => json<any[]>(await app.inject({ url: '/api/tasks' }));
+		const ticks = async () => json<any[]>(await app.inject({ url: '/api/tasks/done?from=2026-10-01&to=2026-11-01' }));
+		let dad: string;
+		let mom: string;
+		beforeEach(async () => {
+			const member = async (name: string) =>
+				(await call('POST', '/api/members', { name, color: '#2f7de1' })).body.id as string;
+			dad = await member('Dad');
+			mom = await member('Mom');
+			await call('PATCH', `/api/members/${dad}`, { stage: 'adult' });
+		});
+
+		it("a grown-up's one-time task needs no due day and stays; a kid's and everyone's need one", async () => {
+			const t = (await add({ memberId: dad, once: true, days: [1] })).body;
+			expect(t).toMatchObject({ once: true, keep: true, dueBy: null, days, household: false });
+			expect((await add({ memberId: mom, dueBy: '2026-10-09' })).body).toMatchObject({ once: true, keep: true });
+			for (const memberId of [riley, null]) {
+				expect((await add({ memberId, once: true })).status).toBe(400);
+				expect((await add({ memberId, dueBy: '2026-10-09' })).body).toMatchObject({ once: true, keep: false });
+			}
+			// Given to a kid: a due day first.
+			expect((await call('PATCH', `/api/tasks/${t.id}`, { memberId: riley })).status).toBe(400);
+			const moved = await call('PATCH', `/api/tasks/${t.id}`, { memberId: riley, dueBy: '2026-10-09' });
+			expect(moved.body).toMatchObject({ once: true, keep: false });
+			// Made daily: no due day.
+			expect((await call('PATCH', `/api/tasks/${t.id}`, { once: false, days: [1] })).body).toMatchObject({
+				once: false,
+				dueBy: null,
+				days: [1],
+			});
+		});
+
+		it("an older app's edit (no `once`) leaves an undated task one-time, and can still make one repeat", async () => {
+			const t = (await add({ memberId: dad, once: true })).body;
+			const old = { title: 'Gate', memberId: dad, days, dueBy: null };
+			expect((await call('PATCH', `/api/tasks/${t.id}`, old)).body).toMatchObject({ once: true, keep: true });
+			const dated = (await add({ memberId: dad, dueBy: '2026-10-09' })).body;
+			expect((await call('PATCH', `/api/tasks/${dated.id}`, old)).body).toMatchObject({ once: false, keep: false });
+			const house = (await add({ memberId: null, household: true })).body;
+			expect((await call('PATCH', `/api/tasks/${house.id}`, { ...old, memberId: null })).body.household).toBe(true);
+		});
+
+		it('one tick finishes a household task for everyone, and any grown-up can take it back', async () => {
+			const t = (await add({ memberId: null, household: true, once: true })).body;
+			expect(t).toMatchObject({ household: true, keep: true });
+			const tick = (who: string) => `/api/tasks/${t.id}/done/${who}/2026-10-06`;
+			expect((await call('PUT', tick(riley))).status).toBe(400);
+			expect((await call('PUT', tick(dad))).status).toBe(204);
+			expect((await call('PUT', tick(mom))).status).toBe(204);
+			expect(await ticks()).toEqual([{ taskId: t.id, memberId: dad, day: '2026-10-06', points: 0 }]);
+			expect((await list())[0].doneOn).toEqual({ [dad]: '2026-10-06' });
+			expect((await call('DELETE', tick(mom))).status).toBe(204);
+			expect(await ticks()).toEqual([]);
+		});
+
+		it("isn't a goal or one person's; given to someone it's theirs", async () => {
+			expect((await add({ memberId: null, household: true, category: 'bonus' })).status).toBe(400);
+			expect((await add({ memberId: dad, household: true })).status).toBe(400);
+			const t = (await add({ memberId: null, household: true })).body;
+			expect((await call('PATCH', `/api/tasks/${t.id}`, { category: 'bonus' })).status).toBe(400);
+			expect((await call('PATCH', `/api/tasks/${t.id}`, { memberId: dad })).body.household).toBe(false);
+		});
+
+		it('goes with the person who finished it, rather than coming back; the others stay', async () => {
+			const done = (await add({ memberId: null, household: true, once: true })).body;
+			const daily = (await add({ memberId: null, household: true })).body;
+			for (const t of [done, daily]) await call('PUT', `/api/tasks/${t.id}/done/${mom}/2026-10-06`);
+			await call('DELETE', `/api/members/${mom}`);
+			expect((await list()).map((t) => t.id)).toEqual([daily.id]);
+		});
+
+		it("is kept from kids' devices, and needs a parent to tick on a locked one", async () => {
+			const db = openDb(':memory:');
+			const add = db.prepare('INSERT INTO members (id, name, color, stage) VALUES (?, ?, ?, ?)');
+			add.run('dad', 'Dad', '#000000', 'adult');
+			db.prepare("INSERT INTO tasks (id, title, days, household) VALUES ('rent', 'Rent', '0123456', 1)").run();
+			const viewer = { role: 'wall' as string, parent: false, stillParent() {} };
+			const guarded = buildApp(db);
+			guarded.addHook('onRequest', async (req) => {
+				req.raw.viewer = viewer as any;
+			});
+			const tick = (method: 'PUT' | 'DELETE') =>
+				guarded.inject({ method, url: '/api/tasks/rent/done/dad/2026-10-06' }).then((r) => r.statusCode);
+			const seen = async () => json<any[]>(await guarded.inject({ url: '/api/tasks' })).length;
+			expect(await tick('PUT')).toBe(403);
+			expect(await seen()).toBe(1);
+			viewer.parent = true;
+			expect(await tick('PUT')).toBe(204);
+			viewer.parent = false;
+			expect(await tick('DELETE')).toBe(403);
+			viewer.role = 'kid';
+			expect(await seen()).toBe(0);
+		});
+	});
+
 	it('stores an optional icon for a task', async () => {
 		const t = json(
 			await app.inject({

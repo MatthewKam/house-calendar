@@ -1138,6 +1138,18 @@ const migrations: Migration[] = [
   `,
 	// How a phone's events repeat, as it last sent (PhoneSync.rules: JSON); null: its app can't change that yet.
 	`ALTER TABLE phones ADD COLUMN rules TEXT;`,
+	// Grown-ups' tasks: one-time ones (`once`, with or without a due day) of a grown-up's stay until they're done
+	// (`keep`), and `household` ones are done for everyone by one tick. One already over stays over; half a day's
+	// room, since a family's day can end after the server's.
+	`
+  ALTER TABLE tasks ADD COLUMN once INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE tasks ADD COLUMN keep INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE tasks ADD COLUMN household INTEGER NOT NULL DEFAULT 0;
+  UPDATE tasks SET once = 1 WHERE due_by IS NOT NULL;
+  UPDATE tasks SET keep = 1 WHERE once = 1 AND due_by >= date('now', '-12 hours') AND member_id IN (
+    SELECT id FROM members WHERE stage = 'adult'
+      OR (stage IS NULL AND (birthdate IS NULL OR birthdate <= date('now', '-18 years'))));
+  `,
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */

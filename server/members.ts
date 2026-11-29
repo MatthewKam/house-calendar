@@ -192,6 +192,11 @@ export function registerMembers(
 	app.delete<{ Params: { id: string } }>('/api/members/:id', async (req, reply) => {
 		const res = db.transaction(() => {
 			forgetMember(db, req.params.id);
+			// The household's one-time tasks they finished go with their ticks, or they'd be back on the list.
+			db.prepare(
+				`DELETE FROM tasks WHERE household = 1 AND once = 1
+        AND id IN (SELECT task_id FROM task_done WHERE member_id = ?)`,
+			).run(req.params.id);
 			return db.prepare('DELETE FROM members WHERE id = ?').run(req.params.id);
 		})();
 		if (res.changes === 0) return reply.code(404).send({ error: 'Member not found' });
