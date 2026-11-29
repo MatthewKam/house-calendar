@@ -1124,6 +1124,18 @@ const migrations: Migration[] = [
   `,
 	// Whether a phone's app can make a repeating event (newer builds; an older one would save just the first day).
 	`ALTER TABLE phones ADD COLUMN repeats INTEGER NOT NULL DEFAULT 0;`,
+	// Repeating events kept on this wall only (wallRepeats.ts): each day is in events, with this as its series_id.
+	`
+  CREATE TABLE event_repeats (
+    id         TEXT PRIMARY KEY,
+    -- JSON: title, times, address and notes as first made or changed for every day, and how it repeats.
+    details    TEXT NOT NULL,
+    -- The last day its days are made up to (YYYY-MM-DD).
+    made_to    TEXT NOT NULL,
+    -- All of it deleted: kept a day, for Undo.
+    deleted_at TEXT
+  );
+  `,
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */

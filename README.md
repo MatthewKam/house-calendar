@@ -156,10 +156,11 @@ time.
 - **Add:** the round **+** at the bottom right of the calendar (it starts on the day open in the day panel, else today),
   or tap a day, then **+ Add event** in the day panel.
 - **Notes:** events kept in Sprig have a Notes box (iCloud and Google events don't, yet).
-- **Recurring:** a new event in an iCloud or Google calendar, or an iPhone's (its app has to be new enough), can repeat: every day, week, 2 weeks, month or year, or
+- **Recurring:** a new event can repeat (in an iPhone's calendar, once its app is new enough): every day, week, 2 weeks, month or year, or
   Custom (every so many days, weeks on these days, months or years), until a date or for good. It keeps to the time
   zone of the device it's made on, so it doesn't move when the clocks change. A month without that day (the 31st) is
-  skipped. Not yet for **This wall only**, nor for changing how an event already there repeats.
+  skipped. A **This wall only** event's days are kept by Sprig itself, about a year ahead and added to as time goes
+  on. Changing how an event already there repeats isn't possible yet.
 - **This event is for:** an event can be for any number of people: tap each person (tap again to remove), or turn
   on **Everyone** for no one in particular (it's on when nobody, or every person, is picked). Shared events get a bar split into each person's color.
 - **Who sees it:** each event is for **👥 Everyone**, **⏳ Busy** or **🔒 Private**. Busy: anyone not on it sees a

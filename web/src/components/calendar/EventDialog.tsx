@@ -346,9 +346,10 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 	// A special day: a countdown on the kids' Today (the ones it's for, or all of them).
 	const [special, setSpecialDay] = useState(event?.special ?? !!newSpecial);
 	const target = useNewEventCalendar(!event && !!canEditSynced);
-	// How a new one repeats: in the calendars that take it so far (not this wall only).
+	// How a new one repeats: in any calendar but a phone's whose app can't make it yet.
 	const [repeat, setRepeat] = useState<RepeatDraft | null>(null);
-	const canRepeat = !event && !!target.options.find((c) => c.id === target.chosen)?.repeats;
+	const canRepeat =
+		!event && (target.chosen === 'local' || !!target.options.find((c) => c.id === target.chosen)?.repeats);
 	const newRepeats = canRepeat && repeat !== null;
 	// Your alert on it: as picked, else as it was. Nothing to pick on a one-off that's started.
 	const access = usePlansAccess();
@@ -365,9 +366,9 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 	const [reminders, setReminders] = useState<NonNullable<EventInput['reminders']>>([]);
 	const [specialInfo, setSpecialInfo] = useState(false);
 	const [confirmDelete, setConfirmDelete] = useState(false);
-	// A repeating iCloud event asks "this day or every day?" before saving.
+	// A repeating event asks "this day or every day?" before saving.
 	const [askScope, setAskScope] = useState<EventInput | null>(null);
-	const repeating = !!event?.repeats && event.calendarId !== 'local';
+	const repeating = !!event?.repeats;
 
 	const problem = !title.trim()
 		? 'Add a title'
@@ -541,12 +542,13 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 						</div>
 					)}
 
-					{event && event.calendarId !== 'local' && (
+					{event && (event.calendarId !== 'local' || event.repeats) && (
 						<p className={s.note}>
 							{event.repeats && (
 								<strong>This event repeats: you'll choose this day or every day when you save. </strong>
 							)}
-							Saved here now and sent to iCloud shortly. Who it's for applies every time it repeats.
+							{event.calendarId !== 'local' && 'Saved here now and sent to iCloud shortly. '}Who it's for applies every
+							time it repeats.
 						</p>
 					)}
 
@@ -560,9 +562,11 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 								<Button onClick={() => onSave({ ...askScope, scope: 'one' })}>This day only</Button>
 								<Button
 									variant="primary"
-									disabled={askScope.allDay !== event!.allDay}
+									disabled={event!.calendarId !== 'local' && askScope.allDay !== event!.allDay}
 									title={
-										askScope.allDay !== event!.allDay ? 'Change all day for every repeat on your phone' : undefined
+										event!.calendarId !== 'local' && askScope.allDay !== event!.allDay
+											? 'Change all day for every repeat on your phone'
+											: undefined
 									}
 									onClick={() => onSave({ ...askScope, scope: 'all' })}
 								>

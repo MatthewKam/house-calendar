@@ -663,7 +663,7 @@ describe('new repeating events', () => {
 	});
 
 	it('refuses what cannot be', async () => {
-		const { post, app } = await repeating();
+		const { post } = await repeating();
 		const status = async (repeat: object) => (await post(practice({ repeat }))).statusCode;
 		const weekly = { freq: 'weekly', every: 1, timeZone: zone };
 		expect(await status({ ...weekly, every: 0 })).toBe(400);
@@ -671,7 +671,5 @@ describe('new repeating events', () => {
 		expect(await status({ ...weekly, days: [4] })).toBe(400);
 		expect(await status({ ...weekly, until: '2026-10-05' })).toBe(400);
 		expect(await status({ ...weekly, freq: 'daily', days: [2] })).toBe(400);
-		const local = await app.inject({ method: 'POST', url: '/api/events', payload: practice() });
-		expect(local.statusCode).toBe(400);
 	});
 });

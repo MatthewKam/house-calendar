@@ -281,9 +281,9 @@ export default function App() {
 				onSuccess: () =>
 					setToast({
 						text: `Deleted “${ev.title}”${ev.repeats ? (scope === 'all' ? ' (every day)' : ' (this day)') : ''}`,
-						// iCloud events wait before the delete is sent, so Undo just cancels it.
+						// iCloud events wait before the delete is sent, and repeating ones are kept a while, so Undo just cancels it.
 						undo: () =>
-							synced
+							synced || ev.repeats
 								? restoreEvent.mutate(ev.id)
 								: saveEvent.mutate({
 										input: {

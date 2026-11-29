@@ -47,7 +47,7 @@ export function specialDaysOn(db: DB, from: string, to: string, dayOf: (start: s
 			.prepare(
 				`SELECT e.title, e.start, e.all_day FROM events e
       WHERE EXISTS (SELECT 1 FROM event_special s WHERE s.calendar_id = e.calendar_id AND s.series_key = COALESCE(e.series_id, e.id))
-      AND e.start >= ? AND e.start < ?`,
+      AND e.sync_state != 'pending_delete' AND e.start >= ? AND e.start < ?`,
 			)
 			.all(addDayKey(from, -1), addDayKey(to, 2)) as { title: string; start: string; all_day: number }[]
 	).map((e) => specialEvent(e.all_day ? e.start : dayOf(e.start), e.title));
@@ -72,7 +72,8 @@ export function specialRemindersAround(db: DB, today: string, dayOf: (start: str
 	const days = specialDaysOn(db, from, to, dayOf);
 	const series = db.prepare(
 		`SELECT title, start, all_day FROM events
-    WHERE 'series:' || calendar_id || ':' || COALESCE(series_id, id) = ? AND start >= ? AND start < ?
+    WHERE 'series:' || calendar_id || ':' || COALESCE(series_id, id) = ? AND sync_state != 'pending_delete'
+    AND start >= ? AND start < ?
     ORDER BY start`,
 	);
 	return rows.flatMap((r) => {

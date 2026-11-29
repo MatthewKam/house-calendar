@@ -51,14 +51,14 @@ interface CalendarRow {
 	visibility: Visibility;
 }
 
-/** Whether a new event in this calendar can repeat: iCloud's and Google's, and a phone's whose app can make them. */
+/** Whether a new event in this calendar can repeat: all but a phone's whose app can't make them yet. */
 export function canRepeat(db: DB, calendarId: string) {
 	const c = db
 		.prepare(
 			`SELECT c.provider, p.repeats FROM calendars c LEFT JOIN phones p ON c.source = 'phone:' || p.id WHERE c.id = ?`,
 		)
 		.get(calendarId) as { provider: string; repeats: number | null } | undefined;
-	return c?.provider === 'icloud' || c?.provider === 'google' || (c?.provider === 'phone' && c.repeats === 1);
+	return !!c && (c.provider !== 'phone' || c.repeats === 1);
 }
 
 export function registerCalendars(app: FastifyInstance, db: DB, opts: CalendarOptions) {

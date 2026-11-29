@@ -194,7 +194,7 @@ export function registerTravel(app: FastifyInstance, db: DB, estimate: Estimator
 			db
 				.prepare(
 					`SELECT id, all_day, start, end, location FROM events
-      WHERE location IS NOT NULL AND trim(location) != '' AND end > ? AND start < ? ORDER BY start LIMIT 60`,
+      WHERE sync_state != 'pending_delete' AND location IS NOT NULL AND trim(location) != '' AND end > ? AND start < ? ORDER BY start LIMIT 60`,
 				)
 				.all(now.toISOString().slice(0, 10), until.toISOString()) as {
 				id: string;

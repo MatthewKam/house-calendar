@@ -28,6 +28,16 @@ import {
 	type CalEvent,
 	type OutboxStatus,
 } from '../shared/events.ts';
+import {
+	addWallRepeat,
+	changeWallRepeat,
+	forgetWallRepeat,
+	isWallRepeat,
+	registerWallRepeats,
+	removeWallRepeat,
+	restoreWallRepeat,
+	setWallRepeatPeople,
+} from './wallRepeats.ts';
 import { repeatProblem } from './providers/repeat.ts';
 import { setEventAlert } from './eventAlerts.ts';
 import { addReminder, reminderProblem } from './specialReminders.ts';
@@ -49,6 +59,7 @@ interface EventRow {
 	location: string | null;
 	notes: string | null;
 	photo_id: string | null;
+	etag: string | null;
 	/** JSON array of member ids, in family order; [] means everyone. */
 	member_ids: string;
 	/** Who sees it (privacy.ts): its own setting, else its calendar's. */
@@ -139,7 +150,7 @@ const toEvent = (r: EventRow): CalEvent => ({
 	end: r.end,
 	syncState: r.sync_state,
 	location: r.location,
-	// One day of a repeating iCloud event; edits here change that day only.
+	// One day of a repeating event.
 	repeats: !!r.remote_id?.includes('#'),
 	visibility: r.visibility,
 	special: !!r.special,
@@ -209,6 +220,7 @@ const PHONE_READ_ONLY =
  * sends a new edit after the Undo window); without it, synced events are read-only.
  */
 export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: SyncedEdits, live: LiveTimes = LIVE_TIMES) {
+	registerWallRepeats(app, db);
 	// ---- Events ------------------------------------------------------------
 
 	// An open screen asks again and again; each ask is answered as soon as anything it shows changes
@@ -312,8 +324,30 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 			reply.code(201);
 			return getEvent(id);
 		}
-		const id = randomUUID();
+		let id: string = randomUUID();
+		const { repeat } = ev;
 		db.transaction(() => {
+			if (repeat) {
+				id = addWallRepeat(
+					db,
+					{
+						title: ev.title.trim(),
+						allDay: ev.allDay,
+						start: ev.start,
+						end: ev.end,
+						location: ev.location?.trim() || null,
+						notes: ev.notes?.trim() || null,
+						repeat,
+					},
+					ev.memberIds,
+				);
+				// Kept for all its days, as a synced event's is.
+				if (ev.photoId) setFlyer(db, id, ev.photoId);
+				if (req.body.visibility) setVisibility(db, id, req.body.visibility);
+				if (req.body.special) setSpecial(db, id, true);
+				remind(id);
+				return;
+			}
 			db.prepare(
 				`INSERT INTO events (id, calendar_id, title, all_day, start, end, location, notes, photo_id) VALUES (?, 'local', ?, ?, ?, ?, ?, ?, ?)`,
 			).run(
@@ -376,7 +410,8 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 		{ schema: { body: schemaOf(EventPatch, { minProperties: 1 }) } },
 		async (req, reply) => {
 			const row = db.prepare(`${EVENT_SELECT} WHERE e.id = ?`).get(req.params.id) as EventRow | undefined;
-			if (!row) return reply.code(404).send({ error: 'Event not found' });
+			if (!row || (isWallRepeat(row) && row.sync_state === 'pending_delete'))
+				return reply.code(404).send({ error: 'Event not found' });
 			if (googleReadOnly(row.calendar_id)) return reply.code(409).send({ error: GOOGLE_READ_ONLY });
 			if (row.calendar_id !== 'local' && !syncedEdits) return reply.code(409).send({ error: READ_ONLY });
 			const ev: EventFields = {
@@ -434,6 +469,14 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				if (req.body.memberIds && JSON.stringify(ev.memberIds) !== row.member_ids) assignManually(db, id, ev.memberIds);
 				return getEvent(id);
 			}
+			if (isWallRepeat(row) && req.body.scope === 'all') {
+				db.transaction(() => {
+					changeWallRepeat(db, row, { ...next, notes: ev.notes ?? null });
+					if (req.body.memberIds) setWallRepeatPeople(db, row.series_id!, ev.memberIds);
+					if (req.body.photoId !== undefined) setFlyer(db, row.id, ev.photoId ?? null);
+				})();
+				return getEvent(row.id);
+			}
 			const copies = copiesOf(row);
 			/** Makes the change to one copy: on the wall directly, or queued for iCloud. */
 			const change = (r: EventRow) => {
@@ -446,7 +489,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 					if (r.id === row.id)
 						db.prepare('UPDATE events SET notes = ?, photo_id = ? WHERE id = ?').run(
 							ev.notes ?? null,
-							ev.photoId ?? null,
+							isWallRepeat(r) ? null : (ev.photoId ?? null),
 							r.id,
 						);
 				} else if (r.id === row.id || writable(r.calendar_id)) {
@@ -460,7 +503,11 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 			db.transaction(() => {
 				change(row);
 				copies.forEach(change);
-				if (row.calendar_id === 'local') setMembers(row.id, ev.memberIds);
+				// Who it's for and the flyer are a repeating event's every day's.
+				if (isWallRepeat(row)) {
+					if (req.body.memberIds) setWallRepeatPeople(db, row.series_id!, ev.memberIds);
+					if (req.body.photoId !== undefined) setFlyer(db, row.id, ev.photoId ?? null);
+				} else if (row.calendar_id === 'local') setMembers(row.id, ev.memberIds);
 				else if (req.body.photoId !== undefined) setFlyer(db, row.id, ev.photoId ?? null);
 			})();
 			if (row.calendar_id !== 'local' || copies.some((c) => c.calendar_id !== 'local')) syncedEdits?.soon();
@@ -501,6 +548,14 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				else syncedEdits.soon();
 				return reply.code(204).send();
 			}
+			if (isWallRepeat(row)) {
+				db.transaction(() => {
+					// Undo for one just added: nothing of it is kept.
+					if (undo && req.query.scope === 'all') forgetWallRepeat(db, row.series_id!);
+					else removeWallRepeat(db, row, req.query.scope === 'all');
+				})();
+				return reply.code(204).send();
+			}
 			db.transaction(() => {
 				setVisibility(db, req.params.id, null);
 				dropChecklist(db, req.params.id);
@@ -511,9 +566,14 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 		},
 	);
 
-	// Undo for deleting an iCloud event, before the delete is sent.
+	// Undo for deleting an iCloud event, before the delete is sent, or a repeating one kept on this wall.
 	app.post<{ Params: { id: string } }>('/api/events/:id/restore', async (req, reply) => {
 		const row = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id) as EventRow | undefined;
+		if (row && isWallRepeat(row)) {
+			if (!db.transaction(() => restoreWallRepeat(db, row))())
+				return reply.code(404).send({ error: 'Nothing to undo' });
+			return getEvent(row.id);
+		}
 		if (!row || !cancelDelete(db, row)) return reply.code(404).send({ error: 'Nothing to undo' });
 		// Its copies in other calendars, deleted with it, come back too.
 		for (const c of copiesOf(row, true)) cancelDelete(db, c);

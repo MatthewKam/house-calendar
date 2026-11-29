@@ -1,4 +1,4 @@
--- A household's database (server/db.ts), at version 76. Written by server/schema.test.ts; don't edit by hand.
+-- A household's database (server/db.ts), at version 77. Written by server/schema.test.ts; don't edit by hand.
 
 CREATE TABLE auth (
     id        INTEGER PRIMARY KEY CHECK (id = 1),
@@ -160,6 +160,16 @@ CREATE TABLE event_privacy (
     series_key  TEXT NOT NULL,
     visibility  TEXT NOT NULL CHECK (visibility IN ('everyone','busy','private')),
     PRIMARY KEY (calendar_id, series_key)
+  );
+
+CREATE TABLE event_repeats (
+    id         TEXT PRIMARY KEY,
+    -- JSON: title, times, address and notes as first made or changed for every day, and how it repeats.
+    details    TEXT NOT NULL,
+    -- The last day its days are made up to (YYYY-MM-DD).
+    made_to    TEXT NOT NULL,
+    -- All of it deleted: kept a day, for Undo.
+    deleted_at TEXT
   );
 
 CREATE TABLE event_special (
