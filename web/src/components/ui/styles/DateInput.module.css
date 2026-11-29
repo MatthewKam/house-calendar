@@ -1,4 +1,4 @@
-/* A date field and its calendar button, joined so they look like one box (DateInput.tsx). They stay two
+/* A date (or time) field and its calendar (or clock) button, joined so they look like one box (DateInput.tsx). They stay two
    things: a password manager's icon lands at the field's end, not on the button. The box is theirs
    together, so the parts have none. */
 .wrap {
@@ -24,6 +24,10 @@
 	border-radius: var(--radius-sm) 0 0 var(--radius-sm);
 	background: none;
 	outline: none;
+}
+/* A time needs less. */
+.wrap > input.time {
+	width: 5.9em;
 }
 /* The field's focus and what's wrong with it, around the two of them. */
 .wrap:has(> .input:focus-visible) {

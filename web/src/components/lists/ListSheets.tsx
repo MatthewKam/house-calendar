@@ -5,7 +5,7 @@ import { dayKey, hhmm, toInstant } from '../../lib/dates';
 import { isDay } from '../../lib/lists';
 import { GROCERY_ICONS, splitIcon, suggestIcon } from '../../lib/emoji';
 import { PickChip } from '../ui/NameChip';
-import DateInput from '../ui/DateInput';
+import DateInput, { TimeInput } from '../ui/DateInput';
 import IconPicker from '../ui/IconPicker';
 import Sheet from '../ui/Sheet';
 import Switch from '../ui/Switch';
@@ -191,7 +191,7 @@ function ItemWhenWho({
 					<DateInput value={day} onChange={(e) => setDay(e.target.value)} />
 				</Field>
 				<Field label="Time" hint="Optional">
-					<Input type="time" step={300} value={time} disabled={!day} onChange={(e) => setTime(e.target.value)} />
+					<TimeInput step={300} value={time} disabled={!day} onChange={(e) => setTime(e.target.value)} />
 				</Field>
 				{day && (
 					<Button

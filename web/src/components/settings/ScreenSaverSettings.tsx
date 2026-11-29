@@ -1,3 +1,4 @@
+import { TimeInput } from '../ui/DateInput';
 import { TRANSITIONS } from '../../lib/screensaver';
 import { useScreenSaverSettings } from '../../lib/useScreenSaverSettings';
 import type { ScreenSaverSettings as Settings } from '../../lib/types';
@@ -5,7 +6,7 @@ import { useWakeStatus, type WakeStatus } from '../../lib/useWakeLock';
 import s from './styles/Settings.module.css';
 import { Button } from '../ui/Button';
 import Switch from '../ui/Switch';
-import { Field, Input, Select } from '../ui/Field';
+import { Field, Select } from '../ui/Field';
 import { List, ListRow } from '../ui/ListRow';
 
 /** Minutes without a touch before it starts. */
@@ -126,15 +127,13 @@ export default function ScreenSaverSettings({
 					{saver.night && (
 						<div className={s.saverGrid}>
 							<Field label="From">
-								<Input
-									type="time"
+								<TimeInput
 									value={saver.nightFrom}
 									onChange={(e) => e.target.value && save({ nightFrom: e.target.value })}
 								/>
 							</Field>
 							<Field label="Until">
-								<Input
-									type="time"
+								<TimeInput
 									value={saver.nightTo}
 									onChange={(e) => e.target.value && save({ nightTo: e.target.value })}
 								/>

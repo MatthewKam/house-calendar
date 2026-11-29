@@ -26,13 +26,13 @@ import { feel } from '../../lib/haptics';
 import sheet from '../ui/styles/Sheet.module.css';
 import { Segmented } from '../ui/Segmented';
 import s from './styles/EventDialog.module.css';
-import DateInput from '../ui/DateInput';
+import DateInput, { TimeInput } from '../ui/DateInput';
 import { CalendarPick, useNewEventCalendar } from './CalendarPick';
 import Sheet from '../ui/Sheet';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { InfoButton } from '../ui/InfoButton';
 import Switch from '../ui/Switch';
-import { Input } from '../ui/Field';
+
 import { List, ListRow } from '../ui/ListRow';
 
 interface Props {
@@ -428,7 +428,7 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 		<>
 			<Sheet label={event ? 'Edit event' : 'New event'} onClose={onClose} onSubmit={submit} className={sheet.drawer}>
 				<header className={sheet.head}>
-					<h2 className={sheet.heading}>{event ? 'Edit event' : 'New event'}</h2>
+					<h2 className={`${sheet.heading} ${s.formTitle}`}>{event ? 'Edit event' : 'New event'}</h2>
 					<button type="button" className={sheet.close} onClick={closing} aria-label="Close">
 						×
 					</button>
@@ -471,8 +471,7 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 						<span className={s.whenLabel}>Starts</span>
 						<DateInput value={date} aria-label="Starts" onChange={(e) => setDate(e.target.value)} />
 						{!allDay && (
-							<Input
-								type="time"
+							<TimeInput
 								step={300}
 								aria-label="Start time"
 								value={startTime}
@@ -487,8 +486,7 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 							onChange={(e) => e.target.value && setLastDate(e.target.value)}
 						/>
 						{!allDay && (
-							<Input
-								type="time"
+							<TimeInput
 								step={300}
 								aria-label="End time"
 								value={endTime}

@@ -65,11 +65,6 @@
 	border-bottom: 1px solid transparent;
 	transition: box-shadow 0.2s ease;
 }
-.head h2 {
-	width: 100%;
-	max-width: 500px;
-	margin: 0 auto;
-}
 /* The sheet scrolled (Sheet.tsx sets data-scrolled): a bar's shadow along the title row's bottom. */
 .sheet[data-scrolled] > .head {
 	box-shadow: var(--shadow-bar);

@@ -1,3 +1,9 @@
+/* The form's title, over its left edge (the × stays in the drawer's corner). */
+h2.formTitle {
+	flex: 1;
+	max-width: 500px;
+	margin: 0 auto 0 max(0px, calc((100% - 500px) / 2));
+}
 /* The form under its title: no wider than reads well, in the middle of a wide drawer. */
 .form {
 	flex: none;

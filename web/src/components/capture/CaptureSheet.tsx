@@ -8,7 +8,7 @@ import { isDay } from '../../lib/lists';
 import { flyerImage, uploadFlyer } from '../../lib/photos';
 import { useLists } from '../../lib/queries';
 import type { Member, Proposal } from '../../lib/types';
-import DateInput from '../ui/DateInput';
+import DateInput, { TimeInput } from '../ui/DateInput';
 import { CalendarPick, useNewEventCalendar } from '../calendar/CalendarPick';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from './Capture.module.css';
@@ -447,8 +447,7 @@ export default function CaptureSheet({ photo, members, onClose, onAdded }: Props
 										}
 									/>
 									{c.kind !== 'task' && (
-										<Input
-											type="time"
+										<TimeInput
 											className={s.time}
 											value={c.time}
 											aria-label={c.kind === 'event' ? 'Starts' : 'Time'}
@@ -458,8 +457,7 @@ export default function CaptureSheet({ photo, members, onClose, onAdded }: Props
 									{c.kind === 'event' && c.time && (
 										<>
 											<span aria-hidden="true">–</span>
-											<Input
-												type="time"
+											<TimeInput
 												className={s.time}
 												value={c.endTime}
 												aria-label="Ends"
