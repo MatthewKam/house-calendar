@@ -25,7 +25,7 @@ export function TaskTags({ task }: { task: Task }) {
 	return (
 		<>
 			{/* Editing or deleting a shared task changes it for the whole family. */}
-			{!task.memberId && <Tag className={s.tag}>Everyone</Tag>}
+			{!task.memberId && <Tag className={s.tag}>{task.required ? 'Everyone' : 'All kids'}</Tag>}
 			<Tag className={s.tag} tone={task.required ? 'plain' : 'good'}>
 				{categoryLabel(task.category)}
 			</Tag>

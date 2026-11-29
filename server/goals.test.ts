@@ -9,8 +9,10 @@ import { household } from './testing.ts';
 
 const setup = () =>
 	household([
-		{ id: 'mia', name: 'Mia' },
-		{ id: 'sam', name: 'Sam' },
+		{ id: 'mia', name: 'Mia', birthdate: '2022-05-01' },
+		{ id: 'sam', name: 'Sam', birthdate: '2021-03-01' },
+		{ id: 'dad', name: 'Dad', birthdate: '1988-01-01' },
+		{ id: 'pat', name: 'Pat' },
 	]);
 type App = ReturnType<typeof buildApp>;
 const library = async (app: App) =>
@@ -64,6 +66,42 @@ describe('goals', () => {
 		expect(
 			(await app.inject({ method: 'PATCH', url: `/api/tasks/${task.id}`, payload: { category: 'bonus' } })).statusCode,
 		).toBe(409);
+	});
+
+	it("are not a grown-up's (18 and up, or no stage), but a goal for all the kids is fine", async () => {
+		const { db, app, call } = setup();
+		const days = [0, 1, 2, 3, 4, 5, 6];
+		for (const who of ['dad', 'pat']) {
+			expect((await addGoal(app, who)).statusCode).toBe(400);
+			// Nor a task of theirs changed into one, or a kid's goal given to them.
+			const task = (await call('POST', '/api/tasks', { title: 'Bins', memberId: who, days })).body;
+			expect((await call('PATCH', `/api/tasks/${task.id}`, { category: 'bonus' })).status).toBe(400);
+			const goal = (await addGoal(app, 'sam', `For ${who}`)).json();
+			expect((await call('PATCH', `/api/tasks/${goal.id}`, { memberId: who })).status).toBe(400);
+		}
+		const shared = (await addGoal(app, null)).json();
+		for (const who of ['dad', 'sam']) await call('PUT', `/api/tasks/${shared.id}/done/${who}/2026-11-04`);
+		expect(bucket(db, 'dad')).toBe(0);
+		expect(bucket(db, 'sam')).toBe(5);
+	});
+
+	it("leave a grown-up's goal and stars from before as they were, and earn no more", async () => {
+		const { db, app, call } = setup();
+		const goal = (await addGoal(app, 'sam')).json();
+		db.prepare("UPDATE tasks SET member_id = 'dad' WHERE id = ?").run(goal.id);
+		db.prepare("INSERT INTO task_done (task_id, member_id, day, points) VALUES (?, 'dad', '2026-11-03', 5)").run(
+			goal.id,
+		);
+		expect((await call('PATCH', `/api/tasks/${goal.id}`, { title: 'Runs' })).status).toBe(200);
+		await call('PUT', `/api/tasks/${goal.id}/done/dad/2026-11-04`);
+		expect(bucket(db, 'dad')).toBe(5);
+	});
+
+	it('limit the kids only: a grown-up with five from before is no reason to refuse one for all the kids', async () => {
+		const { db, app } = setup();
+		for (const t of ['a', 'b', 'c', 'd', 'e']) await addGoal(app, 'sam', t);
+		db.prepare("UPDATE tasks SET member_id = 'dad'").run();
+		expect((await addGoal(app, null)).statusCode).toBe(201);
 	});
 
 	it("keep a parent's own goal in the list for every kid, until it's hidden", async () => {

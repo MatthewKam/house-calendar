@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { DB } from './db.ts';
 import { memberExists, noneOrMember, schemaOf } from './schemas.ts';
+import { kidIds } from './privacy.ts';
 import { bucket, coverShortfall } from './rewards.ts';
 import { localDay } from './stages.ts';
 import {
@@ -60,9 +61,12 @@ const ALL_DAYS = '0123456';
 const daysText = (days: number[]) => [...new Set(days)].sort().join('');
 
 export function registerTasks(app: FastifyInstance, db: DB) {
+	const KIDS_ONLY = 'Goals are for kids.';
+	/** Goals are a kid's, or (no one) all the kids': grown-ups earn no stars. */
+	const goalFor = (memberId: string | null) => !memberId || kidIds(db).has(memberId);
 	const GOALS_FULL = `That's ${MAX_GOALS} goals already. Remove one to add another.`;
 	/**
-	 * Whether one more goal for `memberId` (null: everyone) would be over MAX_GOALS on someone's list,
+	 * Whether one more goal for `memberId` (null: all the kids) would be over MAX_GOALS on someone's list,
 	 * not counting `except` (the goal being changed) or one-time goals that are over.
 	 */
 	function tooManyGoals(memberId: string | null, except = '') {
@@ -75,9 +79,7 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 					)
 					.get(except, m, localDay()) as { n: number }
 			).n;
-		const ids = memberId
-			? [memberId]
-			: (db.prepare('SELECT id FROM members').all() as { id: string }[]).map((r) => r.id);
+		const ids = memberId ? [memberId] : [...kidIds(db)];
 		return ids.some((m) => count(m) >= MAX_GOALS);
 	}
 
@@ -112,6 +114,7 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 			const next = (db.prepare('SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM tasks').get() as { n: number }).n;
 			const { category, dueBy } = req.body;
 			const r = rules(category, req.body.points);
+			if (!r.required && !goalFor(req.body.memberId)) return reply.code(400).send({ error: KIDS_ONLY });
 			if (!r.required && tooManyGoals(req.body.memberId)) return reply.code(409).send({ error: GOALS_FULL });
 			db.prepare(
 				`INSERT INTO tasks (id, title, member_id, days, sort_order, time, category, required, points, icon, due_by)
@@ -151,6 +154,9 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 			const icon = req.body.icon === undefined ? row.icon : req.body.icon || null;
 			const category = req.body.category ?? row.category;
 			const r = rules(category, req.body.points ?? row.points);
+			// A grown-up's goal from before can still be changed, but not given to one or made theirs anew.
+			const newlyTheirs = row.category !== 'bonus' || memberId !== row.member_id;
+			if (!r.required && newlyTheirs && !goalFor(memberId)) return reply.code(400).send({ error: KIDS_ONLY });
 			if (!r.required && tooManyGoals(memberId, row.id)) return reply.code(409).send({ error: GOALS_FULL });
 			db.transaction(() => {
 				db.prepare(
@@ -219,9 +225,11 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 				return reply.code(400).send({ error: 'This task belongs to someone else' });
 			}
 			// An extra's points are kept with the tick, so changing the task later doesn't change past totals.
+			// A grown-up's tick earns none.
+			const earns = !task.required && kidIds(db).has(req.params.memberId);
 			db.prepare(
 				'INSERT INTO task_done (task_id, member_id, day, points) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
-			).run(req.params.id, req.params.memberId, req.params.day, task.required ? 0 : task.points);
+			).run(req.params.id, req.params.memberId, req.params.day, earns ? task.points : 0);
 			return reply.code(204).send();
 		},
 	);

@@ -10,8 +10,8 @@ interface Props {
 	kid: Member;
 	/** Today's required tasks and how many are done (none due: undefined). */
 	progress?: Progress;
-	/** Stars in their bucket, still to put in jars (on the Rewards page). */
-	stars: number;
+	/** Stars in their bucket, still to put in jars (on the Rewards page); none shown for a grown-up. */
+	stars?: number;
 	showHistory: boolean;
 	onHistory: () => void;
 	/** Today's moments for this kid, shown as stickers. */
@@ -73,12 +73,14 @@ export default function KidHeader({
 					{showHistory ? '← Today' : 'History'}
 				</Button>
 			</div>
-			<div className={s.starsLine}>
-				<StarIcon className={s.star} />
-				<span>
-					<b>{stars}</b> {stars === 1 ? 'star' : 'stars'} to spend
-				</span>
-			</div>
+			{stars !== undefined && (
+				<div className={s.starsLine}>
+					<StarIcon className={s.star} />
+					<span>
+						<b>{stars}</b> {stars === 1 ? 'star' : 'stars'} to spend
+					</span>
+				</div>
+			)}
 			{moments.length > 0 && (
 				<div className={m.row} aria-label="Caught being good today">
 					{moments.map((mo) => {

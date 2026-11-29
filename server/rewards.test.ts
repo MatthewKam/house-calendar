@@ -30,6 +30,8 @@ beforeEach(async () => {
 		json(await app.inject({ method: 'POST', url: '/api/members', payload: { name, color: '#2fa66a' } })).id;
 	riley = await member('Riley');
 	sam = await member('Sam');
+	for (const id of [riley, sam])
+		await app.inject({ method: 'PATCH', url: `/api/members/${id}`, payload: { stage: 'early' } });
 	const extra = async (memberId: string, points: number) =>
 		json(
 			await app.inject({
@@ -48,6 +50,33 @@ beforeEach(async () => {
 });
 
 describe('reward jars', () => {
+	it("are for kids; a grown-up's jar from before runs its course", async () => {
+		const stage = (id: string, stage: string) =>
+			app.inject({ method: 'PATCH', url: `/api/members/${id}`, payload: { stage } });
+		const jar = await add({ memberIds: [riley, sam] });
+		const other = await add({ memberIds: [sam], title: 'Zoo' });
+		await stage(riley, 'adult');
+		expect(
+			json(
+				await app.inject({
+					method: 'POST',
+					url: '/api/rewards',
+					payload: {
+						memberIds: [sam, riley],
+						title: 'Park',
+						goal: 5,
+						today: TODAY,
+					},
+				}),
+			).error,
+		).toBe('Jars are for kids');
+		const change = (id: string, payload: object) => app.inject({ method: 'PATCH', url: `/api/rewards/${id}`, payload });
+		expect((await change(other.id, { memberIds: [sam, riley] })).statusCode).toBe(400);
+		// On it already: it can be changed, and their stars still go in.
+		expect((await change(jar.id, { memberIds: [riley, sam], title: 'Movies' })).statusCode).toBe(200);
+		expect((await place(riley, [{ rewardId: jar.id, stars: 2 }])).statusCode).toBe(204);
+	});
+
 	it('fills from the bucket, is earned when full, and empties again once redeemed', async () => {
 		const jar = await add({});
 		// What it didn't say is filled in (shared/rewards.ts): pooled, no deadline.

@@ -1,3 +1,4 @@
+import { isKid } from '../../lib/people';
 import { useState } from 'react';
 import { useBuckets, useRewardActions, useRewardHistory, useRewards } from '../../lib/queries';
 import type { Member, Reward, RewardWin } from '../../lib/types';
@@ -61,12 +62,11 @@ export default function RewardsPage({ today, members }: Props) {
 
 	const starsOf = (id: string) => buckets.find((b) => b.memberId === id)?.stars ?? 0;
 	const waiting = history.filter((w) => !w.givenAt && !w.missedOn);
-	// Kids with stars, jars, or rewards from before.
+	// Kids with stars, jars, or rewards from before; a grown-up only while a jar from before has them on it.
 	const kids = members.filter(
 		(m) =>
-			starsOf(m.id) > 0 ||
 			jars.some((j) => j.memberIds.includes(m.id)) ||
-			history.some((w) => w.memberIds.includes(m.id)),
+			(isKid(m) && (starsOf(m.id) > 0 || history.some((w) => w.memberIds.includes(m.id)))),
 	);
 	const done = history.filter((w) => w.givenAt || w.missedOn);
 	const shown = showAll ? done : done.slice(0, 12);

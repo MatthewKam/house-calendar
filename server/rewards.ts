@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { DB } from './db.ts';
 import { isDay, allMembersExist, memberExists, schemaOf } from './schemas.ts';
+import { kidIds } from './privacy.ts';
 import { ROW_PUNCHES } from './potty.ts';
 import { localDay } from './stages.ts';
 import {
@@ -115,6 +116,12 @@ export function coverShortfall(db: DB, memberId: string) {
 }
 
 export function registerRewards(app: FastifyInstance, db: DB) {
+	const KIDS_ONLY = 'Jars are for kids';
+	/** Whether everyone is a kid, or was on the jar already (a grown-up's jar from before runs its course). */
+	function kidsOrAlready(ids: string[], already: string[] = []) {
+		const kids = kidIds(db);
+		return ids.every((id) => kids.has(id) || already.includes(id));
+	}
 	const get = (id: string) => db.prepare('SELECT * FROM rewards WHERE id = ?').get(id) as RewardRow | undefined;
 	const membersOf = (id: string) =>
 		(
@@ -275,6 +282,7 @@ export function registerRewards(app: FastifyInstance, db: DB) {
 	app.post<{ Body: RewardInput }>('/api/rewards', { schema: { body: schemaOf(RewardInput) } }, async (req, reply) => {
 		const { memberIds, today, deadline } = req.body;
 		if (!allMembersExist(db, memberIds)) return reply.code(400).send({ error: 'Unknown member' });
+		if (!kidsOrAlready(memberIds)) return reply.code(400).send({ error: KIDS_ONLY });
 		if (deadline && deadline < today) return reply.code(400).send({ error: 'That deadline has already passed' });
 		const id = randomUUID();
 		db.transaction(() => {
@@ -296,6 +304,8 @@ export function registerRewards(app: FastifyInstance, db: DB) {
 			if (!row) return reply.code(404).send({ error: 'Jar not found' });
 			if (req.body.memberIds && !allMembersExist(db, req.body.memberIds))
 				return reply.code(400).send({ error: 'Unknown member' });
+			if (req.body.memberIds && !kidsOrAlready(req.body.memberIds, membersOf(row.id)))
+				return reply.code(400).send({ error: KIDS_ONLY });
 			const today = dayOr(req.query.today);
 			const { deadline } = req.body;
 			if (deadline && deadline !== row.deadline && deadline < today)

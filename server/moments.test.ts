@@ -9,12 +9,14 @@ import { household } from './testing.ts';
 
 const DAY = '2026-11-04';
 
-// Mia is 2 (Little), Sam is 5 (Early), Kai has no birthday.
+// Mia is 2 (Little), Sam is 5 (Early), Kai is 9 (Middle), Dad is grown up and Pat has no birthday.
 const setup = () =>
 	household([
 		{ id: 'mia', name: 'Mia', birthdate: '2024-05-01' },
 		{ id: 'sam', name: 'Sam', birthdate: '2021-03-01' },
-		{ id: 'kai', name: 'Kai' },
+		{ id: 'kai', name: 'Kai', birthdate: '2017-03-01' },
+		{ id: 'dad', name: 'Dad', birthdate: '1988-01-01' },
+		{ id: 'pat', name: 'Pat' },
 	]);
 
 const catchMoment = (app: ReturnType<typeof buildApp>, memberId: string, kind = 'helpful', note?: string) =>
@@ -64,6 +66,11 @@ describe('moments', () => {
 		const b = (await catchMoment(app, 'sam')).json();
 		db.prepare(`INSERT INTO jar_stars (id, reward_id, member_id, stars) VALUES ('j', 'park', 'sam', 1)`).run();
 		expect((await app.inject({ method: 'DELETE', url: `/api/moments/${b.id}` })).statusCode).toBe(409);
+	});
+
+	it('are for kids, not grown-ups', async () => {
+		const { app } = setup();
+		for (const who of ['dad', 'pat']) expect((await catchMoment(app, who)).statusCode).toBe(400);
 	});
 
 	it('turns down unknown kids, activities and points out of range', async () => {

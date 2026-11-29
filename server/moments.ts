@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { DB } from './db.ts';
 import { memberExists, schemaOf } from './schemas.ts';
+import { kidIds } from './privacy.ts';
 import { bucket } from './rewards.ts';
 import { MomentInput, MomentRange, type Activity, type Moment } from '../shared/moments.ts';
 import type { z } from 'zod';
@@ -44,6 +45,7 @@ export function registerMoments(app: FastifyInstance, db: DB) {
 
 	app.post<{ Body: MomentInput }>('/api/moments', { schema: { body: schemaOf(MomentInput) } }, async (req, reply) => {
 		if (!memberExists(db, req.body.memberId)) return reply.code(400).send({ error: 'Unknown member' });
+		if (!kidIds(db).has(req.body.memberId)) return reply.code(400).send({ error: 'Caught being good is for kids' });
 		const { stars } = req.body;
 		const id = randomUUID();
 		db.prepare('INSERT INTO moments (id, member_id, kind, note, stars, day) VALUES (?, ?, ?, ?, ?, ?)').run(

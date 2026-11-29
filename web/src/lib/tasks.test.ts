@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dueOn, expired, goalsOf, requiredDone, starterTasks, taskProgress } from './tasks';
+import { cardTasks, dueOn, expired, goalsOf, requiredDone, starterTasks, taskProgress } from './tasks';
 import type { Task, TaskDone } from './types';
 
 // Tuesday 10 November 2026.
@@ -21,6 +21,20 @@ const task = (p: Partial<Task>): Task => ({
 	...p,
 });
 const ticked = (taskId: string, memberId: string, day: string): TaskDone => ({ taskId, memberId, day }) as TaskDone;
+
+describe("someone's card", () => {
+	it("leaves the kids' shared goals off a grown-up's, and keeps the rest", () => {
+		const all = [
+			task({ id: 'bed', memberId: null }),
+			task({ id: 'goal', memberId: null, required: false, category: 'bonus' }),
+			task({ id: 'own', memberId: 'dad' }),
+		];
+		const ids = (id: string, stage: 'early' | 'adult' | null) => cardTasks(all, { id, stage }).map((t) => t.id);
+		expect(ids('dad', 'adult')).toEqual(['bed', 'own']);
+		expect(ids('pat', null)).toEqual(['bed']);
+		expect(ids('mia', 'early')).toEqual(['bed', 'goal']);
+	});
+});
 
 describe("today's tasks", () => {
 	it('is due on its weekdays, from the day it was added', () => {

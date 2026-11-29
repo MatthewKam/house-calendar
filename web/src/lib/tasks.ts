@@ -1,5 +1,6 @@
 import { dayKey, fromDayKey } from './dates';
-import type { Stage, Task, TaskCategory, TaskDone, TaskTime } from './types';
+import { isKid } from './people';
+import type { Member, Stage, Task, TaskCategory, TaskDone, TaskTime } from './types';
 
 const CATEGORIES: { id: TaskCategory; label: string; hint: string }[] = [
 	{ id: 'non_negotiable', label: 'Daily', hint: "Must be done every day it's due; always counts toward the bar." },
@@ -39,6 +40,10 @@ export interface Progress {
 /** A person's tasks: their own, plus the ones for everyone. */
 export const tasksFor = (tasks: Task[], memberId: string) =>
 	tasks.filter((c) => c.memberId === memberId || c.memberId === null);
+
+/** The tasks on someone's card: without the kids' shared goals for a grown-up, who earns no stars. */
+export const cardTasks = (tasks: Task[], m: Pick<Member, 'id' | 'stage'>) =>
+	tasksFor(tasks, m.id).filter((t) => t.required || t.memberId !== null || isKid(m));
 
 /**
  * Due on this day for this person: on its weekdays, from the day it was added (earlier days aren't

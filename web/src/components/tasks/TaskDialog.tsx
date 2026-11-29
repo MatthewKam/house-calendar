@@ -19,6 +19,7 @@ import { Button, IconButton } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Field, Fieldset, Input } from '../ui/Field';
 import { Segmented } from '../ui/Segmented';
+import { isKid } from '../../lib/people';
 
 interface Props {
 	task?: Task;
@@ -73,9 +74,12 @@ export default function TaskDialog({
 	const isGoal = mode === 'goal';
 	const [title, setTitle] = useState(task?.title ?? '');
 	// null means everyone: each person gets the task and ticks off their own. undefined: not picked yet.
-	const [memberId, setMemberId] = useState<string | null | undefined>(
+	const [picked, setMemberId] = useState<string | null | undefined>(
 		task ? task.memberId : blank ? undefined : preset !== undefined ? preset : (members[0]?.id ?? null),
 	);
+	// Goals are for kids: a grown-up picked for a task isn't, once it's a goal.
+	const people = isGoal ? members.filter(isKid) : members;
+	const memberId = picked && !people.some((m) => m.id === picked) ? undefined : picked;
 	const [days, setDays] = useState<number[]>(task?.days ?? EVERY_DAY);
 	// One-time: the last day it can be done (it's on the list until then, or until it's done).
 	const [dueBy, setDueBy] = useState<string | null>(task?.dueBy ?? null);
@@ -96,7 +100,7 @@ export default function TaskDialog({
 		memberId === undefined
 			? 0
 			: memberId === null
-				? Math.max(0, ...members.map((m) => goalsOf(tasks, m.id, TODAY(), task?.id).length))
+				? Math.max(0, ...people.map((m) => goalsOf(tasks, m.id, TODAY(), task?.id).length))
 				: goalsOf(tasks, memberId, TODAY(), task?.id).length;
 	const full = isGoal && goalCount >= MAX_GOALS;
 	const who = members.find((m) => m.id === memberId);
@@ -238,10 +242,12 @@ export default function TaskDialog({
 				<Fieldset
 					label="Who"
 					hint={
-						memberId === null ? `Everyone gets this ${isGoal ? 'goal' : 'task'} and ticks off their own.` : undefined
+						memberId === null
+							? `${isGoal ? 'Every kid gets this goal' : 'Everyone gets this task'} and ticks off their own.`
+							: undefined
 					}
 				>
-					{[...members, { id: null, name: 'Everyone', color: UNASSIGNED }].map((m) => (
+					{[...people, { id: null, name: isGoal ? 'All kids' : 'Everyone', color: UNASSIGNED }].map((m) => (
 						<PickChip
 							key={m.id ?? 'everyone'}
 							name={m.name}

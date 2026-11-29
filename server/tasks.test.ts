@@ -11,6 +11,8 @@ beforeEach(async () => {
 	riley = json(
 		await app.inject({ method: 'POST', url: '/api/members', payload: { name: 'Riley', color: '#2fa66a' } }),
 	).id;
+	// A kid: grown-ups earn no stars.
+	await app.inject({ method: 'PATCH', url: `/api/members/${riley}`, payload: { stage: 'early' } });
 });
 
 describe('tasks', () => {

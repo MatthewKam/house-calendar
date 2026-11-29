@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { isKid } from '../../lib/people';
 import { useMembers, useRewardActions } from '../../lib/queries';
 import type { Member, Reward, TeamMode } from '../../lib/types';
 import ConfirmDialog from '../ui/ConfirmDialog';
@@ -87,10 +88,13 @@ export default function RewardDialog({ member, reward, today, onClose }: Props) 
 				</Field>
 
 				<Fieldset label="Who" labelHint="pick more than one to earn it together">
-					{members.map((m) => {
-						const on = memberIds.includes(m.id);
-						return <PickChip key={m.id} name={m.name} color={m.color} on={on} onClick={() => toggle(m.id)} />;
-					})}
+					{/* Kids, and a grown-up on it from before. */}
+					{members
+						.filter((m) => isKid(m) || reward?.memberIds.includes(m.id))
+						.map((m) => {
+							const on = memberIds.includes(m.id);
+							return <PickChip key={m.id} name={m.name} color={m.color} on={on} onClick={() => toggle(m.id)} />;
+						})}
 				</Fieldset>
 				{together && (
 					<Fieldset

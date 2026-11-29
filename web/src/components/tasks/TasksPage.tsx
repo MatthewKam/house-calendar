@@ -12,7 +12,7 @@ import {
 	usePotty,
 	usePottyActions,
 } from '../../lib/queries';
-import { taskProgress, tasksFor, percent } from '../../lib/tasks';
+import { cardTasks, taskProgress, percent } from '../../lib/tasks';
 import type { Task, Member, Moment } from '../../lib/types';
 import { momentKind } from '../../lib/moments';
 import KidHeader from './KidHeader';
@@ -88,9 +88,9 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 		reorder.mutate(tasks.map((t) => (inGroup.has(t.id) ? groupIds[next++] : t.id)));
 	}
 
-	// Everyone has the shared tasks, so with any of those every member gets a card. Kids (anyone with
+	// Everyone has the shared tasks (but not the kids' goals), so with any of those every member gets a card. Kids (anyone with
 	// a stage below adult) always get one, for their goals and stickers.
-	const kids = members.filter((m) => tasksFor(tasks, m.id).length > 0 || isKid(m));
+	const kids = members.filter((m) => cardTasks(tasks, m).length > 0 || isKid(m));
 
 	return (
 		<section className={s.page} aria-label="Tasks" {...tapArea}>
@@ -100,7 +100,7 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 					<div className={panel.dow}>{longDate(fromDayKey(today))}</div>
 				</div>
 				<div className={s.headButtons}>
-					{!locked && kids.length > 0 && (
+					{!locked && kids.some(isKid) && (
 						<Button icon="✨" onClick={() => setCatching(true)}>
 							Caught being good
 						</Button>
@@ -132,7 +132,7 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 						)}
 						<div className={s.board}>
 							{kids.map((kid) => {
-								const mine = tasksFor(tasks, kid.id);
+								const mine = cardTasks(tasks, kid);
 								const showHistory = historyKid === kid.id;
 								// Each group folds by itself; a tap on the header folds everything under it.
 								const groupId = (group: string) => `${kid.id}:${group}`;
@@ -146,7 +146,7 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 										<KidHeader
 											kid={kid}
 											progress={progress.get(kid.id)}
-											stars={buckets.find((b) => b.memberId === kid.id)?.stars ?? 0}
+											stars={isKid(kid) ? (buckets.find((b) => b.memberId === kid.id)?.stars ?? 0) : undefined}
 											showHistory={showHistory}
 											onHistory={() => {
 												setHistoryKid(showHistory ? null : kid.id);
@@ -242,7 +242,7 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 						: "This task is shared, so it's removed for everyone, with all their ticks and stars. This can't be undone."}
 				</ConfirmDialog>
 			)}
-			{catching && <MomentDialog kids={kids} today={today} onClose={() => setCatching(false)} />}
+			{catching && <MomentDialog kids={kids.filter(isKid)} today={today} onClose={() => setCatching(false)} />}
 			{unsticking && (
 				<ConfirmDialog
 					title={`Remove ${unsticking.kid.name}'s ${momentKind(unsticking.moment.kind).label.toLowerCase()} sticker?`}
