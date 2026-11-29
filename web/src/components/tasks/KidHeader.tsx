@@ -7,7 +7,9 @@ import s from './styles/Tasks.module.css';
 import m from './styles/Moments.module.css';
 
 interface Props {
-	kid: Member;
+	kid: Pick<Member, 'name'>;
+	/** A grown-up's card, or the household's: plainer words. */
+	grownUp?: boolean;
 	/** Today's required tasks and how many are done (none due: undefined). */
 	progress?: Progress;
 	/** Stars in their bucket, still to put in jars (on the Rewards page); none shown for a grown-up. */
@@ -26,6 +28,7 @@ interface Props {
 /** The top of a kid's card: name and today's progress, and the stars in their bucket. */
 export default function KidHeader({
 	kid,
+	grownUp,
 	progress: p,
 	stars,
 	showHistory,
@@ -58,7 +61,15 @@ export default function KidHeader({
 					</span>
 				)}
 				<span className={`${s.progress} ${pct === 100 ? s.allDone : ''}`}>
-					{!p ? 'Nothing required today' : pct === 100 ? 'All done! 🎉' : `${p.done} of ${p.due} today`}
+					{!p
+						? grownUp
+							? 'Nothing daily today'
+							: 'Nothing required today'
+						: pct === 100
+							? grownUp
+								? 'All done ✓'
+								: 'All done! 🎉'
+							: `${p.done} of ${p.due} today`}
 				</span>
 				<Button
 					variant="link"

@@ -13,12 +13,16 @@ import s from './styles/Tasks.module.css';
 type Period = 'week' | 'month';
 
 interface Props {
-	kid: Member;
+	kid: Pick<Member, 'id'>;
 	/** The kid's tasks (their own and everyone's). */
 	tasks: Task[];
 	today: string;
 	/** Opening a task to change it (missing while the parent lock is on). */
 	onEdit?: (task: Task) => void;
+	/** The household's: finds out who's ticking (or unticking), then goes on. */
+	who?: (ticked: boolean, then: (memberId: string) => void) => void;
+	/** A grown-up's card, or the household's. */
+	grownUp?: boolean;
 }
 
 const short = (d: Date) => d.toLocaleDateString([], { month: 'short', day: 'numeric' });
@@ -27,7 +31,9 @@ const short = (d: Date) => d.toLocaleDateString([], { month: 'short', day: 'nume
  * A kid's history in place of today's list: a week (a row per task, a dot per day) or a month (a
  * calendar), paging back from now. Missed days can still be ticked.
  */
-export default function TaskHistory({ kid, tasks, today, onEdit }: Props) {
+export default function TaskHistory({ kid, tasks: all, today, onEdit, who, grownUp }: Props) {
+	// One-time tasks that stay until they're done are listed once they are, rather than missed every day till then.
+	const tasks = all.filter((t) => !t.keep);
 	const [period, setPeriod] = useState<Period>('week');
 	// How many weeks or months back.
 	const [back, setBack] = useState(0);
@@ -43,8 +49,20 @@ export default function TaskHistory({ kid, tasks, today, onEdit }: Props) {
 	const rangeDays = useMemo(() => Array.from({ length: range.days }, (_, i) => addDays(range.from, i)), [range]);
 	const done = useTasksDone(range.from, range.days).data ?? [];
 	const setDone = useSetTaskDone(range.from, range.days);
-	const toggle = (c: Task, day: string, ticked: boolean) =>
-		setDone.mutate({ taskId: c.id, memberId: kid.id, day, done: !ticked });
+	const toggle = (c: Task, day: string, ticked: boolean) => {
+		const go = (memberId: string) => setDone.mutate({ taskId: c.id, memberId, day, done: !ticked });
+		if (who) who(ticked, go);
+		else go(kid.id);
+	};
+	const finished = all
+		.filter((t) => t.keep)
+		.flatMap((t) =>
+			rangeDays
+				.map(dayKey)
+				.filter((d) => didTask(done, t, kid.id, d))
+				.map((day) => ({ t, day })),
+		)
+		.sort((a, b) => a.day.localeCompare(b.day));
 
 	const label =
 		period === 'week'
@@ -119,11 +137,32 @@ export default function TaskHistory({ kid, tasks, today, onEdit }: Props) {
 					onToggle={toggle}
 				/>
 			)}
-			<p className={s.tip}>
-				{period === 'week'
-					? 'Forgot one? Tap a dashed day to mark it done.'
-					: 'Tap a day to see its tasks and fix any that were missed.'}
-			</p>
+			{finished.length > 0 && (
+				<div className={s.timeGroup}>
+					<h3 className={s.timeHead}>Done</h3>
+					<ul className={s.today}>
+						{finished.map(({ t, day }) => (
+							<li key={`${t.id}:${day}`}>
+								<TaskTick
+									task={t}
+									ticked
+									grownUp={kid.id}
+									by={short(fromDayKey(day))}
+									onToggle={() => toggle(t, day, true)}
+								/>
+							</li>
+						))}
+					</ul>
+				</div>
+			)}
+			{/* A grown-up with nothing daily has no days to tap. */}
+			{!(grownUp && tasks.length === 0) && (
+				<p className={s.tip}>
+					{period === 'week'
+						? 'Forgot one? Tap a dashed day to mark it done.'
+						: 'Tap a day to see its tasks and fix any that were missed.'}
+				</p>
+			)}
 		</>
 	);
 }
@@ -138,7 +177,7 @@ function WeekTable({
 	onToggle,
 	onEdit,
 }: {
-	kid: Member;
+	kid: Pick<Member, 'id'>;
 	tasks: Task[];
 	today: string;
 	days: Date[];
@@ -234,7 +273,7 @@ function MonthCalendar({
 	onPick,
 	onToggle,
 }: {
-	kid: Member;
+	kid: Pick<Member, 'id'>;
 	tasks: Task[];
 	today: string;
 	from: Date;

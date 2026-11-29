@@ -131,7 +131,7 @@ export default function KidMode({ today, kids, members, onLeave, askPin, startWi
 		);
 	}
 
-	const p = taskProgress(tasks, done, today, [kid.id]).get(kid.id);
+	const p = taskProgress(tasks, done, today, [kid]).get(kid.id);
 	const pct = percent(p);
 	const dueToday = tasksFor(tasks, kid.id).filter((t) => dueOn(t, day, kid.id));
 	const stickers = moments.filter((m) => m.memberId === kid.id);

@@ -32,10 +32,12 @@ export function useSetTaskDone(from: Date, days = 7) {
 		onMutate: async ({ taskId, memberId, day, done }) => {
 			await qc.cancelQueries({ queryKey: key });
 			const before = qc.getQueryData<TaskDone[]>(key);
+			// The household's: whoever ticked it, it's unticked.
+			const anyone = qc.getQueryData<Task[]>(keys.tasks)?.some((t) => t.id === taskId && t.household);
 			qc.setQueryData<TaskDone[]>(key, (list = []) =>
 				done
 					? [...list, { taskId, memberId, day }]
-					: list.filter((d) => !(d.taskId === taskId && d.memberId === memberId && d.day === day)),
+					: list.filter((d) => !(d.taskId === taskId && (anyone || d.memberId === memberId) && d.day === day)),
 			);
 			return { before };
 		},
@@ -65,6 +67,7 @@ export function useSaveTask() {
 										sortOrder: tasks.length,
 										createdAt: new Date().toISOString(),
 										doneOn: {},
+										keep: !!input.once,
 									} as Task,
 								],
 				},

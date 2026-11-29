@@ -1,4 +1,4 @@
-import { dayKey, fromDayKey } from './dates';
+import { addDays, dayKey, fromDayKey } from './dates';
 import { isKid } from './people';
 import type { Member, Stage, Task, TaskCategory, TaskDone, TaskTime } from './types';
 
@@ -37,9 +37,14 @@ export interface Progress {
 	done: number;
 }
 
-/** A person's tasks: their own, plus the ones for everyone. */
+/** Whose card the household's tasks are on, where a member's id would be. */
+export const HOUSEHOLD = 'household';
+
+/** A person's tasks: their own, plus the ones for everyone. HOUSEHOLD: the household's, which are no one else's. */
 export const tasksFor = (tasks: Task[], memberId: string) =>
-	tasks.filter((c) => c.memberId === memberId || c.memberId === null);
+	tasks.filter((c) =>
+		memberId === HOUSEHOLD ? c.household : !c.household && (c.memberId === memberId || c.memberId === null),
+	);
 
 /** The tasks on someone's card: without the kids' shared goals for a grown-up, who earns no stars. */
 export const cardTasks = (tasks: Task[], m: Pick<Member, 'id' | 'stage'>) =>
@@ -53,17 +58,46 @@ export const cardTasks = (tasks: Task[], m: Pick<Member, 'id' | 'stage'>) =>
 export function dueOn(c: Task, d: Date, memberId: string) {
 	const day = dayKey(d);
 	if (day < dayKey(new Date(c.createdAt))) return false;
-	if (!c.dueBy) return c.days.includes(d.getDay());
-	const doneOn = c.doneOn[memberId];
-	return day <= c.dueBy && (!doneOn || day <= doneOn);
+	if (!c.once) return c.days.includes(d.getDay());
+	const doneOn = doneDay(c, memberId);
+	return (c.keep || (!!c.dueBy && day <= c.dueBy)) && (!doneOn || day <= doneOn);
+}
+
+/** The day a one-time task was done: by this person, or (the household's) by anyone. */
+export const doneDay = (c: Task, memberId: string): string | undefined =>
+	c.household ? Object.values(c.doneOn).sort()[0] : c.doneOn[memberId];
+
+/** A grown-up's one-time task that's past its due day and still to do. */
+export const overdue = (c: Task, memberId: string, today: string) =>
+	c.keep && !!c.dueBy && c.dueBy < today && !doneDay(c, memberId);
+
+/** A one-time task that's over for this person: past its due day, or (one that stays) done before today. */
+export function isOver(c: Task, memberId: string, today: string) {
+	if (!c.keep) return expired(c, today);
+	const day = doneDay(c, memberId);
+	return !!day && day < today;
+}
+
+/** A grown-up's (or the household's) Tasks section: overdue ones first, the rest in their order. */
+export const tasksInOrder = (tasks: Task[], memberId: string, today: string) => [
+	...tasks.filter((t) => overdue(t, memberId, today)),
+	...tasks.filter((t) => !overdue(t, memberId, today)),
+];
+
+/** When a one-time task is due, in a word or two: "Today", "By Fri", or "By Dec 12" when it's over a week off. */
+export function dueLabel(dueBy: string, today: string) {
+	if (dueBy === today) return 'Today';
+	const d = fromDayKey(dueBy);
+	const near = dueBy > today && dueBy <= dayKey(addDays(fromDayKey(today), 6));
+	return `By ${d.toLocaleDateString([], near ? { weekday: 'short' } : { month: 'short', day: 'numeric' })}`;
 }
 
 /** A one-time task whose due-by day has passed: off the lists (its ticks stay in the history). */
 export const expired = (c: Task, today: string) => !!c.dueBy && c.dueBy < today;
 
-/** Did this person do this task on this day? */
+/** Did this person (the household's: anyone) do this task on this day? */
 export const didTask = (done: TaskDone[], c: Task, memberId: string, day: string) =>
-	done.some((d) => d.taskId === c.id && d.memberId === memberId && d.day === day);
+	done.some((d) => d.taskId === c.id && (c.household || d.memberId === memberId) && d.day === day);
 
 /** Whether this person has ticked every required task due on `day` (extras don't count); false if none are due. */
 export function requiredDone(tasks: Task[], done: TaskDone[], memberId: string, day: string) {
@@ -73,12 +107,19 @@ export function requiredDone(tasks: Task[], done: TaskDone[], memberId: string, 
 
 /**
  * Per member: required tasks due on `day` (their own and everyone's) and how many they've ticked off.
- * Extras don't count here; they earn points instead.
+ * Extras don't count here; they earn points instead. For a grown-up (or the household) only Daily tasks count, so
+ * a long list of one-time ones never makes the day look unfinished.
  */
-export function taskProgress(tasks: Task[], done: TaskDone[], day: string, memberIds: string[]): Map<string, Progress> {
+export function taskProgress(
+	tasks: Task[],
+	done: TaskDone[],
+	day: string,
+	people: Pick<Member, 'id' | 'stage'>[],
+): Map<string, Progress> {
 	const out = new Map<string, Progress>();
-	for (const id of memberIds) {
-		const due = tasksFor(tasks, id).filter((c) => c.required && dueOn(c, fromDayKey(day), id));
+	for (const { id, stage } of people) {
+		const kid = isKid({ stage });
+		const due = tasksFor(tasks, id).filter((c) => c.required && (kid || !c.once) && dueOn(c, fromDayKey(day), id));
 		if (due.length) out.set(id, { due: due.length, done: due.filter((c) => didTask(done, c, id, day)).length });
 	}
 	return out;

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { startOfWeek, fromDayKey } from './dates';
 import { useMoments, useRewardHistory, useTasks, useTasksDone } from './queries';
 import { momentKind } from './moments';
+import { isKid } from './people';
 import { requiredDone } from './tasks';
 import type { Member } from './types';
 
@@ -55,7 +56,10 @@ export function useCheer(members: Member[], today: string) {
 	const done = useTasksDone(startOfWeek(fromDayKey(today)));
 	const history = useRewardHistory();
 	const [cheer, setCheer] = useState<Cheer | null>(null);
-	const allDone = members.filter((m) => requiredDone(tasks.data ?? [], done.data ?? [], m.id, today)).map((m) => m.id);
+	// A grown-up's list says All done, without the Hooray.
+	const allDone = members
+		.filter((m) => isKid(m) && requiredDone(tasks.data ?? [], done.data ?? [], m.id, today))
+		.map((m) => m.id);
 	const key = `${today}|${allDone.join(',')}`;
 	const before = useRef<{ today: string; ids: string[] } | null>(null);
 	// The family too: with no one loaded yet, the first look would see no one done, and everyone who

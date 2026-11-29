@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { addDays, dayKey, fromDayKey, startOfWeek } from '../../lib/dates';
 import { UNASSIGNED } from '../../lib/color';
-import { goalsOf, MAX_GOALS, QUICK_TASKS, TASK_CATEGORIES, TASK_ICONS, TIMES } from '../../lib/tasks';
+import { goalsOf, HOUSEHOLD, MAX_GOALS, QUICK_TASKS, TASK_CATEGORIES, TASK_ICONS, TIMES } from '../../lib/tasks';
 import { MOMENT_KINDS } from '../../lib/moments';
 import { useGoalActions, useGoalLibrary, useTasks } from '../../lib/queries';
 import type { Task, TaskCategory, TaskInput, TaskTime, Member, MomentKind } from '../../lib/types';
@@ -27,6 +27,8 @@ interface Props {
 	memberId?: string | null;
 	/** A new task with no one picked yet (from the round +): Who has to be chosen. */
 	blank?: boolean;
+	/** A new one for a grown-up (or the household): starts as a one-time Task, not a Daily one. */
+	once?: boolean;
 	/** A new one starts as a goal, not a task. */
 	goal?: boolean;
 	members: Member[];
@@ -60,6 +62,7 @@ export default function TaskDialog({
 	task,
 	memberId: preset,
 	blank,
+	once: startOnce,
 	goal: startAsGoal,
 	members,
 	onSave,
@@ -71,18 +74,28 @@ export default function TaskDialog({
 	const [mode, setMode] = useState<'task' | 'goal'>(
 		task ? (task.required ? 'task' : 'goal') : startAsGoal ? 'goal' : 'task',
 	);
-	const isGoal = mode === 'goal';
 	const [title, setTitle] = useState(task?.title ?? '');
 	// null means everyone: each person gets the task and ticks off their own. undefined: not picked yet.
 	const [picked, setMemberId] = useState<string | null | undefined>(
-		task ? task.memberId : blank ? undefined : preset !== undefined ? preset : (members[0]?.id ?? null),
+		task
+			? task.household
+				? HOUSEHOLD
+				: task.memberId
+			: blank
+				? undefined
+				: preset !== undefined
+					? preset
+					: (members[0]?.id ?? null),
 	);
-	// Goals are for kids: a grown-up picked for a task isn't, once it's a goal.
+	// For a grown-up or the household it's Daily or a one-time Task; no goals, stars or category.
+	const grown = picked === HOUSEHOLD || members.some((m) => m.id === picked && !isKid(m));
+	const isGoal = mode === 'goal' && !grown;
 	const people = isGoal ? members.filter(isKid) : members;
-	const memberId = picked && !people.some((m) => m.id === picked) ? undefined : picked;
+	const memberId = picked;
 	const [days, setDays] = useState<number[]>(task?.days ?? EVERY_DAY);
 	// One-time: the last day it can be done (it's on the list until then, or until it's done).
 	const [dueBy, setDueBy] = useState<string | null>(task?.dueBy ?? null);
+	const [once, setOnce] = useState(task ? task.once : !!startOnce);
 	const [time, setTime] = useState<TaskTime | null>(task?.time ?? null);
 	const [icon, setIcon] = useState<string | null>(task?.icon ?? null);
 	// The icon picker opens under the name when the icon square is tapped.
@@ -115,11 +128,13 @@ export default function TaskDialog({
 			? `That's ${MAX_GOALS} goals already`
 			: memberId === undefined
 				? "Pick who it's for"
-				: dueBy === null && days.length === 0
+				: !once && days.length === 0
 					? 'Pick at least one day'
-					: dueBy !== null && dueBy < TODAY() && dueBy !== task?.dueBy
-						? 'Pick a due date from today on'
-						: null;
+					: once && !grown && dueBy === null
+						? 'Pick the day it has to be done by'
+						: once && dueBy !== null && dueBy < TODAY() && (dueBy !== task?.dueBy || (task.keep && !grown))
+							? 'Pick a due date from today on'
+							: null;
 	const same = (a: number[], b: number[]) => a.length === b.length && a.every((d) => b.includes(d));
 
 	function submit(e: FormEvent) {
@@ -129,18 +144,46 @@ export default function TaskDialog({
 			if (isGoal && !fromList && icon) saveToList.mutate({ title: title.trim(), emoji: icon, kind });
 			onSave({
 				title: title.trim(),
-				memberId: memberId ?? null,
-				days: dueBy ? EVERY_DAY : [...days].sort(),
-				time: isGoal ? null : time,
+				memberId: memberId === HOUSEHOLD ? null : (memberId ?? null),
+				days: once ? EVERY_DAY : [...days].sort(),
+				time: isGoal || (grown && once) ? null : time,
 				category: isGoal ? 'bonus' : category,
 				required: !isGoal,
 				points: isGoal ? points : 0,
 				icon,
-				dueBy,
-				household: task?.household ?? false,
+				dueBy: once ? dueBy : null,
+				once,
+				household: memberId === HOUSEHOLD,
 			});
 		}
 	}
+
+	const whoPick = (
+		<Fieldset
+			label="Who"
+			hint={
+				memberId === HOUSEHOLD
+					? 'Whoever ticks it finishes it for everyone. Grown-ups only.'
+					: memberId === null
+						? `${isGoal ? 'Every kid gets this goal' : 'Everyone gets this task'} and ticks off their own.`
+						: undefined
+			}
+		>
+			{[
+				...people,
+				...(isGoal ? [] : [{ id: HOUSEHOLD, name: 'Household', color: UNASSIGNED }]),
+				{ id: null, name: isGoal ? 'All kids' : 'Everyone', color: UNASSIGNED },
+			].map((m) => (
+				<PickChip
+					key={m.id ?? 'everyone'}
+					name={m.name}
+					color={m.color}
+					on={memberId === m.id}
+					onClick={() => setMemberId(m.id)}
+				/>
+			))}
+		</Fieldset>
+	);
 
 	return (
 		<>
@@ -156,15 +199,29 @@ export default function TaskDialog({
 					<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
 				</header>
 
-				<Segmented
-					label="Task or goal"
-					value={mode}
-					onChange={setMode}
-					options={[
-						{ id: 'task', label: 'Task', hint: 'Required for the day' },
-						{ id: 'goal', label: 'Goal', hint: 'Earns stars any day they do it' },
-					]}
-				/>
+				{/* From the round +, who it's for decides the rest. */}
+				{blank && whoPick}
+				{grown ? (
+					<Segmented
+						label="Daily or one time"
+						value={once ? 'once' : 'daily'}
+						onChange={(v: 'daily' | 'once') => setOnce(v === 'once')}
+						options={[
+							{ id: 'daily', label: 'Daily', hint: "Back on each day it's due" },
+							{ id: 'once', label: 'Task', hint: "One time: stays until it's done" },
+						]}
+					/>
+				) : (
+					<Segmented
+						label="Task or goal"
+						value={mode}
+						onChange={setMode}
+						options={[
+							{ id: 'task', label: 'Task', hint: 'Required for the day' },
+							{ id: 'goal', label: 'Goal', hint: 'Earns stars any day they do it' },
+						]}
+					/>
+				)}
 
 				<Field label={isGoal ? 'Goal' : 'Task'}>
 					<div className={c.titleRow}>
@@ -223,7 +280,7 @@ export default function TaskDialog({
 						}}
 					/>
 				)}
-				{!task && !isGoal && (
+				{!task && !isGoal && !grown && (
 					<Fieldset label="Quick picks">
 						{QUICK_TASKS.map((q) => (
 							<Chip
@@ -240,24 +297,7 @@ export default function TaskDialog({
 					</Fieldset>
 				)}
 
-				<Fieldset
-					label="Who"
-					hint={
-						memberId === null
-							? `${isGoal ? 'Every kid gets this goal' : 'Everyone gets this task'} and ticks off their own.`
-							: undefined
-					}
-				>
-					{[...people, { id: null, name: isGoal ? 'All kids' : 'Everyone', color: UNASSIGNED }].map((m) => (
-						<PickChip
-							key={m.id ?? 'everyone'}
-							name={m.name}
-							color={m.color}
-							on={memberId === m.id}
-							onClick={() => setMemberId(m.id)}
-						/>
-					))}
-				</Fieldset>
+				{!blank && whoPick}
 				{full && (
 					<p className={g.warning} role="status">
 						{memberId === null ? 'Someone' : who?.name} has {MAX_GOALS} goals already, the most at once. Remove one from
@@ -271,42 +311,61 @@ export default function TaskDialog({
 					</Fieldset>
 				)}
 
-				<Fieldset label="Days">
-					{PRESETS.map(([label, set]) => (
-						<Chip
-							key={label}
-							pressed={dueBy === null && same(days, set)}
-							onClick={() => {
-								setDays(set);
-								setDueBy(null);
-							}}
-						>
-							{label}
-						</Chip>
-					))}
-					<Chip pressed={dueBy !== null} onClick={() => setDueBy(dueBy ?? TODAY())}>
-						One time
-					</Chip>
-				</Fieldset>
-				{dueBy !== null ? (
+				{!(grown && once) && (
+					<Fieldset label="Days">
+						{PRESETS.map(([label, set]) => (
+							<Chip
+								key={label}
+								pressed={!once && same(days, set)}
+								onClick={() => {
+									setDays(set);
+									setOnce(false);
+								}}
+							>
+								{label}
+							</Chip>
+						))}
+						{!grown && (
+							<Chip
+								pressed={once}
+								onClick={() => {
+									setOnce(true);
+									setDueBy(dueBy ?? TODAY());
+								}}
+							>
+								One time
+							</Chip>
+						)}
+					</Fieldset>
+				)}
+				{once ? (
 					<>
 						<div className={c.choices} role="group" aria-label="Due by">
+							{grown && (
+								<Chip pressed={dueBy === null} onClick={() => setDueBy(null)}>
+									No due date
+								</Chip>
+							)}
 							{DUE_PICKS().map(([label, day]) => (
 								<Chip key={label} pressed={dueBy === day} onClick={() => setDueBy(day)}>
 									{label}
 								</Chip>
 							))}
 							<DateInput
-								value={dueBy}
+								value={dueBy ?? ''}
 								min={TODAY()}
 								aria-label="Due by"
 								onChange={(e) => e.target.value && setDueBy(e.target.value)}
 							/>
 						</div>
 						<p className={c.hint}>
-							{dueBy === TODAY()
-								? "Just today: it's gone tomorrow."
-								: `On the list until it's done, through ${fromDayKey(dueBy).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}. Then it's gone.`}
+							{grown
+								? "On the list until it's done."
+								: !dueBy
+									? 'Pick the last day it can be done.'
+									: dueBy === TODAY()
+										? "Just today: it's gone tomorrow."
+										: `On the list until it's done, through ${fromDayKey(dueBy).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}. Then it's gone.`}
 						</p>
 					</>
 				) : (
@@ -328,7 +387,7 @@ export default function TaskDialog({
 					</div>
 				)}
 
-				{!isGoal && (
+				{!isGoal && !(grown && once) && (
 					<>
 						<Fieldset label="Time of day">
 							{TIMES.map((t) => (
@@ -338,13 +397,15 @@ export default function TaskDialog({
 							))}
 						</Fieldset>
 
-						<Fieldset label="Category" hint="Tasks are required: they count toward finishing the day.">
-							{TASK_CATEGORIES.map((k) => (
-								<Chip key={k.id} pressed={category === k.id} title={k.hint} onClick={() => setCategory(k.id)}>
-									{k.label}
-								</Chip>
-							))}
-						</Fieldset>
+						{!grown && (
+							<Fieldset label="Category" hint="Tasks are required: they count toward finishing the day.">
+								{TASK_CATEGORIES.map((k) => (
+									<Chip key={k.id} pressed={category === k.id} title={k.hint} onClick={() => setCategory(k.id)}>
+										{k.label}
+									</Chip>
+								))}
+							</Fieldset>
+						)}
 					</>
 				)}
 

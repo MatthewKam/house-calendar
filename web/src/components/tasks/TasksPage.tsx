@@ -1,6 +1,7 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { fromDayKey, startOfWeek, longDate } from '../../lib/dates';
 import {
+	useAuthStatus,
 	useTasks,
 	useTasksDone,
 	useDeleteTask,
@@ -12,8 +13,12 @@ import {
 	usePotty,
 	usePottyActions,
 } from '../../lib/queries';
-import { cardTasks, taskProgress, percent } from '../../lib/tasks';
+import { cardTasks, HOUSEHOLD, taskProgress, percent } from '../../lib/tasks';
 import type { Task, Member, Moment } from '../../lib/types';
+import { UNASSIGNED } from '../../lib/color';
+import { PickChip } from '../ui/NameChip';
+import Sheet from '../ui/Sheet';
+import sheet from '../ui/styles/Sheet.module.css';
 import { momentKind } from '../../lib/moments';
 import KidHeader from './KidHeader';
 import TodayList from './TodayList';
@@ -30,20 +35,25 @@ import s from './styles/Tasks.module.css';
 import { isKid } from '../../lib/people';
 import { useFolded } from '../../lib/useFolded';
 
+/** Someone with a card: a person, or the household. */
+type Person = Pick<Member, 'id' | 'name' | 'color' | 'stage'>;
+const HOME: Person = { id: HOUSEHOLD, name: 'Household', color: UNASSIGNED, stage: 'adult' };
+
 interface Props {
 	today: string;
 	members: Member[];
 	/** Header filter (unused here: every kid with tasks is shown). */
 	focus: string | null;
-	/** Add a task (or, with `goal`, a goal) for a kid. */
-	onAdd: (memberId?: string, goal?: boolean) => void;
+	/** Add a task for someone (or HOUSEHOLD); for a grown-up, `once`: a one-time one. */
+	onAdd: (memberId?: string, once?: boolean) => void;
 	onEdit: (task: Task) => void;
 	/** The parent lock is on: tasks can be ticked, but not added, changed or deleted. */
 	locked?: boolean;
 }
 
 /**
- * The Tasks page (in place of the calendar): every kid's tasks for today, side by side.
+ * The Tasks page (in place of the calendar): every kid's tasks for today, side by side, then every grown-up's
+ * (whoever's device it is first) and the household's.
  * Each card's History link swaps its checklist for a week or month report, where missed days can still be ticked.
  */
 export default function TasksPage({ today, members, onAdd, onEdit, locked }: Props) {
@@ -55,12 +65,7 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 	const deleteTask = useDeleteTask();
 	const reorder = useReorderTasks();
 	// The day's bar counts required tasks only; extras earn stars instead.
-	const progress = taskProgress(
-		tasks,
-		done,
-		today,
-		members.map((m) => m.id),
-	);
+	const progress = taskProgress(tasks, done, today, [...members, HOME]);
 	const buckets = useBuckets().data ?? [];
 	const moments = useMoments(today).data ?? [];
 	// Caught being good is open.
@@ -88,9 +93,26 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 		reorder.mutate(tasks.map((t) => (inGroup.has(t.id) ? groupIds[next++] : t.id)));
 	}
 
-	// Everyone has the shared tasks (but not the kids' goals), so with any of those every member gets a card. Kids (anyone with
-	// a stage below adult) always get one, for their goals and stickers.
-	const kids = members.filter((m) => cardTasks(tasks, m).length > 0 || isKid(m));
+	const auth = useAuthStatus().data;
+	const signedIn = auth?.signedIn ? auth : null;
+	const kids = members.filter(isKid);
+	const grownUps = members.filter((m) => !isKid(m));
+	// Who's using it: signed in on this device, or whose PIN unlocked it. Their card is the grown-ups' first.
+	const named = grownUps.filter((m) => m.name === signedIn?.unlockedBy);
+	const me = grownUps.find((m) => m.id === signedIn?.memberId) ?? (named.length === 1 ? named[0] : undefined);
+	const cards: Person[] = [...kids, ...(me ? [me] : []), ...grownUps.filter((m) => m !== me)];
+	// The household's are for grown-ups: not on a locked screen.
+	if (!locked && tasks.some((t) => t.household)) cards.push(HOME);
+	// A household task is being ticked by someone not known yet: who, then go on.
+	const [asking, setAsking] = useState<{ then: (memberId: string) => void } | null>(null);
+	function who(ticked: boolean, then: (memberId: string) => void) {
+		// Unticking is anyone's, so it doesn't matter whose.
+		const known = me ?? (ticked || grownUps.length === 1 ? grownUps[0] : undefined);
+		if (known) then(known.id);
+		else setAsking({ then });
+	}
+	const by = (t: Task) =>
+		members.find((m) => m.id === done.find((d) => d.taskId === t.id && d.day === today)?.memberId)?.name;
 
 	return (
 		<section className={s.page} aria-label="Tasks" {...tapArea}>
@@ -100,7 +122,7 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 					<div className={panel.dow}>{longDate(fromDayKey(today))}</div>
 				</div>
 				<div className={s.headButtons}>
-					{!locked && kids.some(isKid) && (
+					{!locked && kids.length > 0 && (
 						<Button icon="✨" onClick={() => setCatching(true)}>
 							Caught being good
 						</Button>
@@ -119,7 +141,7 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 				) : tasksQuery.isPending ? (
 					<Loading label="Loading tasks" className={s.board}>
 						{/* One for each kid, or two while the family is still loading. */}
-						{Array.from({ length: kids.length || 2 }, (_, i) => (
+						{Array.from({ length: cards.length || 2 }, (_, i) => (
 							<Skeleton key={i} height="16rem" />
 						))}
 					</Loading>
@@ -127,11 +149,14 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 					<>
 						{tasks.length === 0 && (
 							<p className={s.none}>
-								No tasks yet. Add one for each kid and pick the days it's due; they tick it off here.
+								No tasks yet. Add one for anyone and pick the days it's due; it's ticked off here.
 							</p>
 						)}
 						<div className={s.board}>
-							{kids.map((kid) => {
+							{cards.map((kid) => {
+								const grownUp = !isKid(kid);
+								// Not for the household's card.
+								const member = members.find((m) => m.id === kid.id);
 								const mine = cardTasks(tasks, kid);
 								const showHistory = historyKid === kid.id;
 								// Each group folds by itself; a tap on the header folds everything under it.
@@ -145,21 +170,22 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 									>
 										<KidHeader
 											kid={kid}
+											grownUp={grownUp}
 											progress={progress.get(kid.id)}
-											stars={isKid(kid) ? (buckets.find((b) => b.memberId === kid.id)?.stars ?? 0) : undefined}
+											stars={!grownUp ? (buckets.find((b) => b.memberId === kid.id)?.stars ?? 0) : undefined}
 											showHistory={showHistory}
 											onHistory={() => {
 												setHistoryKid(showHistory ? null : kid.id);
 												folds.fold([kid.id], false, true);
 											}}
 											moments={moments.filter((mo) => mo.memberId === kid.id)}
-											onMoment={locked ? undefined : (moment) => setUnsticking({ kid, moment })}
+											onMoment={locked || !member ? undefined : (moment) => setUnsticking({ kid: member, moment })}
 											folded={folded}
 											onFold={editing ? undefined : (on) => folds.fold([kid.id], on)}
 										/>
-										{!folded && !showHistory && potty.some((c) => c.memberId === kid.id) && (
+										{!folded && !showHistory && member && potty.some((c) => c.memberId === kid.id) && (
 											<PottyCard
-												kid={kid}
+												kid={member}
 												chart={potty.find((c) => c.memberId === kid.id)!}
 												canEdit={!locked}
 												compact
@@ -167,7 +193,14 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 											/>
 										)}
 										{folded ? null : showHistory ? (
-											<TaskHistory kid={kid} tasks={mine} today={today} onEdit={locked ? undefined : onEdit} />
+											<TaskHistory
+												kid={kid}
+												tasks={mine}
+												today={today}
+												onEdit={locked ? undefined : onEdit}
+												grownUp={grownUp}
+												who={kid.id === HOUSEHOLD ? who : undefined}
+											/>
 										) : (
 											<>
 												<TodayList
@@ -176,16 +209,22 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 													done={done}
 													today={today}
 													editing={editing}
-													onTick={(c, ticked) =>
-														setDone.mutate({ taskId: c.id, memberId: kid.id, day: today, done: !ticked })
-													}
+													onTick={(c, ticked) => {
+														const go = (memberId: string) =>
+															setDone.mutate({ taskId: c.id, memberId, day: today, done: !ticked });
+														if (c.household) who(ticked, go);
+														else go(kid.id);
+													}}
+													grownUp={grownUp}
+													onAdd={locked ? undefined : (once) => onAdd(kid.id, once)}
+													by={kid.id === HOUSEHOLD ? by : undefined}
 													onEdit={onEdit}
 													onDelete={setToDelete}
 													onReorder={reorderGroup}
 													folded={(group) => folds.isFolded(groupId(group))}
 													onFold={(group, on) => folds.fold([groupId(group)], on)}
 												/>
-												{!editing && !locked && (
+												{!editing && !locked && !grownUp && (
 													<div className={s.addRow}>
 														<Button variant="quiet" size="sm" icon="+" onClick={() => onAdd(kid.id)}>
 															Add task/goal
@@ -227,22 +266,41 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 				)}
 			</div>
 
+			{asking && (
+				<Sheet label="Who did it?" onClose={() => setAsking(null)} className={sheet.confirm}>
+					<h2 className={sheet.heading}>Who did it?</h2>
+					<div className={s.choices}>
+						{grownUps.map((m) => (
+							<PickChip
+								key={m.id}
+								name={m.name}
+								color={m.color}
+								on={false}
+								onClick={() => {
+									asking.then(m.id);
+									setAsking(null);
+								}}
+							/>
+						))}
+					</div>
+				</Sheet>
+			)}
 			{toDelete && (
 				<ConfirmDialog
 					title={`Delete "${toDelete.title}"?`}
-					confirmLabel={toDelete.memberId ? 'Delete' : 'Delete for everyone'}
+					confirmLabel={toDelete.memberId || toDelete.household ? 'Delete' : 'Delete for everyone'}
 					onCancel={() => setToDelete(null)}
 					onConfirm={() => {
 						deleteTask.mutate(toDelete.id);
 						setToDelete(null);
 					}}
 				>
-					{toDelete.memberId
+					{toDelete.memberId || toDelete.household
 						? "Its ticks and any stars it earned will be removed too (out of jars, if they're in one). This can't be undone."
 						: "This task is shared, so it's removed for everyone, with all their ticks and stars. This can't be undone."}
 				</ConfirmDialog>
 			)}
-			{catching && <MomentDialog kids={kids.filter(isKid)} today={today} onClose={() => setCatching(false)} />}
+			{catching && <MomentDialog kids={kids} today={today} onClose={() => setCatching(false)} />}
 			{unsticking && (
 				<ConfirmDialog
 					title={`Remove ${unsticking.kid.name}'s ${momentKind(unsticking.moment.kind).label.toLowerCase()} sticker?`}

@@ -36,12 +36,7 @@ export default function KidsToday({
 	const tasks = tasksQuery.data ?? [];
 	const thisWeek = useMemo(() => startOfWeek(day), [today]); // eslint-disable-line react-hooks/exhaustive-deps
 	const done = useTasksDone(thisWeek).data ?? [];
-	const progress = taskProgress(
-		tasks,
-		done,
-		today,
-		kids.map((k) => k.id),
-	);
+	const progress = taskProgress(tasks, done, today, kids);
 	const moments = useMoments(today).data ?? [];
 	const buckets = useBuckets().data ?? [];
 	const [catching, setCatching] = useState(false);

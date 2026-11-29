@@ -72,8 +72,8 @@ import { useUiScale } from './lib/useUiScale';
 type Open =
 	/** An event: a new one on `day`, or `event`. special: a new special day, from Today. */
 	| { kind: 'event'; day: string; event?: CalEvent; special?: boolean }
-	/** A task: one to edit, or a kid to start a new one for (as a goal). blank: from the round +, no one picked yet. */
-	| { kind: 'task'; blank?: boolean; task?: Task; memberId?: string; goal?: boolean }
+	/** A task: one to edit, or someone to start a new one for (a kid's as a goal; a grown-up's one-time, `once`). blank: from the round +, no one picked yet. */
+	| { kind: 'task'; blank?: boolean; task?: Task; memberId?: string; goal?: boolean; once?: boolean }
 	/** A guardian's PIN, then `then` (e.g. opening Settings). */
 	| { kind: 'unlock'; then?: () => void }
 	| { kind: 'kidModeStart' }
@@ -124,12 +124,7 @@ export default function App() {
 	// Today's task progress per person, shown as a fill behind each name in the calendar's filters.
 	const tasks = useTasks().data ?? [];
 	const tasksDone = useTasksDone(startOfWeek(fromDayKey(today))).data ?? [];
-	const progress = taskProgress(
-		tasks,
-		tasksDone,
-		today,
-		members.map((m) => m.id),
-	);
+	const progress = taskProgress(tasks, tasksDone, today, members);
 	const deleteEvent = useDeleteEvent();
 
 	// Confetti and a big Hooray when a kid ticks the last of today's required tasks, or fills a reward jar.
@@ -443,7 +438,7 @@ export default function App() {
 								members={members}
 								focus={focus.length === 1 ? focus[0] : null}
 								locked={!parentLock.parent}
-								onAdd={(memberId, goal) => setOpen({ kind: 'task', memberId, goal })}
+								onAdd={(memberId, once) => setOpen({ kind: 'task', memberId, once })}
 								onEdit={(task) => setOpen({ kind: 'task', task })}
 							/>
 						) : page === 'lists' ? (
@@ -533,6 +528,7 @@ export default function App() {
 						}
 						blank={taskDialog.blank}
 						goal={taskDialog.goal}
+						once={taskDialog.once}
 						members={members}
 						onSave={saveTaskInput}
 						onDelete={removeTask}

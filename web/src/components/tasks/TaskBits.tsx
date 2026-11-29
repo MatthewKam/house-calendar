@@ -1,5 +1,5 @@
 import { dayKey, fromDayKey } from '../../lib/dates';
-import { categoryLabel } from '../../lib/tasks';
+import { categoryLabel, dueLabel, overdue } from '../../lib/tasks';
 import type { Task } from '../../lib/types';
 import { StarIcon } from '../ui/icons';
 import { Tag } from '../ui/Chip';
@@ -20,8 +20,29 @@ export function TaskName({ task }: { task: Task }) {
 	);
 }
 
-/** Its tags: Everyone (a shared task), its category, and the stars an extra is worth. */
-export function TaskTags({ task }: { task: Task }) {
+/**
+ * Its tags: Everyone (a shared task), its category, when it's due, and the stars an extra is worth. On a grown-up's
+ * card (`grownUp`), just whether it's everyone's and when it's due.
+ */
+export function TaskTags({ task, grownUp }: { task: Task; grownUp?: string }) {
+	const today = dayKey(new Date());
+	const late = !!grownUp && overdue(task, grownUp, today);
+	if (grownUp)
+		return (
+			<>
+				{!task.memberId && !task.household && <Tag className={s.tag}>Everyone</Tag>}
+				{late && (
+					<Tag className={s.tag} tone="danger">
+						Overdue
+					</Tag>
+				)}
+				{!late && task.dueBy && (
+					<Tag className={s.tag} tone="soon">
+						{dueLabel(task.dueBy, today)}
+					</Tag>
+				)}
+			</>
+		);
 	return (
 		<>
 			{/* Editing or deleting a shared task changes it for the whole family. */}
@@ -32,7 +53,7 @@ export function TaskTags({ task }: { task: Task }) {
 			{/* One-time: when it's gone from the list. */}
 			{task.dueBy && (
 				<Tag className={s.tag} tone="soon">
-					{task.dueBy === dayKey(new Date())
+					{task.dueBy === today
 						? 'Today only'
 						: `By ${fromDayKey(task.dueBy).toLocaleDateString([], { weekday: 'short' })}`}
 				</Tag>
@@ -51,10 +72,24 @@ export function TaskTags({ task }: { task: Task }) {
 }
 
 /** A task to tick off (today's list, or a day picked in History). */
-export function TaskTick({ task, ticked, onToggle }: { task: Task; ticked: boolean; onToggle: () => void }) {
+export function TaskTick({
+	task,
+	ticked,
+	onToggle,
+	grownUp,
+	by,
+}: {
+	task: Task;
+	ticked: boolean;
+	onToggle: () => void;
+	/** On a grown-up's card (their id, or HOUSEHOLD): crossed out once done, with fewer tags. */
+	grownUp?: string;
+	/** Who did it, for the household's. */
+	by?: string;
+}) {
 	return (
 		<button
-			className={`${s.task} ${ticked ? s.ticked : ''} ${task.required ? '' : s.extra}`}
+			className={`${s.task} ${ticked ? s.ticked : ''} ${grownUp ? s.grown : ''} ${task.required ? '' : s.extra}`}
 			aria-pressed={ticked}
 			onClick={() => {
 				feel(ticked ? 'select' : 'done');
@@ -67,7 +102,8 @@ export function TaskTick({ task, ticked, onToggle }: { task: Task; ticked: boole
 			<span className={s.taskTitle}>
 				<TaskName task={task} />
 			</span>
-			<TaskTags task={task} />
+			{ticked && by && <span className={s.by}>✓ {by}</span>}
+			<TaskTags task={task} grownUp={grownUp} />
 		</button>
 	);
 }
