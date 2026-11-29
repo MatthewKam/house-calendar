@@ -1160,7 +1160,9 @@ describe('the phone app', () => {
 
 		// The media key opens pictures (here: none by that id, so the household says not found), and nothing else.
 		expect((await call('GET', `/api/photos/nope/full?media=${media}`)).statusCode).toBe(404);
-		expect((await call('GET', `/api/photos/nope/full?media=${media.slice(0, -1)}x`)).statusCode).toBe(401);
+		// One character off (whichever it ends in).
+		const wrong = media.slice(0, -1) + (media.endsWith('x') ? 'y' : 'x');
+		expect((await call('GET', `/api/photos/nope/full?media=${wrong}`)).statusCode).toBe(401);
 		expect((await call('GET', `/api/members?media=${media}`)).statusCode).toBe(401);
 		// Signed out, it stops working.
 		await call('POST', '/api/account/signout', auth);
