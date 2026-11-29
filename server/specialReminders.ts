@@ -7,6 +7,7 @@ import { dateOfKey } from '../shared/dayPlans.ts';
 import { birthdays, specialDaysBetween, specialEvent, type SpecialDay } from '../shared/specialDays.ts';
 import {
 	MOST,
+	type ReminderInput,
 	SpecialReminderNew,
 	overEverywhere,
 	remindDay,
@@ -106,6 +107,28 @@ const beforeOf = (r: Row): Before | null => (r.amount && r.unit ? { amount: r.am
 const HOURS: Record<Unit, number> = { hour: 1, day: 24, week: 168, month: 730 };
 const length = (b: Before | null) => (b ? b.amount * HOURS[b.unit] : 0);
 
+/** Why a reminder can't be that long before; null when it can. `timed`: hours before are fine. */
+export function reminderProblem({ before }: ReminderInput, timed: boolean) {
+	if (before?.unit === 'hour' && !timed) return 'Hours before are for events';
+	if (before && before.amount > MOST[before.unit]) return `At most ${MOST[before.unit]} ${before.unit}s before`;
+	return null;
+}
+
+/** Adds a reminder on `key` (called `name`), just for that person; answers with its id. */
+export function addReminder(
+	db: DB,
+	memberId: string | null,
+	key: string,
+	name: string,
+	{ before, note }: ReminderInput,
+) {
+	const id = randomUUID();
+	db.prepare(
+		'INSERT INTO special_reminders (id, member_id, key, name, amount, unit, note) VALUES (?, ?, ?, ?, ?, ?, ?)',
+	).run(id, memberId, key, name, before?.amount ?? null, before?.unit ?? null, note || null);
+	return id;
+}
+
 /**
  * Whether it's just the once and over: a day that's past in every time zone, or an event that doesn't
  * repeat and has started (all day: its first day's past). Special days and repeating events come round again.
@@ -152,15 +175,10 @@ export function registerSpecialReminders(app: FastifyInstance, db: DB) {
 			const viewer = req.raw.viewer;
 			if (viewer && viewer.role !== 'guardian') return reply.code(403).send({ error: 'Reminders are for grown-ups' });
 			const { key, name, before, note } = req.body;
-			if (before?.unit === 'hour' && !key.startsWith('series:'))
-				return reply.code(400).send({ error: 'Hours before are for events' });
-			if (before && before.amount > MOST[before.unit])
-				return reply.code(400).send({ error: `At most ${MOST[before.unit]} ${before.unit}s before` });
+			const problem = reminderProblem({ before, note }, key.startsWith('series:'));
+			if (problem) return reply.code(400).send({ error: problem });
 			if (isOver(db, key, new Date())) return reply.code(400).send({ error: 'That day has already gone by' });
-			const id = randomUUID();
-			db.prepare(
-				'INSERT INTO special_reminders (id, member_id, key, name, amount, unit, note) VALUES (?, ?, ?, ?, ?, ?, ?)',
-			).run(id, viewer?.memberId ?? null, key, name, before?.amount ?? null, before?.unit ?? null, note || null);
+			const id = addReminder(db, viewer?.memberId ?? null, key, name, { before, note });
 			reply.code(201);
 			return { id };
 		},

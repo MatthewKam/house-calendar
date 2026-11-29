@@ -141,6 +141,7 @@ export function moveSeries(db: DB, from: string, to: string, pairs: [string, str
 		'UPDATE day_list SET key = @n WHERE key = @o AND NOT EXISTS (SELECT 1 FROM day_list WHERE key = @n)',
 	);
 	const reminders = db.prepare('UPDATE special_reminders SET key = @n WHERE key = @o');
+	const alerts = db.prepare('UPDATE OR IGNORE event_alerts SET key = @n WHERE key = @o');
 	for (const [a, b] of pairs) {
 		for (const t of tables) t.run({ from, to, a, b });
 		checklist.run({ from, to, a, b });
@@ -148,6 +149,7 @@ export function moveSeries(db: DB, from: string, to: string, pairs: [string, str
 		notes.run(keys);
 		list.run(keys);
 		reminders.run(keys);
+		alerts.run(keys);
 	}
 }
 

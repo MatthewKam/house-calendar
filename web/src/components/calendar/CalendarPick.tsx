@@ -1,3 +1,4 @@
+import { Select } from '../ui/Field';
 import { useState } from 'react';
 import { useCalendars, useSetSetting, useSettings, useSyncStatus } from '../../lib/queries';
 
@@ -46,14 +47,14 @@ export function CalendarPick({
 	return (
 		<label className={className}>
 			Calendar
-			<select value={target.chosen} onChange={(e) => target.pick(e.target.value)}>
+			<Select value={target.chosen} onChange={(e) => target.pick(e.target.value)}>
 				{target.options.map((c) => (
 					<option key={c.id} value={c.id}>
 						{target.label(c)} ({c.provider === 'google' ? 'Google' : 'iCloud'})
 					</option>
 				))}
 				<option value="local">This wall only</option>
-			</select>
+			</Select>
 		</label>
 	);
 }

@@ -122,5 +122,6 @@ export const keys = {
 	// Under 'tasksDone' too: finishing an activity can earn a star.
 	learn: (today: string) => ['tasksDone', 'learn', today] as const,
 	specialReminders: ['specialReminders'] as const,
+	eventAlerts: ['eventAlerts'] as const,
 	dayPlans: ['dayPlans'] as const,
 };

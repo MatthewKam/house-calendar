@@ -1,4 +1,4 @@
--- A household's database (server/db.ts), at version 74. Written by server/schema.test.ts; don't edit by hand.
+-- A household's database (server/db.ts), at version 75. Written by server/schema.test.ts; don't edit by hand.
 
 CREATE TABLE auth (
     id        INTEGER PRIMARY KEY CHECK (id = 1),
@@ -87,6 +87,13 @@ CREATE TABLE day_notes (
     key        TEXT PRIMARY KEY,
     note       TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+
+CREATE TABLE event_alerts (
+    member_id TEXT NOT NULL,
+    key       TEXT NOT NULL,
+    minutes   INTEGER NOT NULL,
+    PRIMARY KEY (member_id, key)
   );
 
 CREATE TABLE event_checklist (

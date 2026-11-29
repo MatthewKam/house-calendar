@@ -4,13 +4,9 @@
 import { z } from 'zod';
 import { addDayKey, dayKey, fromDayKey } from './days.ts';
 import { PlanKey } from './dayPlans.ts';
+import { Before, MOST, ReminderInput, UNITS, type Unit } from './remindBefore.ts';
 
-/** How long before: a number of hours (an event with a time only), days, weeks or months. */
-export const UNITS = ['hour', 'day', 'week', 'month'] as const;
-export type Unit = (typeof UNITS)[number];
-/** The most of each (the server looks this far ahead). */
-export const MOST: Record<Unit, number> = { hour: 48, day: 60, week: 12, month: 12 };
-export const Before = z.object({ amount: z.int().min(1).max(60), unit: z.enum(UNITS) });
+export { Before, MOST, ReminderInput, UNITS, type Unit };
 
 /** One of your reminders (GET /api/special-reminders gives yours). */
 export const SpecialReminder = z.object({
@@ -26,11 +22,9 @@ export const SpecialReminder = z.object({
 export const SpecialReminderNew = z.strictObject({
 	key: PlanKey,
 	name: z.string().min(1).max(200),
-	before: Before.nullable(),
-	note: z.string().trim().max(200).nullable().optional(),
+	...ReminderInput.shape,
 });
 
-export type Before = z.infer<typeof Before>;
 export type SpecialReminder = z.infer<typeof SpecialReminder>;
 export type SpecialReminderNew = z.infer<typeof SpecialReminderNew>;
 

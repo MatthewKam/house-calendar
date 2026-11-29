@@ -189,6 +189,36 @@ describe('special day reminders', () => {
 		);
 	});
 
+	it("saves a new event's reminders with it, and sends them", async () => {
+		const { db, call, pusher, sent } = setup();
+		await phone(db, call);
+		const make = (extra: object) =>
+			call('POST', '/api/events', {
+				title: 'Recital',
+				allDay: false,
+				start: '2026-10-10T01:00:00.000Z',
+				end: '2026-10-10T02:00:00.000Z',
+				memberIds: [],
+				...extra,
+			});
+		const ev = await make({ reminders: [{ before: before(1), note: 'Get flowers' }, { before: before(2, 'hour') }] });
+		expect(ev.status).toBe(201);
+		expect((await call('GET', '/api/special-reminders')).body).toEqual([
+			{ id: expect.any(String), key: ev.body.planKey, before: before(1), note: 'Get flowers' },
+			{ id: expect.any(String), key: ev.body.planKey, before: before(2, 'hour'), note: null },
+		]);
+		await sendDue(db, pusher, new Date('2026-10-08T15:01:00Z'));
+		await sendDue(db, pusher, new Date('2026-10-09T23:01:00Z'));
+		expect(sent.map((a) => a.title)).toEqual(['📅 Recital is tomorrow', '📅 Recital is in 2 hours']);
+		// One that can't be: no event either.
+		const count = () => (db.prepare('SELECT COUNT(*) n FROM events').get() as { n: number }).n;
+		const was = count();
+		const day = { allDay: true, start: '2026-10-10', end: '2026-10-11' };
+		expect((await make({ ...day, reminders: [{ before: before(2, 'hour') }] })).status).toBe(400);
+		expect((await make({ reminders: [{ before: before(13, 'week') }] })).status).toBe(400);
+		expect(count()).toBe(was);
+	});
+
 	it('takes none on a one-off day or event gone by; what comes round again is fine', async () => {
 		const { db, call } = setup();
 		const add = async (key: string) =>

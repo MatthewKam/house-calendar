@@ -1113,6 +1113,15 @@ const migrations: Migration[] = [
   );
   CREATE INDEX recipe_shares_recipe ON recipe_shares(recipe_id);
   `,
+	// Alerts on events (eventAlerts.ts): whose ('' with no sign-in), the event's planKey, and how long before.
+	`
+  CREATE TABLE event_alerts (
+    member_id TEXT NOT NULL,
+    key       TEXT NOT NULL,
+    minutes   INTEGER NOT NULL,
+    PRIMARY KEY (member_id, key)
+  );
+  `,
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */

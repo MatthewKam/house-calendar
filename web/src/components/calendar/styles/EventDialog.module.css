@@ -14,31 +14,67 @@
 	padding: 0 0.9rem;
 	font-size: 0.95rem;
 }
-.labelHint {
-	text-transform: none;
-	letter-spacing: 0;
-}
 .label {
 	color: var(--muted);
 	font-size: 0.85rem;
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
 }
-.toggle {
+/* A label that reads as a sentence, as it's written. */
+.labelPlain {
+	text-transform: none;
+	letter-spacing: 0;
+}
+/* All day and Special day (and who it's for: Everyone), on one line, each switch right after its words. */
+.switches {
 	display: flex;
+	align-items: flex-start;
+	gap: var(--space-7);
+}
+.switches > * {
+	flex: none;
+}
+.switches > :last-child {
+	flex: 0 1 auto;
+	min-width: 0;
+}
+/* This event is for: Everyone, and its switch. */
+.switches.forLine {
 	align-items: center;
-	gap: 0.5rem;
-	font-size: 1.05rem;
+	gap: var(--space-3);
 }
-.toggle input {
-	width: 1.4rem;
-	height: 1.4rem;
+.switches li {
+	gap: var(--space-2);
 }
-.toggleNote {
+/* Narrow phones: closer, then smaller, so the words stay whole. */
+@media (max-width: 429.98px) {
+	.switches {
+		gap: var(--space-3);
+	}
+}
+@media (max-width: 389.98px) {
+	.switches {
+		font-size: var(--text-sm);
+	}
+}
+@media (max-width: 339.98px) {
+	.switches {
+		font-size: var(--text-xs);
+	}
+}
+/* What Special day's ⓘ shows, just under it: as wide as its row, never widening it. */
+.switchNote {
+	width: 0;
+	min-width: 100%;
+	margin: 0;
+	font-size: var(--text-sm);
 	color: var(--muted);
-	font-size: 0.9rem;
 }
-
+/* A row's title with the ⓘ after it. */
+.infoTitle {
+	display: inline-flex;
+	align-items: center;
+}
 .problem {
 	color: var(--danger);
 	font-size: 0.95rem;
@@ -82,6 +118,8 @@
 	padding: 0.6rem 0.8rem;
 	border: 1px solid var(--line);
 	border-radius: var(--radius-sm);
+	/* Its own height, however long the form: it would give way first otherwise. */
+	flex: none;
 	width: 100%;
 	box-sizing: border-box;
 	resize: vertical;
@@ -223,14 +261,6 @@
 	font-size: 0.85rem;
 	color: var(--muted);
 }
-.calendarPick select {
-	font-size: 1.05rem;
-	padding: 0.55rem 0.6rem;
-	border: 1px solid var(--line);
-	border-radius: var(--radius-sm);
-	color: var(--text);
-	background: var(--surface);
-}
 
 /* "This day only or every day?" for a repeating event. */
 .scopeAsk {
@@ -277,4 +307,22 @@
 /* All day: no times, just the two days. */
 .whenDays {
 	grid-template-columns: auto auto;
+}
+/* Alert: its label, and the pick taking the rest of the line; a custom one's number and unit under it. */
+.pickRow {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+}
+.pickRow select {
+	flex: 1;
+}
+.pickCustom {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-3);
+}
+.pickCustom input {
+	width: 5.5rem;
 }

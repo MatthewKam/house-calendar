@@ -5,6 +5,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { addDays, dayKey } from '../dates';
+import type { EventAlert } from '../../../../shared/eventAlerts.ts';
 import type { EventInput, CalEvent, LeaveAlert, ChecklistItem, OutboxStatus, Visibility } from '../types';
 import { showNow, putBack, newId, REFRESH_MS, keys, askLive } from './shared';
 
@@ -85,7 +86,7 @@ export function useSaveEvent() {
 		mutationFn: ({ id, input }: { id?: string; input: EventInput }) =>
 			id ? api.updateEvent(id, input) : api.addEvent(input),
 		onMutate: ({ id, input }) => {
-			const { scope: _scope, calendarId, ...details } = input;
+			const { scope: _scope, calendarId, reminders: _reminders, alert: _alert, ...details } = input;
 			return showNow(qc, [
 				{
 					key: keys.events,
@@ -118,8 +119,14 @@ export function useSaveEvent() {
 		},
 		onError: putBack(qc),
 		// An iCloud or Google event's edit also changes what's waiting to be sent.
+		// A new one can bring reminders and an alert.
 		onSettled: () =>
-			Promise.all([qc.invalidateQueries({ queryKey: keys.events }), qc.invalidateQueries({ queryKey: ['outbox'] })]),
+			Promise.all([
+				qc.invalidateQueries({ queryKey: keys.events }),
+				qc.invalidateQueries({ queryKey: ['outbox'] }),
+				qc.invalidateQueries({ queryKey: keys.specialReminders }),
+				qc.invalidateQueries({ queryKey: keys.eventAlerts }),
+			]),
 	});
 }
 
@@ -281,5 +288,31 @@ export function useTravelTimes(eventIds: string[]) {
 		staleTime: 5 * 60_000,
 		retry: false,
 		placeholderData: keepPreviousData,
+	});
+}
+
+/** Your alerts on events (server/eventAlerts.ts): how long before each, by its planKey. */
+export function useEventAlerts(enabled = true) {
+	return useQuery({ queryKey: keys.eventAlerts, queryFn: api.eventAlerts, enabled });
+}
+
+/** Sets your alert on an event, every time it repeats; null: none. */
+export function useSetEventAlert() {
+	const qc = useQueryClient();
+	return useMutation({
+		mutationFn: ({ id, minutes }: { id: string; key: string; minutes: number | null }) =>
+			api.setEventAlert(id, minutes),
+		onMutate: ({ key, minutes }) =>
+			showNow(qc, [
+				{
+					key: keys.eventAlerts,
+					apply: (list: EventAlert[]) => [
+						...list.filter((a) => a.key !== key),
+						...(minutes === null ? [] : [{ key, minutes }]),
+					],
+				},
+			]),
+		onError: putBack(qc),
+		onSettled: () => qc.invalidateQueries({ queryKey: keys.eventAlerts }),
 	});
 }

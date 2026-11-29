@@ -1,14 +1,24 @@
 import { useState, type FormEvent } from 'react';
 import { addDays, dayKey, fromDayKey, hhmm, timeLabel, toInstant, longDate } from '../../lib/dates';
 import { UNASSIGNED } from '../../lib/color';
-import { useCalendars, useSetPeople, useSetSpecial, useSetVisibility } from '../../lib/queries';
+import {
+	useCalendars,
+	useEventAlerts,
+	usePlansAccess,
+	useSetEventAlert,
+	useSetPeople,
+	useSetSpecial,
+	useSetVisibility,
+} from '../../lib/queries';
 import type { CalEvent, EventInput, Member, Scope, Visibility } from '../../lib/types';
 import { PencilIcon } from '../ui/icons';
 import { Button } from '../ui/Button';
 import TravelInfo from './TravelInfo';
 import EventChecklist from './EventChecklist';
-import { EventReminders } from './Reminders';
+import { EventReminders, NewEventReminders } from './Reminders';
 import EventForecast from './EventForecast';
+import AlertPick from './AlertPick';
+import { wholeDays } from '../../../../shared/eventAlerts.ts';
 import AddressInput from './AddressInput';
 import { PickChip } from '../ui/NameChip';
 import { feel } from '../../lib/haptics';
@@ -17,9 +27,9 @@ import { Segmented } from '../ui/Segmented';
 import s from './styles/EventDialog.module.css';
 import DateInput from '../ui/DateInput';
 import { CalendarPick, useNewEventCalendar } from './CalendarPick';
-import { isKid, firstName } from '../../lib/people';
 import Sheet from '../ui/Sheet';
 import ConfirmDialog from '../ui/ConfirmDialog';
+import { InfoButton } from '../ui/InfoButton';
 import Switch from '../ui/Switch';
 import { Input } from '../ui/Field';
 import { List, ListRow } from '../ui/ListRow';
@@ -40,10 +50,8 @@ interface Props {
 	special?: boolean;
 }
 
-const QUICK = ['Practice', 'Appointment', 'Dinner out', 'Pick up', 'Work trip'];
-
 /**
- * Who an event is for: tap people to add or remove them (any number), or Everyone to clear the list.
+ * Who an event is for: tap people to add or remove them (any number), or turn on Everyone.
  * Shared by the event form and the iCloud event summary.
  */
 function WhoPicker({
@@ -55,32 +63,51 @@ function WhoPicker({
 	value: string[];
 	onChange: (ids: string[]) => void;
 }) {
-	const chip = (id: string | null, name: string, color: string, on: boolean) => (
-		<PickChip
-			key={id ?? 'everyone'}
-			name={name}
-			color={color}
-			on={on}
-			onClick={() =>
-				onChange(
-					id === null
-						? []
-						: value.includes(id)
-							? value.filter((x) => x !== id)
-							: // Keep family order so the stripe and names read the same everywhere.
-								members.map((m) => m.id).filter((x) => x === id || value.includes(x)),
-				)
-			}
-		/>
-	);
+	// Everyone: nobody in particular, or every person picked. Turned off, it's back to the last few picked
+	// (or the first person, as a new event starts).
+	const isEveryone = (ids: string[]) => ids.length === 0 || members.every((m) => ids.includes(m.id));
+	const everyone = isEveryone(value);
+	const [last, setLast] = useState(everyone ? members.slice(0, 1).map((m) => m.id) : value);
+	const change = (ids: string[]) => {
+		if (!isEveryone(ids)) setLast(ids);
+		onChange(ids);
+	};
 	return (
 		<>
-			<div className={s.label}>
-				Who <span className={s.labelHint}>· tap everyone it's for</span>
+			<div className={`${s.switches} ${s.forLine}`}>
+				<span className={`${s.label} ${s.labelPlain}`}>This event is for:</span>
+				<List>
+					<ListRow
+						title="Everyone"
+						trailing={
+							<Switch
+								label="Everyone"
+								on={everyone}
+								// One person (or none): everyone's all there is.
+								disabled={members.length < 2}
+								onChange={(on) => change(on ? [] : last)}
+							/>
+						}
+					/>
+				</List>
 			</div>
 			<div className={s.wrap}>
-				{members.map((m) => chip(m.id, m.name, m.color, value.includes(m.id)))}
-				{chip(null, 'Everyone', UNASSIGNED, value.length === 0)}
+				{members.map((m) => (
+					<PickChip
+						key={m.id}
+						name={m.name}
+						color={m.color}
+						on={value.includes(m.id)}
+						onClick={() =>
+							change(
+								value.includes(m.id)
+									? value.filter((x) => x !== m.id)
+									: // Keep family order so the stripe and names read the same everywhere.
+										members.map((x) => x.id).filter((x) => x === m.id || value.includes(x)),
+							)
+						}
+					/>
+				))}
 			</div>
 		</>
 	);
@@ -104,6 +131,27 @@ function SeenPicker({ value, onChange }: { value: Visibility; onChange: (v: Visi
 				options={SEEN.map(({ id, label }) => ({ id, label }))}
 			/>
 			<div className={s.seenHint}>{SEEN.find((o) => o.id === value)?.hint}</div>
+		</>
+	);
+}
+
+/** Your alert on a synced event's summary: saved as it's picked. */
+function EventAlertPick({ event }: { event: CalEvent }) {
+	const access = usePlansAccess();
+	const saved = useEventAlerts(access.reminders).data;
+	const set = useSetEventAlert();
+	if (!access.reminders || event.busy || !saved) return null;
+	const over =
+		!event.repeats && (event.allDay ? event.start < dayKey(new Date()) : Date.parse(event.start) <= Date.now());
+	return (
+		<>
+			<AlertPick
+				value={saved.find((a) => a.key === event.planKey)?.minutes ?? null}
+				onChange={(minutes) => set.mutate({ id: event.id, key: event.planKey, minutes })}
+				allDay={event.allDay}
+				disabled={over}
+			/>
+			{set.isError && <div className={s.problem}>Couldn't save: {set.error.message}</div>}
 		</>
 	);
 }
@@ -171,6 +219,7 @@ function SyncedEvent({
 				<TravelInfo event={event} locked={locked} />
 				<EventForecast event={event} />
 				<EventChecklist event={event} locked={locked} />
+				<EventAlertPick event={event} />
 				<EventReminders event={event} />
 				{draft ? (
 					<>
@@ -241,15 +290,6 @@ function SyncedEvent({
 	);
 }
 
-/** Whose Today a special day counts down on: the kids it's for, or with none picked (or only grown-ups), every kid's. */
-function specialFor(members: Member[], memberIds: string[]) {
-	const kids = members.filter(isKid);
-	const picked = kids.filter((k) => memberIds.includes(k.id)).map((k) => `${firstName(k.name)}'s`);
-	if (picked.length === 0 || picked.length === kids.length)
-		return kids.length > 1 ? "the kids'" : `${kids[0] ? firstName(kids[0].name) : 'the kids'}'s`;
-	return picked.join(' and ');
-}
-
 export default function EventDialog(props: Props) {
 	const [editing, setEditing] = useState(false);
 	// Synced events are changed here only in calendars that take changes (iCloud's, and Google's the person can change).
@@ -275,9 +315,7 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 		feel('select');
 		onClose();
 	};
-	const setVisibility = useSetVisibility();
 	const setSpecial = useSetSpecial();
-	const calendars = useCalendars().data ?? [];
 	// Form starts from the event being edited, or a one-hour slot on the tapped day.
 	// The parent remounts this dialog (via key) for each open, so initial state is enough.
 	const firstDate = event ? (event.allDay ? event.start : dayKey(new Date(event.start))) : day;
@@ -306,16 +344,24 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 	const [keepPhoto, setKeepPhoto] = useState(true);
 	// A special day: a countdown on the kids' Today (the ones it's for, or all of them).
 	const [special, setSpecialDay] = useState(event?.special ?? !!newSpecial);
+	// Your alert on it: as picked, else as it was. Nothing to pick on a one-off that's started.
+	const access = usePlansAccess();
+	const savedAlerts = useEventAlerts(!!event && access.reminders).data;
+	const setEventAlert = useSetEventAlert();
+	const [alertPick, setAlertPick] = useState<number | null | undefined>(undefined);
+	const savedAlert = savedAlerts?.find((a) => a.key === event?.planKey)?.minutes ?? null;
+	const alert = alertPick === undefined ? savedAlert : alertPick;
+	const alertOver =
+		!event?.repeats &&
+		(allDay ? date < dayKey(new Date()) : !!startTime && Date.parse(toInstant(date, startTime)) <= Date.now());
+	// A new event's reminders, saved with it.
+	const [reminders, setReminders] = useState<NonNullable<EventInput['reminders']>>([]);
+	const [specialInfo, setSpecialInfo] = useState(false);
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	// A repeating iCloud event asks "this day or every day?" before saving.
 	const [askScope, setAskScope] = useState<EventInput | null>(null);
 	const repeating = !!event?.repeats && event.calendarId !== 'local';
 	const target = useNewEventCalendar(!event && !!canEditSynced);
-	const chosenCalendar = target.chosen;
-	// Who sees it: as picked, else the event's own, else (new) the chosen calendar's default.
-	const [seenPick, setSeenPick] = useState<Visibility | null>(null);
-	const seen =
-		seenPick ?? event?.visibility ?? calendars.find((c) => c.id === chosenCalendar)?.visibility ?? 'everyone';
 
 	const problem = !title.trim()
 		? 'Add a title'
@@ -331,15 +377,17 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 		const t = title.trim();
 		const place = location.trim() || null;
 		// Only new events choose a calendar.
-		const where: Pick<EventInput, 'calendarId' | 'visibility' | 'special' | 'notes' | 'photoId'> = event
+		const where: Pick<EventInput, 'calendarId' | 'special' | 'notes' | 'photoId' | 'reminders' | 'alert'> = event
 			? {}
 			: target.forSave();
-		// A new event says who sees it when it's picked; an existing one changes it on its own.
-		if (!event && seenPick) where.visibility = seenPick;
-		if (event && seenPick && seenPick !== event.visibility)
-			setVisibility.mutate({ id: event.id, visibility: seenPick });
 		// A new event says it's special when it's made; an existing one changes it on its own.
 		if (!event && special) where.special = true;
+		// Made all day: by the day.
+		const alertNow = alert !== null && allDay ? wholeDays(alert) : alert;
+		if (!event && alertNow !== null && !alertOver) where.alert = alertNow;
+		if (event && alertPick !== undefined && alertNow !== savedAlert)
+			setEventAlert.mutate({ id: event.id, key: event.planKey, minutes: alertNow });
+		if (!event && reminders.length) where.reminders = reminders;
 		if (event && special !== event.special) setSpecial.mutate({ id: event.id, special });
 		// Notes (an iCloud or Google event's go there too), only when changed; the flyer, when taken off.
 		const nextNotes = notes.trim() || null;
@@ -386,58 +434,26 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 					autoFocus={!event}
 					onChange={(e) => setTitle(e.target.value)}
 				/>
-				{!event && (
-					<div className={s.wrap}>
-						{QUICK.map((q) => (
-							<button key={q} type="button" className={s.chip} onClick={() => setTitle(q)}>
-								{q}
-							</button>
-						))}
+
+				<div className={s.switches}>
+					<List>
+						<ListRow title="All day" trailing={<Switch on={allDay} onChange={setAllDay} label="All day" />} />
+					</List>
+					<div>
+						<List>
+							<ListRow
+								title={
+									<span className={s.infoTitle}>
+										Special day
+										<InfoButton about="Special day" open={specialInfo} onToggle={() => setSpecialInfo(!specialInfo)} />
+									</span>
+								}
+								trailing={<Switch on={special} onChange={setSpecialDay} label="Special day" />}
+							/>
+						</List>
+						{specialInfo && <p className={s.switchNote}>Adds a countdown on Today page</p>}
 					</div>
-				)}
-
-				<WhoPicker members={members} value={memberIds} onChange={setMemberIds} />
-				{/* What to bring: saved as it's changed, apart from Save (a new event gets one once it's added). */}
-				{event && <EventChecklist event={event} />}
-				{event && <EventReminders event={event} />}
-				<label className={s.toggle}>
-					<input type="checkbox" checked={special} onChange={(e) => setSpecialDay(e.target.checked)} />
-					<span>
-						⭐ Special day
-						<span className={s.toggleNote}> Counts down on {specialFor(members, memberIds)} Today</span>
-					</span>
-				</label>
-				<SeenPicker value={seen} onChange={setSeenPick} />
-
-				<CalendarPick target={target} className={s.calendarPick} />
-
-				<AddressInput value={location} onChange={setLocation} />
-				{/* The saved address as a link for directions, and its travel time. */}
-				{event?.location && event.location === location.trim() && <TravelInfo event={event} />}
-				{event?.location && event.location === location.trim() && <EventForecast event={event} />}
-
-				<textarea
-					className={s.notes}
-					placeholder="Notes"
-					aria-label="Notes"
-					value={notes}
-					maxLength={4000}
-					rows={Math.min(8, Math.max(2, notes.split('\n').length))}
-					onChange={(e) => setNotes(e.target.value)}
-				/>
-				{event?.photoUrl && keepPhoto && (
-					// The flyer it was read from (Snap a flyer): tap for the full photo.
-					<div className={s.flyer}>
-						<a href={event.photoUrl} target="_blank" rel="noreferrer">
-							<img src={event.photoUrl} alt="The flyer" />
-						</a>
-						<Button onClick={() => setKeepPhoto(false)}>Remove photo</Button>
-					</div>
-				)}
-
-				<List>
-					<ListRow title="All day" trailing={<Switch on={allDay} onChange={setAllDay} label="All day" />} />
-				</List>
+				</div>
 				<div className={`${s.when} ${allDay ? s.whenDays : ''}`}>
 					<span className={s.whenLabel}>Starts</span>
 					<DateInput value={date} aria-label="Starts" onChange={(e) => setDate(e.target.value)} />
@@ -469,6 +485,50 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 				</div>
 
 				{problem && title && <div className={s.problem}>{problem}</div>}
+
+				{access.reminders && !event?.busy && (
+					<AlertPick value={alert} onChange={setAlertPick} allDay={allDay} disabled={alertOver} />
+				)}
+				{event ? (
+					<EventReminders event={event} />
+				) : (
+					<NewEventReminders
+						day={date}
+						start={allDay || !startTime ? undefined : toInstant(date, startTime)}
+						onChange={setReminders}
+					/>
+				)}
+
+				<WhoPicker members={members} value={memberIds} onChange={setMemberIds} />
+				{/* What to bring: saved as it's changed, apart from Save (a new event gets one once it's added). */}
+				{event && <EventChecklist event={event} />}
+
+				<CalendarPick target={target} className={s.calendarPick} />
+
+				<AddressInput value={location} onChange={setLocation} />
+				{/* The saved address as a link for directions, and its travel time. */}
+				{event?.location && event.location === location.trim() && <TravelInfo event={event} />}
+				{event?.location && event.location === location.trim() && <EventForecast event={event} />}
+
+				<textarea
+					className={s.notes}
+					placeholder="Notes"
+					aria-label="Notes"
+					value={notes}
+					maxLength={4000}
+					rows={Math.min(8, Math.max(3, notes.split('\n').length))}
+					onChange={(e) => setNotes(e.target.value)}
+				/>
+				{event?.photoUrl && keepPhoto && (
+					// The flyer it was read from (Snap a flyer): tap for the full photo.
+					<div className={s.flyer}>
+						<a href={event.photoUrl} target="_blank" rel="noreferrer">
+							<img src={event.photoUrl} alt="The flyer" />
+						</a>
+						<Button onClick={() => setKeepPhoto(false)}>Remove photo</Button>
+					</div>
+				)}
+
 				{event && event.calendarId !== 'local' && (
 					<p className={s.note}>
 						{event.repeats && <strong>This event repeats: you'll choose this day or every day when you save. </strong>}

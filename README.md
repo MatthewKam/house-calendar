@@ -156,13 +156,14 @@ time.
 - **Add:** the round **+** at the bottom right of the calendar (it starts on the day open in the day panel, else today),
   or tap a day, then **+ Add event** in the day panel.
 - **Notes:** events kept in Sprig have a Notes box (iCloud and Google events don't, yet).
-- **Who:** an event can be for any number of people: tap each person in **Who** (tap again to remove), or
-  **Everyone** for no one in particular. Shared events get a bar split into each person's color.
+- **This event is for:** an event can be for any number of people: tap each person (tap again to remove), or turn
+  on **Everyone** for no one in particular (it's on when nobody, or every person, is picked). Shared events get a bar split into each person's color.
 - **Who sees it:** each event is for **👥 Everyone**, **⏳ Busy** or **🔒 Private**. Busy: anyone not on it sees a
   striped "Busy" block at that time, with no title or place, and can't open it. Private: anyone not on it doesn't
   see it at all. The people on an event always see it, and guardians see their kids' events in full; the wall is
-  no one in particular. Each Google or iCloud calendar has a default in Settings (**Sees**), and an event can
-  differ (it covers every repeat). The server leaves hidden details out, so they never reach another device, and
+  no one in particular. Each Google or iCloud calendar has a default in Settings (**Sees**), and an event from
+  one can differ: **Edit** where it's shown (it covers every repeat). The form for adding or editing an event
+  doesn't ask. The server leaves hidden details out, so they never reach another device, and
   private events are never sent to Claude. A kid's own device puts stars in jars only with a parent's PIN.
 - **People:** tap a name at the top to show only their events (including ones they share) (or **Everyone** for events not for anyone in
   particular). Tap it again to show all. Each name fills with that person's color as they finish today's tasks.

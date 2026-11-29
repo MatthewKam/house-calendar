@@ -70,6 +70,7 @@ import type {
 	RecipeDraft,
 	RecipeFields,
 } from './types';
+import type { EventAlert } from '../../../shared/eventAlerts.ts';
 import type { SpecialReminder, SpecialReminderNew } from '../../../shared/specialReminders.ts';
 import type { DayPlans, DayTick } from '../../../shared/dayPlans.ts';
 import type { LiveRecipeShopping, RecipeShopping } from '../../../shared/shopping.ts';
@@ -646,6 +647,9 @@ export const api = {
 	/** A test alert to this device right away: a browser's endpoint, or appleEndpoint(token). */
 	pushTest: (endpoint: string) => call<void>('POST', '/api/push/test', { endpoint }),
 
+	/** Your alerts on events (server/eventAlerts.ts). */
+	eventAlerts: () => call<EventAlert[]>('GET', '/api/event-alerts'),
+	setEventAlert: (id: string, minutes: number | null) => call<void>('PUT', `/api/events/${id}/alert`, { minutes }),
 	/** Your reminders on special days (server/specialReminders.ts). */
 	specialReminders: () => call<SpecialReminder[]>('GET', '/api/special-reminders'),
 	addSpecialReminder: (r: SpecialReminderNew) => call<{ id: string }>('POST', '/api/special-reminders', r),

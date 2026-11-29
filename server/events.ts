@@ -28,6 +28,8 @@ import {
 	type CalEvent,
 	type OutboxStatus,
 } from '../shared/events.ts';
+import { setEventAlert } from './eventAlerts.ts';
+import { addReminder, reminderProblem } from './specialReminders.ts';
 import type { z } from 'zod';
 
 // Events on the wall: its own, and synced ones (iCloud), whose edits go through the outbox
@@ -182,7 +184,7 @@ function dedupe(rows: EventRow[], access?: Map<EventRow, Access>): EventRow[] {
 }
 
 /** An event's own fields, as a new one has them once filled in, or an edit merged with what it had. */
-type EventFields = Omit<EventInput, 'calendarId' | 'visibility' | 'special'>;
+type EventFields = Omit<EventInput, 'calendarId' | 'visibility' | 'special' | 'reminders' | 'alert'>;
 
 function validateTimes(ev: Pick<EventFields, 'allDay' | 'start' | 'end'>): string | null {
 	if (ev.allDay) {
@@ -261,6 +263,21 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 		if (err) return reply.code(400).send({ error: err });
 		if (!allMembersExist(db, ev.memberIds)) return reply.code(400).send({ error: 'Unknown member' });
 		if (!knownPhoto(ev.photoId)) return reply.code(400).send({ error: 'Unknown photo' });
+		// Its maker's own reminders, saved with it (a phone gives a new event another id once it has it, and
+		// what's kept about it moves along: phoneOutbox.ts).
+		const reminders = ev.reminders ?? [];
+		const viewer = req.raw.viewer;
+		if ((reminders.length || ev.alert !== undefined) && viewer && viewer.role !== 'guardian')
+			return reply.code(403).send({ error: 'Reminders and alerts are for grown-ups' });
+		for (const r of reminders) {
+			const problem = reminderProblem(r, !ev.allDay);
+			if (problem) return reply.code(400).send({ error: problem });
+		}
+		const remind = (id: string) => {
+			const key = getEvent(id)?.planKey;
+			if (key) for (const r of reminders) addReminder(db, viewer?.memberId ?? null, key, ev.title.trim(), r);
+			if (ev.alert !== undefined) setEventAlert(db, viewer?.memberId ?? null, id, ev.alert);
+		};
 		if (req.body.calendarId && req.body.calendarId !== 'local') {
 			const cal = db
 				.prepare(`SELECT id, remote_id, writable FROM calendars WHERE id = ? AND provider != 'local'`)
@@ -281,6 +298,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 			if (req.body.visibility) setVisibility(db, id, req.body.visibility);
 			if (req.body.special) setSpecial(db, id, true);
 			if (ev.photoId) setFlyer(db, id, ev.photoId);
+			remind(id);
 			// Sent straight away: there's nothing in the calendar to lose, and Undo deletes it straight away too.
 			(syncedEdits.now ?? syncedEdits.soon)();
 			reply.code(201);
@@ -303,6 +321,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 			setMembers(id, ev.memberIds);
 			if (req.body.visibility) setVisibility(db, id, req.body.visibility);
 			if (req.body.special) setSpecial(db, id, true);
+			remind(id);
 		})();
 		reply.code(201);
 		return getEvent(id);
@@ -470,6 +489,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 			db.transaction(() => {
 				setVisibility(db, req.params.id, null);
 				dropChecklist(db, req.params.id);
+				db.prepare('DELETE FROM event_alerts WHERE key = ?').run(`series:local:${req.params.id}`);
 				db.prepare('DELETE FROM events WHERE id = ?').run(req.params.id);
 			})();
 			return reply.code(204).send();

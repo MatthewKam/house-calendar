@@ -5,6 +5,8 @@
 
 import { z } from 'zod';
 import { Visibility } from './calendars.ts';
+import { AlertMinutes } from './eventAlerts.ts';
+import { ReminderInput } from './remindBefore.ts';
 
 /** A day, YYYY-MM-DD. */
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -47,6 +49,10 @@ export const EventInput = z.strictObject({
 	visibility: Visibility.optional(),
 	/** A countdown on kid mode's Today (existing ones change it with PUT .../special). */
 	special: z.boolean().optional(),
+	/** The grown-up's own reminders on it (specialReminders.ts). */
+	reminders: z.array(ReminderInput).max(20).optional(),
+	/** And their alert on it, minutes before (eventAlerts.ts). */
+	alert: AlertMinutes.optional(),
 });
 
 /** Changing a repeating iCloud event: just the day opened, or every day. */

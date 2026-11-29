@@ -5,8 +5,10 @@ import { dirname } from 'node:path';
 import webpush from 'web-push';
 import type { DB } from './db.ts';
 import { kidIds } from './privacy.ts';
+import { alertsDue } from './eventAlerts.ts';
 import { specialRemindersAround } from './specialReminders.ts';
 import { dateOfKey } from '../shared/dayPlans.ts';
+import { alertWhen } from '../shared/eventAlerts.ts';
 import { inLabel } from '../shared/specialReminders.ts';
 import { dayIn } from '../shared/days.ts';
 import { schemaOf } from './schemas.ts';
@@ -185,6 +187,30 @@ export async function sendDue(db: DB, pusher: Pusher, now = new Date(), log?: Fa
 					body: `Leave by ${by} · ${a.drive_minutes} min to ${a.destination}`,
 					url: '/#today',
 					tag: `leave:${a.id}`,
+				},
+				log,
+			);
+		}
+	}
+	// Alerts on events (eventAlerts.ts), to the phones of who set them.
+	for (const d of grownUpDevices(db)) {
+		for (const a of alertsDue(db, d.member_id, d.time_zone, now)) {
+			const when = new Date(a.allDay ? `${a.start}T12:00:00Z` : a.start).toLocaleString('en-US', {
+				timeZone: a.allDay ? 'UTC' : d.time_zone,
+				// Within the day, the time says enough.
+				...(a.allDay || a.minutes >= 1440 ? { weekday: 'long', month: 'long', day: 'numeric' } : {}),
+				...(a.allDay ? {} : { hour: 'numeric', minute: '2-digit' }),
+			});
+			await sendOnce(
+				db,
+				pusher,
+				[d],
+				`alert:${a.key}:${a.start}:${a.minutes}`,
+				{
+					title: `📅 ${a.title}`,
+					body: [alertWhen(a.minutes, a.allDay), when, a.location].filter(Boolean).join(' · '),
+					url: '/#today',
+					tag: `alert:${a.eventId}`,
 				},
 				log,
 			);
