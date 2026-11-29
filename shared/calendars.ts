@@ -3,6 +3,7 @@
 // web app imports their types (types only, so zod stays out of its bundle).
 
 import { z } from 'zod';
+import { Repeat } from './repeat.ts';
 
 /**
  * Who sees an event (server/privacy.ts): everyone; busy (others see "Busy" at that time); private
@@ -123,6 +124,14 @@ export const PhoneCalendar = z.strictObject({
 	 */
 	writable: z.boolean().optional(),
 });
+/** How a phone's event repeats, as its form shows it (newer app builds). */
+export const PhoneRule = z.strictObject({
+	/** null: not for the form (`why`). */
+	repeat: Repeat.nullable(),
+	/** Why it's the phone's to change: it has guests, it's a day changed on its own, or the form can't show it. */
+	why: z.enum(['guests', 'day', 'other']).nullable(),
+	repeats: z.boolean(),
+});
 /** A phone's calendars and their events (PUT /api/phone-calendars/:phone): the whole window, every time. */
 export const PhoneSync = z.strictObject({
 	/** What to call the phone in Settings: "Matt's iPhone". */
@@ -131,6 +140,8 @@ export const PhoneSync = z.strictObject({
 	events: z.array(PhoneEvent).max(20_000),
 	/** It can make repeating events (newer app builds). */
 	repeats: z.boolean().optional(),
+	/** It can change how events repeat too (newer app builds): how those that do are, by the phone's id. */
+	rules: z.record(z.string().max(400), PhoneRule).optional(),
 	/** Its address with Apple, to wake it with a silent push when a change waits for it (newer app builds). */
 	wake: z.strictObject({ token: z.string().regex(/^[0-9a-fA-F]{64,200}$/), sandbox: z.boolean() }).optional(),
 });
@@ -149,6 +160,8 @@ export interface PhoneEdit {
 	series: boolean;
 	/**
 	 * create: every detail (title, allDay, start, end, location, notes). update: only those changed. series:
+	 * With future: how it repeats from this day on (repeat; null: it stops after it), and whatever else of the
+	 * day changes; only 'until': just when it stops. series:
 	 * title, location, shiftMs (move every day's start by this much) and durationMs (make every day this long).
 	 * Timed starts and ends are instants; all-day ones YYYY-MM-DD, the end the day after the last.
 	 */
@@ -193,6 +206,7 @@ export type Connection = z.infer<typeof Connection>;
 export type Connections = z.infer<typeof Connections>;
 export type PhoneEvent = z.infer<typeof PhoneEvent>;
 export type PhoneCalendar = z.infer<typeof PhoneCalendar>;
+export type PhoneRule = z.infer<typeof PhoneRule>;
 export type PhoneSync = z.infer<typeof PhoneSync>;
 export type PhoneEditResults = z.infer<typeof PhoneEditResults>;
 export type Phone = z.infer<typeof Phone>;

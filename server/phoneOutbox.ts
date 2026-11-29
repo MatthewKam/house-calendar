@@ -13,7 +13,8 @@ import {
 	seriesClash,
 	type OutboxRow,
 } from './outbox.ts';
-import { moveSeries } from './handover.ts';
+import { copySeries, moveSeries } from './handover.ts';
+import { isFuture, ruleChangedThere } from './phoneRules.ts';
 import { applyPeople } from './people.ts';
 import type { PhoneEdit, PhoneEditResults } from '../shared/calendars.ts';
 
@@ -99,7 +100,7 @@ export function editsForPhone(db: DB, phone: string, events: RemoteEvent[], now 
 			const has =
 				theirs && (Object.keys(changes) as (keyof Details)[]).every((k) => same(k, theirs, changes as Details));
 			if (has) done.run(r.id);
-			else if (changedThere(r, theirs)) markConflict(db, r.id, theirs);
+			else if (changedThere(r, theirs) || (isFuture(r) && ruleChangedThere(db, r))) markConflict(db, r.id, theirs);
 			else hand(r);
 		}
 		overlayOutbox(db);
@@ -118,11 +119,32 @@ export function takePhoneResults(db: DB, phone: string, results: PhoneEditResult
 		for (const res of results) {
 			const r = get.get(res.id, `phone:${phone}`) as Row | undefined;
 			if (!r) continue;
+			if (!res.saved && isFuture(r) && r.attempts >= 2) {
+				// Nothing else about it can be changed while this waits, so it isn't tried for ever: the event goes back
+				// to how the phone has it, which it sends next.
+				db.prepare('DELETE FROM event_outbox WHERE id = ?').run(r.id);
+				continue;
+			}
 			if (!res.saved) {
 				db.prepare('UPDATE event_outbox SET attempts = attempts + 1, error = ? WHERE id = ?').run(
 					res.error || "The phone couldn't save it",
 					r.id,
 				);
+				continue;
+			}
+			if (isFuture(r)) {
+				// What Sprig keeps about it is for both: the days before, and from this one on if they're another event now.
+				const [was, now] = [r.remote_id.split('#')[0], res.eventId?.split('#')[0]];
+				if (now && now !== was) {
+					copySeries(db, r.calendar_id, was, now);
+					// Shown under its id till the phone sends it.
+					db.prepare(
+						`UPDATE events SET series_id = ? WHERE calendar_id = ? AND series_id = ?
+               AND start >= (SELECT start FROM events WHERE calendar_id = ? AND remote_id = ?)`,
+					).run(now, r.calendar_id, was, r.calendar_id, r.remote_id);
+				}
+				db.prepare('DELETE FROM event_outbox WHERE id = ?').run(r.id);
+				saved++;
 				continue;
 			}
 			let sent: Record<string, unknown>;

@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { LIVE_TIMES, liveAnswer, type LiveTimes } from './shopping.ts';
 import type { DB } from './db.ts';
 import { isDay, allMembersExist, schemaOf } from './schemas.ts';
-import { assignManually } from './people.ts';
+import { applyPeople, assignManually } from './people.ts';
 import { cancelDelete, diff, outboxStatus, queueCreate, queueEdit, queueSeries, resolveConflict } from './outbox.ts';
 import type { Viewer } from './auth.ts';
 import { CHECKLIST_SQL, dropChecklist, registerChecklists, toChecklist } from './checklists.ts';
@@ -43,6 +43,7 @@ import {
 } from './wallRepeats.ts';
 import { repeatProblem } from './providers/repeat.ts';
 import { changeEventRule, readEventRule, RuleError } from './rules.ts';
+import { PHONE_WAITING, queuePhoneRule, readPhoneRule, ruleWaiting } from './phoneRules.ts';
 import { setEventAlert } from './eventAlerts.ts';
 import { addReminder, reminderProblem } from './specialReminders.ts';
 import type { Repeat } from '../shared/repeat.ts';
@@ -77,6 +78,8 @@ interface EventRow {
 	checklist: string;
 	/** How it repeats, kept on this wall only: JSON. */
 	rule: string | null;
+	/** A phone's that it says doesn't repeat. */
+	once: number | null;
 }
 
 /** Keeps a synced event's flyer (every repeat of it), or lets it go (null). */
@@ -103,7 +106,12 @@ const EVENT_SELECT = `
     EXISTS (SELECT 1 FROM event_special s WHERE ${SERIES_OF}) AS special,
     ${CHECKLIST_SQL} AS checklist,
     CASE WHEN e.calendar_id = 'local' THEN (SELECT json_extract(r.details, '$.repeat') FROM event_repeats r
-      WHERE r.id = e.series_id) END AS rule
+      WHERE r.id = e.series_id) END AS rule,
+    (SELECT p.rules IS NOT NULL AND COALESCE(json_extract(p.rules, '$."' || e.series_id || '".repeats'), 0) = 0
+       AND e.remote_id NOT LIKE 'sprig-new:%' AND e.sync_state != 'pending_create'
+       AND NOT EXISTS (SELECT 1 FROM event_outbox o WHERE o.calendar_id = e.calendar_id AND o.remote_id = e.remote_id
+         AND json_extract(o.changes, '$.repeat') IS NOT NULL)
+     FROM calendars c JOIN phones p ON c.source = 'phone:' || p.id WHERE c.id = e.calendar_id) AS once
   FROM events e`;
 
 /** Each household's last events fingerprint, and how many writes its database had made when it was taken. */
@@ -159,8 +167,8 @@ const toEvent = (r: EventRow): CalEvent => ({
 	end: r.end,
 	syncState: r.sync_state,
 	location: r.location,
-	// One day of a repeating event.
-	repeats: !!r.remote_id?.includes('#'),
+	// One day of a repeating event. (Each of a phone's has a '#'; newer ones say which repeat.)
+	repeats: !!r.remote_id?.includes('#') && r.once !== 1,
 	repeat: r.rule ? (JSON.parse(r.rule) as Repeat) : null,
 	visibility: r.visibility,
 	special: !!r.special,
@@ -415,6 +423,8 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 	const rowDetails = (r: EventRow) => details({ ...r, allDay: r.all_day === 1 });
 
 	const RULE_ELSEWHERE = "How it repeats can't be changed here. Change it in its own calendar.";
+	const isPhone = (calendarId: string) =>
+		!!db.prepare(`SELECT 1 FROM calendars WHERE id = ? AND provider = 'phone'`).get(calendarId);
 	/** Where a synced event's rule is changed, while the person waits; null: it can't be (a phone's). */
 	function ruleStore(row: EventRow) {
 		const cal = db
@@ -428,6 +438,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 	app.get<{ Params: { id: string } }>('/api/events/:id/rule', async (req, reply): Promise<EventRule> => {
 		const row = db.prepare(`${EVENT_SELECT} WHERE e.id = ?`).get(req.params.id) as EventRow | undefined;
 		if (!row) return reply.code(404).send({ error: 'Event not found' }) as never;
+		if (writable(row.calendar_id) && isPhone(row.calendar_id)) return readPhoneRule(db, row);
 		if (row.calendar_id === 'local') return { repeat: row.rule ? JSON.parse(row.rule) : null, why: null };
 		const at = writable(row.calendar_id) ? ruleStore(row) : null;
 		if (!at) return { repeat: null, why: RULE_ELSEWHERE };
@@ -449,6 +460,11 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				return reply.code(404).send({ error: 'Event not found' });
 			if (googleReadOnly(row.calendar_id)) return reply.code(409).send({ error: GOOGLE_READ_ONLY });
 			if (row.calendar_id !== 'local' && !syncedEdits) return reply.code(409).send({ error: READ_ONLY });
+			if (
+				ruleWaiting(db, row) &&
+				(['title', 'allDay', 'start', 'end', 'location', 'notes', 'repeat'] as const).some((k) => k in req.body)
+			)
+				return reply.code(409).send({ error: PHONE_WAITING });
 			const ev: EventFields = {
 				title: req.body.title ?? row.title,
 				memberIds: req.body.memberIds ?? JSON.parse(row.member_ids),
@@ -513,15 +529,20 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 			const { repeat } = req.body;
 			const fields = { ...next, notes: ev.notes ?? null };
 			if (row.calendar_id !== 'local' && repeat !== undefined) {
-				const at = writable(row.calendar_id) ? ruleStore(row) : null;
-				if (!at) return reply.code(409).send({ error: RULE_ELSEWHERE });
+				const phone = writable(row.calendar_id) && isPhone(row.calendar_id);
+				const at = !phone && writable(row.calendar_id) ? ruleStore(row) : null;
+				if (!at && !phone) return reply.code(409).send({ error: RULE_ELSEWHERE });
 				const { title, allDay, start, end, location } = next;
 				const day = { title, allDay, start, end, location, notes: ev.notes ?? null };
 				const changes = diff({ ...rowDetails(row), notes: row.notes }, day);
 				const changed = Object.keys(changes).length > 0;
 				let done: { id: string; rest: boolean };
 				try {
-					done = await changeEventRule(db, at.store, at.cal, row, day, changed, repeat);
+					if (phone) {
+						queuePhoneRule(db, row, day, changes, repeat);
+						applyPeople(db, row.calendar_id);
+						done = { id: row.id, rest: false };
+					} else done = await changeEventRule(db, at!.store, at!.cal, row, day, changed, repeat);
 				} catch (err) {
 					if (err instanceof RuleError) return reply.code(err.status).send({ error: err.message });
 					throw err;
@@ -531,7 +552,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				if (req.body.memberIds && JSON.stringify(ev.memberIds) !== row.member_ids)
 					assignManually(db, done.id, ev.memberIds);
 				if (req.body.photoId !== undefined) setFlyer(db, done.id, ev.photoId ?? null);
-				if (done.rest) syncedEdits!.soon();
+				if (done.rest || phone) syncedEdits!.soon();
 				else (syncedEdits!.now ?? syncedEdits!.soon)();
 				return getEvent(done.id);
 			}
@@ -562,7 +583,8 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				})();
 				return getEvent(row.id);
 			}
-			const copies = copiesOf(row);
+			// (Not one whose rule waits for its phone: it takes no other change till then.)
+			const copies = copiesOf(row).filter((c) => !ruleWaiting(db, c));
 			/** Makes the change to one copy: on the wall directly, or queued for iCloud. */
 			const change = (r: EventRow) => {
 				if (r.calendar_id === 'local') {
@@ -618,6 +640,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				if (googleReadOnly(row.calendar_id)) return reply.code(409).send({ error: GOOGLE_READ_ONLY });
 				if (!syncedEdits) return reply.code(409).send({ error: READ_ONLY });
 				if (!writable(row.calendar_id)) return reply.code(409).send({ error: readOnlyWhy(row.calendar_id) });
+				if (ruleWaiting(db, row)) return reply.code(409).send({ error: PHONE_WAITING });
 				// Hidden here now; deleted in iCloud after the Undo window.
 				if (req.query.scope === 'all' && row.remote_id?.includes('#')) {
 					queueSeries(db, row, 'delete', {}, new Date(), undo ? 0 : undefined);
@@ -627,7 +650,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 						queueEdit(db, row, 'delete', {}, new Date(), wait);
 						// Other iCloud copies of it go too (Undo brings them back with it).
 						for (const c of copiesOf(row))
-							if (c.calendar_id !== 'local' && writable(c.calendar_id))
+							if (c.calendar_id !== 'local' && writable(c.calendar_id) && !ruleWaiting(db, c))
 								queueEdit(db, c, 'delete', {}, new Date(), wait);
 					})();
 				}

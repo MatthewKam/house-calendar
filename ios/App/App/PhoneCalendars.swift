@@ -21,8 +21,14 @@ private struct Setup: Codable {
 /// How a new event made in Sprig repeats (shared/repeat.ts), in EventKit's terms.
 enum PhoneRepeat {
     enum Problem: LocalizedError {
-        case unread
-        var errorDescription: String? { "How it repeats couldn't be read" }
+        case unread, guests, changedDay
+        var errorDescription: String? {
+            switch self {
+            case .unread: return "How it repeats couldn't be read"
+            case .guests: return "It has guests now"
+            case .changedDay: return "That day was changed on its own"
+            }
+        }
     }
 
     /// Sets an event's rule, and the clock it keeps to (so it stays at 5:30 when the clocks change).
@@ -64,6 +70,151 @@ enum PhoneRepeat {
             EKRecurrenceRule(recurrenceWith: frequency, interval: every, daysOfTheWeek: days, daysOfTheMonth: monthDays,
                              monthsOfTheYear: nil, weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: end),
         ]
+    }
+
+    /// How an event repeats as Sprig's form has it, for its first day; or why that's not for Sprig to change:
+    /// it has guests, the form can't show it (the second Tuesday, ten times), or it's a day changed on its own.
+    /// nil: it doesn't repeat, and it can be made to.
+    static func read(_ first: EKEvent) -> [String: Any]? {
+        let rules = first.recurrenceRules ?? []
+        let repeats = !rules.isEmpty || first.isDetached
+        func no(_ why: String) -> [String: Any] { ["repeat": NSNull(), "why": why, "repeats": repeats] }
+        if first.hasAttendees { return no("guests") }
+        if first.isDetached { return no("day") }
+        guard repeats else { return nil }
+        guard rules.count == 1, let rule = shown(rules[0], first) else { return no("other") }
+        return ["repeat": rule, "why": NSNull(), "repeats": true]
+    }
+
+    private static func shown(_ rule: EKRecurrenceRule, _ first: EKEvent) -> [String: Any]? {
+        guard let start = first.startDate, (1 ... 99).contains(rule.interval),
+              (rule.setPositions ?? []).isEmpty, (rule.weeksOfTheYear ?? []).isEmpty, (rule.daysOfTheYear ?? []).isEmpty,
+              (rule.recurrenceEnd?.occurrenceCount ?? 0) == 0
+        else { return nil }
+        let zone = first.isAllDay ? TimeZone.current : first.timeZone ?? .current
+        var here = Calendar(identifier: .gregorian)
+        here.timeZone = zone
+        let on = here.dateComponents([.weekday, .day, .month, .hour, .minute, .second], from: start)
+        let days = rule.daysOfTheWeek ?? []
+        let monthDays = (rule.daysOfTheMonth ?? []).map(\.intValue)
+        let months = (rule.monthsOfTheYear ?? []).map(\.intValue)
+        var out: [String: Any] = ["every": rule.interval, "timeZone": zone.identifier]
+        switch rule.frequency {
+        case .daily:
+            guard days.isEmpty, monthDays.isEmpty, months.isEmpty else { return nil }
+            out["freq"] = "daily"
+        case .weekly:
+            guard monthDays.isEmpty, months.isEmpty, days.allSatisfy({ $0.weekNumber == 0 }) else { return nil }
+            let numbers = Set(days.map { $0.dayOfTheWeek.rawValue - 1 }).sorted()
+            if !numbers.isEmpty, !numbers.contains(on.weekday! - 1) { return nil }
+            // Every 2 weeks on Sunday and another day depends on which day weeks start on, which the form doesn't say.
+            if rule.interval > 1, numbers.count > 1, numbers.contains(0) { return nil }
+            out["freq"] = "weekly"
+            if numbers.count > 1 { out["days"] = numbers }
+        case .monthly:
+            guard days.isEmpty, months.isEmpty, monthDays.isEmpty || monthDays == [on.day!] else { return nil }
+            // Left to itself past the 28th, it goes to the last day of short months; Sprig's skip them.
+            if monthDays.isEmpty, on.day! > 28 { return nil }
+            out["freq"] = "monthly"
+        case .yearly:
+            guard days.isEmpty, monthDays.isEmpty || monthDays == [on.day!], months.isEmpty || months == [on.month!]
+            else { return nil }
+            out["freq"] = "yearly"
+        @unknown default: return nil
+        }
+        if let end = rule.recurrenceEnd?.endDate {
+            // Ended before its time that day: the day before's the last.
+            let its = here.dateComponents([.hour, .minute, .second], from: end)
+            let clock = { (c: DateComponents) in (c.hour ?? 0) * 3600 + (c.minute ?? 0) * 60 + (c.second ?? 0) }
+            let last = !first.isAllDay && clock(its) < clock(on) ? here.date(byAdding: .day, value: -1, to: end)! : end
+            let f = DateFormatter()
+            f.calendar = here
+            f.locale = Locale(identifier: "en_US_POSIX")
+            f.timeZone = zone
+            f.dateFormat = "yyyy-MM-dd"
+            out["until"] = f.string(from: last)
+        }
+        return out
+    }
+
+    /// Changes how it repeats, for this day and after. `details` sets what else was changed on it. `onlyUntil`:
+    /// just when it stops. A nil rule: it stops after this day. All of it is saved, or none.
+    static func change(_ event: EKEvent, _ rule: [String: Any]?, onlyUntil: Bool, in store: EKEventStore,
+                       details: (EKEvent) throws -> Void) throws {
+        guard !event.isDetached else { throw Problem.changedDay }
+        guard !event.hasAttendees else { throw Problem.guests }
+        guard let first = store.calendarItem(withIdentifier: event.calendarItemIdentifier) as? EKEvent else { throw Problem.unread }
+        do {
+            guard let was = first.recurrenceRules?.first else {
+                guard let rule else { throw Problem.unread }
+                try details(event)
+                try set(event, rule)
+                try store.save(event, span: .futureEvents, commit: true)
+                return
+            }
+            let isFirst = event.startDate == first.startDate
+            if onlyUntil, let rule {
+                try set(first, rule)
+                try store.save(first, span: .futureEvents, commit: true)
+                return
+            }
+            let changed = try later(event, in: store)
+            if rule == nil, !isFirst {
+                // Never by taking the rule off this day: EventKit takes the days before it along.
+                guard let ended = was.copy() as? EKRecurrenceRule, let last = event.startDate else { throw Problem.unread }
+                ended.recurrenceEnd = EKRecurrenceEnd(end: last)
+                // This day's own changes first: found again after, it would be another object.
+                try details(event)
+                if event.hasChanges { try store.save(event, span: .thisEvent, commit: false) }
+                first.recurrenceRules = [ended]
+                try store.save(first, span: .futureEvents, commit: false)
+                try store.commit()
+                clear(changed, of: event, in: store)
+                return
+            }
+            try details(event)
+            if let rule { try set(event, rule) } else { event.recurrenceRules = nil }
+            try store.save(event, span: .futureEvents, commit: false)
+            try store.commit()
+            clear(changed, of: event, in: store)
+        } catch {
+            store.reset()
+            throw error
+        }
+    }
+
+    /// The days after this one that were changed on their own, to be looked at again once it's changed.
+    private static func later(_ event: EKEvent, in store: EKEventStore) throws -> [(id: String, start: Date, calendar: EKCalendar)] {
+        guard let calendar = event.calendar, let start = event.startDate, let key = event.calendarItemExternalIdentifier
+        else { throw Problem.unread }
+        // A search covers four years at most; the calendars sent reach 13 months.
+        let to = max(start, Date()).addingTimeInterval(400 * 86_400)
+        let around = store.predicateForEvents(withStart: min(start, Date()).addingTimeInterval(-31 * 86_400), end: to, calendars: [calendar])
+        return store.events(matching: around).compactMap { e in
+            // Such a day's outside id is the event's, "/RID=" and which day.
+            guard e.isDetached, let id = e.calendarItemExternalIdentifier, id.hasPrefix(key + "/RID="),
+                  let its = e.startDate, (e.occurrenceDate ?? its) > start else { return nil }
+            return (id, its, calendar)
+        }
+    }
+
+    /// EventKit takes such days along to the new event when they're still its days. The others it leaves behind,
+    /// belonging to nothing: those go. (The change is saved by now, so one that can't go just stays.)
+    private static func clear(_ days: [(id: String, start: Date, calendar: EKCalendar)], of event: EKEvent, in store: EKEventStore) {
+        guard !days.isEmpty else { return }
+        // Left behind, its outside id starts with the new event's and ends as it did.
+        let new = event.calendarItemExternalIdentifier ?? ""
+        store.reset()
+        for d in days {
+            guard let calendar = store.calendar(withIdentifier: d.calendar.calendarIdentifier) else { continue }
+            let around = store.predicateForEvents(withStart: d.start.addingTimeInterval(-1), end: d.start.addingTimeInterval(86_400),
+                                                  calendars: [calendar])
+            for e in store.events(matching: around)
+            where !e.isDetached && !e.hasRecurrenceRules
+                && [d.id, new + d.id[d.id.range(of: "/RID=", options: .backwards)!.lowerBound...]].contains(e.calendarItemExternalIdentifier) {
+                try? store.remove(e, span: .thisEvent, commit: true)
+            }
+        }
     }
 }
 
@@ -143,6 +294,12 @@ enum PhoneCalendarSync {
         let to = cal.date(byAdding: .month, value: monthsAhead, to: thisMonth)!
         let events = calendars.isEmpty ? [] : store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: calendars))
 
+        // How each repeats, by the phone's id for it: what the form shows, and whether Sprig can change it.
+        var rules: [String: Any] = [:]
+        for id in Set(events.compactMap { $0.calendarItemIdentifier as String? }) {
+            if let first = store.calendarItem(withIdentifier: id) as? EKEvent { rules[id] = PhoneRepeat.read(first) }
+        }
+
         // A build run from Xcode gets its address from Apple's sandbox (as in Alerts.swift).
         #if DEBUG
             let sandbox = true
@@ -162,7 +319,7 @@ enum PhoneCalendarSync {
                 ].merging(newer ? ["writable": c.allowsContentModifications] : [:]) { a, _ in a } as [String: Any]
             },
             "events": events.compactMap(json),
-        ].merging(newer ? wake.merging(["repeats": true]) { a, _ in a } : [:]) { a, _ in a } }
+        ].merging(newer ? wake.merging(["repeats": true, "rules": rules]) { a, _ in a } : [:]) { a, _ in a } }
         let path = "/api/phone-calendars/\(setup.phone)"
         // Changes made in Sprig can be saved to a calendar that allows it (not a subscribed or shared read-only one).
         var (data, status) = try await request("PUT", path, body(true), token: token)
@@ -268,6 +425,12 @@ enum PhoneCalendarSync {
         }
 
         guard let event = occurrence(eventId, in: calendar) else { throw EditError.notFound }
+        // How it repeats, for this day and after: that part may be under an id of its own then.
+        if changes["future"] as? Bool == true {
+            try PhoneRepeat.change(event, changes["repeat"] as? [String: Any], onlyUntil: changes["only"] as? String == "until",
+                                   in: store) { try set($0, changes) }
+            return occurrenceId(event)
+        }
         if op == "delete" {
             try store.remove(event, span: .thisEvent, commit: true)
         } else {

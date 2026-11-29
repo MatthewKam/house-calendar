@@ -8,6 +8,7 @@ import type { DB } from './db.ts';
 import type { CalendarWriter, EventStore } from './providers/types.ts';
 import type { Details, SeriesChanges } from './providers/icalEdit.ts';
 import { icalStore } from './providers/icalStore.ts';
+import { futureDays, type FutureChange } from './phoneRules.ts';
 import type { OutboxStatus } from '../shared/events.ts';
 
 // Edits to synced events (iCloud, Google) made on the wall. Each is saved here and shown on the wall
@@ -462,6 +463,57 @@ export function overlayOutbox(db: DB) {
 				notes: c.notes ?? null,
 			});
 		}
+		const f = c as unknown as FutureChange;
+		if (f.future) {
+			// How a phone's event repeats, from this day on: the days after it, as they'll be (phoneRules.ts).
+			update.run({
+				syncState: 'pending_update',
+				title: f.title ?? null,
+				allDay: f.allDay === undefined ? null : f.allDay ? 1 : 0,
+				start: f.start ?? null,
+				end: f.end ?? null,
+				hasLocation: 'location' in f ? 1 : 0,
+				location: f.location ?? null,
+				hasNotes: 'notes' in f ? 1 : 0,
+				notes: f.notes ?? null,
+				calendarId: r.calendar_id,
+				remoteId: r.remote_id,
+			});
+			const day = db
+				.prepare('SELECT * FROM events WHERE calendar_id = ? AND remote_id = ?')
+				.get(r.calendar_id, r.remote_id) as (SyncedRow & { series_id: string }) | undefined;
+			if (!day) continue;
+			const before = JSON.parse(r.before) as Details;
+			const days = futureDays(r, detailsOf(day), f);
+			const after = day.start < before.start ? day.start : before.start;
+			db.prepare(
+				`DELETE FROM events WHERE calendar_id = ? AND series_id = ? AND start > ? AND id != ?
+           AND remote_id NOT IN (SELECT value FROM json_each(?))`,
+			).run(r.calendar_id, day.series_id, after, day.id, JSON.stringify(days.map((d) => d.remoteId)));
+			for (const d of days)
+				insert.run({
+					id: eventId(r.calendar_id, d.remoteId),
+					calendarId: r.calendar_id,
+					remoteId: d.remoteId,
+					seriesId: day.series_id,
+					title: day.title,
+					allDay: d.allDay ? 1 : 0,
+					start: d.start,
+					end: d.end,
+					location: day.location,
+					notes: day.notes ?? null,
+				});
+			for (const d of days)
+				updateDay.run({
+					calendarId: r.calendar_id,
+					remoteId: d.remoteId,
+					title: day.title,
+					start: d.start,
+					end: d.end,
+					location: day.location,
+				});
+			continue;
+		}
 		update.run({
 			syncState: r.op === 'create' ? 'pending_create' : 'pending_update',
 			title: c.title ?? null,
@@ -619,7 +671,10 @@ export function outboxStatus(
 				return {
 					id: r.id,
 					// Only these are sent if the wall's version is kept; the rest stays as iCloud has it.
-					changed: Object.keys(changes) as Exclude<keyof Details, 'repeat'>[],
+					changed: Object.keys(changes).filter((k) => !['repeat', 'future', 'only'].includes(k)) as Exclude<
+						keyof Details,
+						'repeat'
+					>[],
 					mine: { ...before, ...changes },
 					theirs: r.theirs ? (JSON.parse(r.theirs) as Details) : null,
 				};

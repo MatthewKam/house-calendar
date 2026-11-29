@@ -68,9 +68,9 @@ export function registerPhoneCalendars(app: FastifyInstance, db: DB) {
 			if (took) req.log.info({ events: took }, "a phone took over iCloud's calendars from a refused password");
 			const wake = req.body.wake;
 			db.prepare(
-				`INSERT INTO phones (id, member_id, name, last_sync, repeats, wake_token, wake_sandbox) VALUES (?, ?, ?, ?, ?, ?, ?)
+				`INSERT INTO phones (id, member_id, name, last_sync, repeats, rules, wake_token, wake_sandbox) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET name = excluded.name, last_sync = excluded.last_sync,
-           repeats = excluded.repeats,
+           repeats = excluded.repeats, rules = excluded.rules,
            wake_token = COALESCE(excluded.wake_token, phones.wake_token),
            wake_sandbox = CASE WHEN excluded.wake_token IS NULL THEN phones.wake_sandbox ELSE excluded.wake_sandbox END`,
 			).run(
@@ -79,6 +79,7 @@ export function registerPhoneCalendars(app: FastifyInstance, db: DB) {
 				req.body.name,
 				new Date().toISOString(),
 				req.body.repeats ? 1 : 0,
+				req.body.rules ? JSON.stringify(req.body.rules) : null,
 				wake?.token ?? null,
 				wake?.sandbox ? 1 : 0,
 			);

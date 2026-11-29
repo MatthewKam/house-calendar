@@ -163,7 +163,8 @@ time.
   on, and how it repeats can be changed later: from the day opened on, with the days before left as they were
   (**Never** stops it there). An iCloud or Google event's is changed in its calendar while you wait: later days changed
   or skipped on their own start over, and one with guests, or a rule the form can't show (the 2nd Tuesday, 10 times), is
-  left for its own calendar. Not yet for iPhone events.
+  left for its own calendar. An iPhone event's waits for the phone, like its other changes
+  (its app has to be new enough), and can't be changed again until the phone has it.
 - **This event is for:** an event can be for any number of people: tap each person (tap again to remove), or turn
   on **Everyone** for no one in particular (it's on when nobody, or every person, is picked). Shared events get a bar split into each person's color.
 - **Who sees it:** each event is for **👥 Everyone**, **⏳ Busy** or **🔒 Private**. Busy: anyone not on it sees a

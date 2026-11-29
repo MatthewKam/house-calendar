@@ -394,3 +394,169 @@ describe('new repeating events on a phone', () => {
 		expect(rows()).toEqual([]);
 	});
 });
+
+describe('changing how a phone’s event repeats', () => {
+	const timeZone = 'America/Los_Angeles';
+	const weekly = { freq: 'weekly', every: 1, until: '2026-11-10', timeZone };
+	const biweekly = { freq: 'weekly', every: 2, until: '2026-11-30', timeZone };
+	const days = ['10-21T00:30', '10-28T00:30', '11-04T01:30', '11-11T01:30'].map((d) => `2026-${d}:00Z`);
+	const ev = (id: string, start: string, over: Partial<Ev> = {}): Ev => ({
+		calendarId: 'home',
+		id: `${id}#${start}`,
+		title: 'Practice',
+		allDay: false,
+		start,
+		end: new Date(Date.parse(start) + 3_600_000).toISOString(),
+		location: null,
+		notes: null,
+		...over,
+	});
+	const was = days.map((d) => ev('prac', d));
+	const swims = ev('swim', days[0], { title: 'Swim' });
+	const rulesNow: object = { prac: { repeat: weekly, why: null, repeats: true } };
+	async function phone(rules: object | undefined = rulesNow) {
+		const t = setup();
+		const send = async (events: Ev[] = [...was, swims], r: object | undefined = rules) => {
+			const res = await t.call('PUT', '/api/phone-calendars/p1?member=matt', {
+				...sent(events),
+				repeats: true,
+				...(r ? { rules: r } : {}),
+			});
+			expect(res.status).toBe(200);
+			return res.body.edits as PhoneEdit[];
+		};
+		await send();
+		const id = (n: number) => t.idOf(`prac#${days[n]}`);
+		const patch = (n: number, body: object) => t.call('PATCH', `/api/events/${id(n)}`, { scope: 'all', ...body });
+		const when = (title = 'Practice') =>
+			(
+				t.db
+					.prepare(`SELECT start FROM events WHERE title = ? AND sync_state != 'pending_delete' ORDER BY start`)
+					.all(title) as { start: string }[]
+			).map((r) => r.start.slice(5, 16));
+		return { ...t, send, id, patch, when };
+	}
+	const SPLIT = ['10-21T00:30', '10-28T00:30', '11-11T01:30', '11-25T01:30'];
+
+	it('needs a newer app, and says what it cannot change and why', async () => {
+		const old = await phone(undefined);
+		const t = setup();
+		await t.phoneSends(was);
+		expect((await t.call('GET', `/api/events/${t.idOf(was[0].id)}/rule`)).body.why).toMatch(/updating/);
+		expect(old).toBeTruthy();
+		for (const [why, says] of [
+			['guests', /guests/],
+			['day', /another day/],
+			['other', /on the phone/],
+		] as const) {
+			const p = await phone({ prac: { repeat: null, why, repeats: true } });
+			expect((await p.call('GET', `/api/events/${p.id(1)}/rule`)).body.why).toMatch(says);
+			expect((await p.patch(1, { repeat: biweekly })).status).toBe(409);
+			expect(p.outbox()).toEqual([]);
+		}
+	});
+
+	it('knows which of them repeat', async () => {
+		const { call, idOf, id } = await phone();
+		const repeats = async (x: string) => (await call('PATCH', `/api/events/${x}`, { memberIds: [] })).body.repeats;
+		expect(await repeats(id(1))).toBe(true);
+		expect(await repeats(idOf(swims.id))).toBe(false);
+		expect((await call('GET', `/api/events/${id(1)}/rule`)).body).toEqual({ repeat: weekly, why: null });
+		expect((await call('GET', `/api/events/${idOf(swims.id)}/rule`)).body).toEqual({ repeat: null, why: null });
+	});
+
+	it('shows it at once, hands it over after Undo, and both halves keep what Sprig has on it', async () => {
+		const { call, patch, id, send, when, undoPasses, results, outbox, db } = await phone();
+		await call('PUT', `/api/events/${id(1)}/alert`, { minutes: 15 });
+		await call('PUT', `/api/events/${id(1)}/people`, { memberIds: ['sam'] });
+		const res = await patch(1, { repeat: biweekly, title: 'Training' });
+		expect(res.status).toBe(200);
+		expect(res.body).toMatchObject({ id: id(1), title: 'Training', repeats: true, memberIds: ['sam'] });
+		expect([...when(), ...when('Training')]).toEqual(SPLIT);
+		expect(await send()).toEqual([]);
+		expect([...when(), ...when('Training')]).toEqual(SPLIT);
+		undoPasses();
+		const [edit] = await send();
+		expect(edit).toMatchObject({
+			op: 'update',
+			eventId: was[1].id,
+			series: false,
+			changes: { title: 'Training', future: true, repeat: biweekly },
+		});
+		await results([{ id: edit.id, version: edit.version, saved: true, eventId: `new#${days[1]}` }]);
+		expect(outbox()).toEqual([]);
+		const there = [
+			was[0],
+			...[days[1], days[3], '2026-11-25T01:30:00Z'].map((d) => ev('new', d, { title: 'Training' })),
+		];
+		const both = {
+			prac: { repeat: { ...weekly, until: '2026-10-26' }, why: null, repeats: true },
+			new: { repeat: biweekly, why: null, repeats: true },
+		};
+		expect(await send(there, both)).toEqual([]);
+		expect([...when(), ...when('Training')]).toEqual(SPLIT);
+		expect(db.prepare('SELECT COUNT(*) n FROM event_alerts').get()).toEqual({ n: 2 });
+		expect(db.prepare(`SELECT COUNT(*) n FROM event_members m JOIN events e ON e.id = m.event_id`).get()).toEqual({
+			n: 4,
+		});
+	});
+
+	it('only when it stops, never again, and an ordinary one starting to repeat', async () => {
+		const a = await phone();
+		await a.patch(2, { repeat: { ...weekly, until: '2026-11-03' } });
+		expect(JSON.parse(a.outbox()[0].changes)).toMatchObject({ only: 'until' });
+		expect(a.when()).toEqual(['10-21T00:30', '10-28T00:30', '11-04T01:30']);
+		const b = await phone();
+		const got = await b.patch(1, { repeat: null, title: 'Last' });
+		expect(got.status).toBe(200);
+		expect([...b.when(), ...b.when('Last')]).toEqual(['10-21T00:30', '10-28T00:30']);
+		b.undoPasses();
+		expect((await b.send())[0].changes).toEqual({ title: 'Last', future: true, repeat: null });
+		const c = await phone();
+		const one = await c.call('PATCH', `/api/events/${c.idOf(swims.id)}`, { repeat: weekly });
+		expect(one.body.repeats).toBe(true);
+		expect(c.when('Swim')).toEqual(['10-21T00:30', '10-28T00:30', '11-04T01:30', '11-11T01:30']);
+	});
+
+	it('takes no other change till the phone has it, and none when one is waiting already', async () => {
+		const { call, patch, id, idOf, outbox, send } = await phone();
+		await patch(1, { repeat: biweekly });
+		for (const n of [0, 1]) expect((await patch(n, { title: 'No' })).status).toBe(409);
+		// The days it will have, too.
+		expect((await call('DELETE', `/api/events/${idOf(`prac#${days[3]}`)}`)).status).toBe(409);
+		expect((await call('DELETE', `/api/events/${id(0)}?scope=all`)).status).toBe(409);
+		expect((await patch(0, { memberIds: ['sam'] })).status).toBe(200);
+		expect(outbox()).toHaveLength(1);
+		const other = await phone();
+		await other.patch(2, { title: 'Match', scope: 'one' });
+		expect((await other.patch(1, { repeat: biweekly })).status).toBe(409);
+		expect(await send()).toEqual([]);
+	});
+
+	it('changed on the phone meanwhile: asks which to keep', async () => {
+		const { patch, send, undoPasses, outbox, when, call } = await phone();
+		await patch(1, { repeat: biweekly });
+		undoPasses();
+		const daily = { prac: { repeat: { freq: 'daily', every: 1, timeZone }, why: null, repeats: true } };
+		expect(await send([...was, swims], daily)).toEqual([]);
+		expect(outbox()[0].state).toBe('conflict');
+		const { conflicts } = (await call('GET', '/api/outbox')).body as { conflicts: { id: number; changed: string[] }[] };
+		expect(conflicts[0].changed).toEqual([]);
+		await call('POST', `/api/outbox/${conflicts[0].id}/resolve`, { keep: 'theirs' });
+		await send([...was, swims], daily);
+		expect(when()).toHaveLength(4);
+	});
+
+	it('the phone cannot save it: tried three times, then as it was', async () => {
+		const { patch, send, undoPasses, results, outbox, when } = await phone();
+		await patch(1, { repeat: biweekly });
+		undoPasses();
+		for (let i = 0; i < 3; i++) {
+			const [edit] = await send();
+			await results([{ id: edit.id, version: edit.version, saved: false, error: 'No' }]);
+		}
+		expect(outbox()).toEqual([]);
+		await send();
+		expect(when()).toEqual(days.map((d) => d.slice(5, 16)));
+	});
+});

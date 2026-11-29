@@ -352,6 +352,7 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 	// An iCloud or Google one's is asked of its calendar as the form opens.
 	const synced = !!event && event.calendarId !== 'local';
 	const asked = useEventRule(synced ? event.id : undefined);
+	const onPhone = useCalendars().data?.find((c) => c.id === event?.calendarId)?.provider === 'phone';
 	const rule = synced ? asked.data : event && { repeat: event.repeat, why: null };
 	const wasRepeat = rule?.repeat ? fromRepeat(rule.repeat) : null;
 	const [repeatPick, setRepeat] = useState<RepeatDraft | null | undefined>(undefined);
@@ -576,7 +577,7 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 							<span className={s.scopeQuestion}>
 								{repeatChanged
 									? repeat
-										? `How it repeats changes from this day on. Earlier days stay as they are.${synced && event.repeats ? ' Later days changed or skipped on their own start over.' : ''}`
+										? `How it repeats changes from this day on. Earlier days stay as they are.${synced && !onPhone && event.repeats ? ' Later days changed or skipped on their own start over.' : ''}`
 										: 'It stops repeating: every day after this one goes. Earlier days stay as they are.'
 									: 'This event repeats. Save the change for:'}
 							</span>

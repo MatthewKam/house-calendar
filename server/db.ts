@@ -1136,6 +1136,8 @@ const migrations: Migration[] = [
     deleted_at TEXT
   );
   `,
+	// How a phone's events repeat, as it last sent (PhoneSync.rules: JSON); null: its app can't change that yet.
+	`ALTER TABLE phones ADD COLUMN rules TEXT;`,
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */
