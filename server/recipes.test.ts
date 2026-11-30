@@ -366,6 +366,24 @@ describe("a recipe's link", () => {
 	});
 });
 
+describe('pasted text', () => {
+	it('is read into a draft, with nothing fetched or kept', async () => {
+		const { call, seen, fetched } = setup();
+		const res = await call('POST', '/api/recipes/read', { text: ' Bulgogi\n1/4 cup soy sauce\nhttps://food.example ' });
+		expect(res.body).toEqual({ recipe: BULGOGI, cover: null, image: null });
+		expect(seen).toEqual([{ text: 'Bulgogi\n1/4 cup soy sauce\nhttps://food.example' }]);
+		expect(fetched).toEqual([]);
+		expect((await call('GET', '/api/recipes')).body).toEqual([]);
+	});
+
+	it('is not read when empty or too long', async () => {
+		const { call, seen } = setup();
+		expect((await call('POST', '/api/recipes/read', { text: '  ' })).status).toBe(400);
+		expect((await call('POST', '/api/recipes/read', { text: 'x'.repeat(60_001) })).status).toBe(400);
+		expect(seen).toEqual([]);
+	});
+});
+
 describe('asking Claude', () => {
 	it('stops a household that asks too often, with a friendly word', async () => {
 		dir = mkdtempSync(join(tmpdir(), 'recipes-'));

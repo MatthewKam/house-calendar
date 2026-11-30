@@ -434,7 +434,7 @@ export const api = {
 		weather: string | null;
 		seen: string[];
 	}) => call<{ pick: SurprisePick }>('POST', '/api/recipes/surprise', ask, { long: true }),
-	readRecipe: (from: { images: RecipeImage[] } | { url: string }) =>
+	readRecipe: (from: { images: RecipeImage[] } | { url: string } | { text: string }) =>
 		call<RecipeDraft>('POST', '/api/recipes/read', from, { long: true }),
 	addRecipe: (recipe: RecipeFields, images: RecipeImage[], cover: number | null) =>
 		call<Recipe>('POST', '/api/recipes', { recipe, images, cover }),

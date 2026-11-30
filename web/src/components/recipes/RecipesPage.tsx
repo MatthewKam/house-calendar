@@ -340,7 +340,7 @@ export default function RecipesPage({
 						<p className={s.none}>
 							No recipes yet.{' '}
 							{parent
-								? 'Tap ＋ Recipe to add one from a screenshot, a photo of a cookbook page, or a link.'
+								? 'Tap ＋ Recipe to add one from a screenshot, a photo of a cookbook page, a link, or text you paste.'
 								: 'A grown-up adds them.'}
 						</p>
 					) : shown.length === 0 ? (

@@ -25,9 +25,9 @@ import {
 	type RecipeDraft,
 } from '../shared/recipes.ts';
 
-// Recipes (docs/recipes.md): a recipe read from pictures (screenshots, a cookbook page) or a link by
-// Claude, checked by a grown-up, then kept with its pictures. Reading saves nothing: the app shows the
-// draft to fix first, then saves it (POST /api/recipes). Sent to Claude: only the pictures, or the page.
+// Recipes (docs/recipes.md): a recipe read from pictures (screenshots, a cookbook page), a link
+// or pasted words (a note) by Claude, checked by a grown-up, then kept with its pictures. Reading saves nothing: the app shows the
+// draft to fix first, then saves it (POST /api/recipes). Sent to Claude: only the pictures, page or words.
 
 /** What Claude gives back: the recipe, and where the dish's own photo is in the pictures. */
 const Read = z.object({
@@ -36,12 +36,14 @@ const Read = z.object({
 });
 type Read = z.infer<typeof Read>;
 
-export type RecipeInput = { images: { mediaType: string; data: string }[] } | { page: { url: string; text: string } };
-/** Reads pictures or a page into a recipe (Claude; replaced in tests). */
+export type RecipeInput =
+	{ images: { mediaType: string; data: string }[] } | { page: { url: string; text: string } } | { text: string };
+/** Reads pictures, a page or pasted words into a recipe (Claude; replaced in tests). */
 export type ReadRecipeFn = (input: RecipeInput) => Promise<Read>;
 
 const SYSTEM = `You turn a recipe into a recipe card for a family's recipe book. The recipe comes as pictures (screenshots,
-a photo of a cookbook page; a recipe can run across several pictures, in order) or as a web page.
+a photo of a cookbook page; a recipe can run across several pictures, in order), as a web page,
+or as words pasted from someone's notes, which may be loosely laid out.
 - title: the dish's name, short.
 - servings, totalMinutes (start to table) and activeMinutes (hands-on): as given, or a fair estimate; null when
   there's nothing to go on.
@@ -63,7 +65,7 @@ a photo of a cookbook page; a recipe can run across several pictures, in order) 
   around that photo, as fractions of the picture's width and height (x and y its top left corner); null otherwise.
 If it isn't a recipe, give a title saying so and leave the rest empty.`;
 
-/** Claude: reads the pictures or the page. Sent to the Anthropic API. */
+/** Claude: reads the pictures, the page or the words. Sent to the Anthropic API. */
 export function claudeReadRecipe(client = new Anthropic()): ReadRecipeFn {
 	return async (input) => {
 		const content =
@@ -75,7 +77,9 @@ export function claudeReadRecipe(client = new Anthropic()): ReadRecipeFn {
 						})),
 						{ type: 'text' as const, text: 'Make a recipe card from these pictures.' },
 					]
-				: `Make a recipe card from this page (${input.page.url}):\n\n${input.page.text}`;
+				: 'text' in input
+					? `Make a recipe card from this pasted text:\n\n${input.text}`
+					: `Make a recipe card from this page (${input.page.url}):\n\n${input.page.text}`;
 		const response = await client.beta.messages.parse({
 			model: 'claude-opus-5-5',
 			max_tokens: 16000,
@@ -344,7 +348,7 @@ export function registerRecipes(
 		(db.prepare('SELECT * FROM recipes ORDER BY created_at DESC').all() as Row[]).map(toRecipe),
 	);
 
-	// Pictures or a link into a draft to check: nothing is saved.
+	// Pictures, a link or pasted words into a draft to check: nothing is saved.
 	app.post<{ Body: z.infer<typeof ReadRecipe> }>(
 		'/api/recipes/read',
 		{ bodyLimit: 40 * 1024 * 1024, schema: { body: schemaOf(ReadRecipe) } },
@@ -354,6 +358,10 @@ export function registerRecipes(
 				if ('images' in req.body) {
 					const found = await read({ images: req.body.images });
 					return { recipe: { ...found.recipe, sourceUrl: null }, cover: found.cover, image: null };
+				}
+				if ('text' in req.body) {
+					const found = await read({ text: req.body.text.trim() });
+					return { recipe: { ...found.recipe, sourceUrl: null }, cover: null, image: null };
 				}
 				const url = req.body.url;
 				const page = await fetchPublic(url, fetchImpl, 5_000_000, resolve);

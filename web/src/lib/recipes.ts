@@ -188,3 +188,9 @@ export function prepBadge(r: Recipe) {
 	if (h >= 20) return '⏳ A day ahead';
 	return '🌙 Overnight';
 }
+
+/** What was pasted to add a recipe from: a link when that's all it is, else the recipe's own words. */
+export function pasted(text: string): { url: string } | { text: string } {
+	const all = text.trim();
+	return /^https?:\/\/\S+$/i.test(all) ? { url: all } : { text: all };
+}

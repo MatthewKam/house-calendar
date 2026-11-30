@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amountText, ingredientLine, ingredientsText, minutesText, parseIngredients } from './recipes';
+import { amountText, ingredientLine, ingredientsText, minutesText, parseIngredients, pasted } from './recipes';
 
 describe('recipe amounts', () => {
 	it('writes amounts as a cook would, scaled', () => {
@@ -35,5 +35,15 @@ describe('recipe amounts', () => {
 		// And back to lines the same way.
 		expect(parseIngredients(ingredientsText(list))).toEqual(list);
 		expect([minutesText(25), minutesText(90), minutesText(120)]).toEqual(['25 min', '1 hr 30 min', '2 hr']);
+	});
+});
+
+describe('pasting a recipe', () => {
+	it('takes a lone link as a link, and anything else as the recipe itself', () => {
+		expect(pasted(' https://food.example/bulgogi\n')).toEqual({ url: 'https://food.example/bulgogi' });
+		expect(pasted('Bulgogi\nhttps://food.example/bulgogi')).toEqual({ text: 'Bulgogi\nhttps://food.example/bulgogi' });
+		expect(pasted('https://food.example/bulgogi use less sugar')).toEqual({
+			text: 'https://food.example/bulgogi use less sugar',
+		});
 	});
 });

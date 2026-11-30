@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, problemText, type RecipeImage } from '../../lib/api';
 import { useRecipeActions, useRecipeReading } from '../../lib/queries';
-import { fromBase64, toJpeg } from '../../lib/recipes';
+import { fromBase64, pasted, toJpeg } from '../../lib/recipes';
 import { NEEDS_INTERNET, useOnline } from '../../lib/useOnline';
 import type { Recipe, RecipeDraft, RecipeFields } from '../../lib/types';
 import Sheet from '../ui/Sheet';
@@ -11,7 +11,10 @@ import RecipeForm from './RecipeForm';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from './Recipes.module.css';
 import { Button, IconButton } from '../ui/Button';
-import { Input } from '../ui/Field';
+import { Field, TextArea } from '../ui/Field';
+
+/** As much as the server reads at once (MAX_RECIPE_TEXT in shared/recipes.ts, which would bring zod along). */
+const MAX_PASTE = 60_000;
 
 /** A recipe from nothing, to type in. */
 const BLANK: RecipeFields = {
@@ -37,8 +40,8 @@ type Step =
 
 /**
  * Adding a recipe: pick pictures (screenshots, a cookbook page; a recipe over several in order) or paste a
- * link, and Claude reads it into a draft (server/recipes.ts). The dish's own photo is cut out as the cover.
- * Then it's checked and fixed before it's kept: nothing is saved until Save recipe. Without Claude on the
+ * link or the recipe's own words (a note), and Claude reads it into a draft (server/recipes.ts). The dish's
+ * own photo is cut out as the cover. Then it's checked and fixed before it's kept: nothing is saved until Save recipe. Without Claude on the
  * server, it's typed in (with the pictures kept).
  */
 export default function AddRecipe({
@@ -56,8 +59,9 @@ export default function AddRecipe({
 	const online = useOnline();
 	const { add } = useRecipeActions();
 	const [step, setStep] = useState<Step>({ kind: 'source' });
-	const [link, setLink] = useState('');
+	const [paste, setPaste] = useState('');
 	const [problem, setProblem] = useState<string | null>(null);
+	const tooLong = paste.trim().length > MAX_PASTE;
 	const pick = useRef<HTMLInputElement>(null);
 
 	/** Pictures (shrunk to JPEG first, so they're quick to send) into a draft. */
@@ -86,16 +90,18 @@ export default function AddRecipe({
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [dropped, reading, readingQuery.isFetching]);
 
-	async function readLink() {
+	/** What's pasted into a draft. It stays in the box if it can't be read, so it needn't be copied again. */
+	async function readPaste() {
+		const from = pasted(paste);
 		setProblem(null);
 		setStep({ kind: 'reading' });
 		try {
-			const draft = await api.readRecipe({ url: link.trim() });
+			const draft = await api.readRecipe(from);
 			// The page's own photo of the dish, as a JPEG like the rest.
 			const cover = draft.image ? await toJpeg(fromBase64(draft.image)).catch(() => null) : null;
 			setStep({ kind: 'check', recipe: draft.recipe, pictures: [], cover });
 		} catch (err) {
-			setProblem(problemText(err, "Couldn't read that link."));
+			setProblem(problemText(err, 'url' in from ? "Couldn't read that link." : "Couldn't read that recipe."));
 			setStep({ kind: 'source' });
 		}
 	}
@@ -156,7 +162,7 @@ export default function AddRecipe({
 				<div className={s.sources}>
 					{problem && <Problem message={problem} />}
 					{!online && reading?.on !== false && (
-						<Problem message={`Reading pictures and links: ${NEEDS_INTERNET} You can still type it in.`} />
+						<Problem message={`Reading pictures, links and text: ${NEEDS_INTERNET} You can still type it in.`} />
 					)}
 					<button
 						type="button"
@@ -186,21 +192,21 @@ export default function AddRecipe({
 					/>
 					{reading?.on && (
 						<form
-							className={s.linkRow}
+							className={s.pasteForm}
 							onSubmit={(e) => {
 								e.preventDefault();
-								if (link.trim()) void readLink();
+								if (paste.trim()) void readPaste();
 							}}
 						>
-							<Input
-								type="url"
-								inputMode="url"
-								placeholder="Or paste a recipe link"
-								aria-label="Recipe link"
-								value={link}
-								onChange={(e) => setLink(e.target.value)}
-							/>
-							<Button variant="primary" type="submit" disabled={!link.trim() || !online}>
+							<Field
+								label="Or paste a recipe or a link"
+								hint="Copy a whole recipe from your notes, one at a time. Photos can be added once it's saved."
+							>
+								{/* No maxLength: it would cut a long paste short without saying. */}
+								<TextArea rows={5} value={paste} onChange={(e) => setPaste(e.target.value)} />
+							</Field>
+							{tooLong && <Problem message="That's too long to read at once. Paste one recipe at a time." />}
+							<Button variant="primary" type="submit" disabled={!paste.trim() || tooLong || !online}>
 								Read
 							</Button>
 						</form>
@@ -216,8 +222,8 @@ export default function AddRecipe({
 					</Button>
 					{reading && !reading.on && (
 						<p className={s.hint}>
-							Reading pictures and links needs Claude on the server (ANTHROPIC_API_KEY); for now they're kept as they
-							are.
+							Reading pictures, links and text needs Claude on the server (ANTHROPIC_API_KEY); for now pictures are kept
+							as they are.
 						</p>
 					)}
 				</div>
