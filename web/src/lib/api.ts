@@ -636,7 +636,7 @@ export const api = {
 	deleteListItem: (id: string) => call<SprigList[]>('DELETE', `/api/lists/items/${id}`),
 
 	captureOn: () => call<CaptureOn>('GET', '/api/capture'),
-	capture: (input: { text: string } | { image: { mediaType: string; data: string } }) =>
+	capture: (input: { text: string; tasks?: boolean } | { image: { mediaType: string; data: string } }) =>
 		call<Captured>(
 			'POST',
 			'/api/capture',

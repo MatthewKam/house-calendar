@@ -693,3 +693,24 @@
 .alertLabel {
 	flex: 1;
 }
+
+/* Today's Your tasks: the sections, and the household's heading between yours and theirs. */
+.yours {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+}
+.yours .task {
+	flex-wrap: wrap;
+	row-gap: var(--space-1);
+}
+.yoursHead {
+	margin: var(--space-2) 0 0;
+	font-size: var(--text-md);
+}
+.nothing {
+	margin: 0;
+	color: var(--muted);
+	font-style: italic;
+	font-size: var(--text-sm);
+}

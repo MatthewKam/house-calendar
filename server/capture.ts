@@ -7,6 +7,8 @@ import { isDay, schemaOf } from './schemas.ts';
 import { CaptureRequest, type CaptureOn, type Captured, type Proposal } from '../shared/capture.ts';
 import { kidIds } from './privacy.ts';
 import { atLocal } from './push.ts';
+import { memberAsking } from './shopping.ts';
+import { HOUSEHOLD_LIST } from '../shared/tasks.ts';
 
 // Quick capture (docs/quick-capture.md): something said ("remind me to call the dentist Friday at
 // 10") or a photo of a flyer becomes proposed list items, events and kid tasks. Nothing is saved
@@ -38,7 +40,26 @@ const Found = z.object({
 		}),
 	),
 });
-export type Found = z.infer<typeof Found>['items'];
+const OldItem = Found.shape.items.element;
+/** The same, with task lists: words from an app that knows them. */
+const FoundTasks = z.object({
+	items: z.array(
+		OldItem.extend({
+			kind: z.enum(['item', 'event', 'task', 'reminder', 'todo', 'daily']),
+			/** daily: its weekdays, 0 = Sunday; null: every day. */
+			days: z.array(z.int()).nullable(),
+			/** daily: the part of the day, when said ("every night"). */
+			part: z.enum(['morning', 'evening']).nullable(),
+			/** reminder, todo, daily: for the household together ("remind us", "we"). */
+			household: z.boolean(),
+		}),
+	),
+});
+type NewItem = z.infer<typeof FoundTasks>['items'][number];
+/** One thing found; what's only for task lists may be missing. */
+export type Found = (Omit<z.infer<typeof OldItem>, 'kind'> &
+	Pick<NewItem, 'kind'> &
+	Partial<Pick<NewItem, 'days' | 'part' | 'household'>>)[];
 
 export interface CaptureContext {
 	/** Local day and time, and the time zone. */
@@ -50,7 +71,8 @@ export interface CaptureContext {
 	family: { name: string; kid: boolean }[];
 	lists: string[];
 }
-export type CaptureInput = { text: string } | { image: { mediaType: string; data: string } };
+/** `tasks`: look for task lists' things too. */
+export type CaptureInput = { text: string; tasks?: boolean } | { image: { mediaType: string; data: string } };
 /** Reads words or a photo into what it asks for (Claude; replaced in tests). */
 export type Understand = (input: CaptureInput, ctx: CaptureContext) => Promise<Found>;
 
@@ -74,17 +96,43 @@ keeping, as short lines: what to bring or wear, cost, how to RSVP and by when, a
 there are none. Leave out anything that isn't something to
 add; an empty list is fine.`;
 
+/** The same for words from an app with task lists: reminders and to-dos are tasks, not list items. */
+const SYSTEM_TASKS = `You help a busy family add things to their family app from something a parent said. Turn it into a list
+of things to add:
+- "reminder": something a grown-up asks to be reminded of, once ("remind me to call the dentist Friday at 10"). Set
+  date and time only when they were said; never make them up.
+- "todo": something a grown-up has to do, once, with no reminder asked for ("I need to fix the gate", "I have to
+  renew my passport by the 14th": date is the day it's due by).
+- "daily": something to do again and again, whether or not they ask to be reminded: days are its weekdays (0 =
+  Sunday; null when it's every day), time when a clock time was said, and part when it's "every morning" or "every
+  night". Also for a kid ("every night Mia brushes her teeth").
+- "item": something to buy or to put on one of their lists ("add milk to Groceries", "we need eggs", "don't forget the
+  milk", "remind me to add milk to Groceries", "remind me to buy diapers at Costco" when there's a Costco list). Put
+  it on the list they name, or the closest existing list ("Groceries" for food). A new list name is fine when they ask
+  for one. Things to do are never items unless they name a list.
+- "event": something happening at a time: an appointment, practice, party, school day off. No time said: an all-day
+  event.
+- "task": something a kid should do once, by a day ("make sure Sam returns his library book by the 14th" gives a task
+  for Sam that day, and also a reminder for the parent on that day). Only for the kids in the family.
+Dates are YYYY-MM-DD and times HH:MM (24-hour), in the family's own time; work out "Friday", "tomorrow" and "the
+14th" from today's date (the next one coming). "Me" and "I" are the speaker: leave people empty for them. people:
+names of family members it's for, as given ("remind Sam to…" is for Sam); for "us" and "we", leave it empty and set
+household. Keep titles short, the way a person would write them, without the date, the names or "remind me to". notes
+(events only): the other details worth keeping, as short lines; null when there are none. Leave out anything that
+isn't something to add; an empty list is fine.`;
+
 /** Claude: reads the words or the photo. Sent to the Anthropic API. */
 export function claudeUnderstand(client = new Anthropic()): Understand {
 	return async (input, ctx) => {
 		const context = JSON.stringify(ctx);
+		const tasks = 'text' in input && !!input.tasks;
 		const response = await client.beta.messages.parse({
 			model: 'claude-opus-5-5',
 			max_tokens: 8000,
-			output_config: { effort: 'low', format: betaZodOutputFormat(Found) },
+			output_config: { effort: 'low', format: betaZodOutputFormat(tasks ? FoundTasks : Found) },
 			betas: ['server-side-fallback-2026-07-01'],
 			fallbacks: 'default',
-			system: SYSTEM,
+			system: tasks ? SYSTEM_TASKS : SYSTEM,
 			messages: [
 				{
 					role: 'user',
@@ -121,13 +169,46 @@ function instant(day: string, time: string | null, tz: string) {
 	return new Date(atLocal(day, Number(m[1]), tz, Number(m[2]))).toISOString();
 }
 
+const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
+/** Only a day said for a reminder: this time. */
+const REMIND_AT = '08:00';
+const clock = (time: string | null) => {
+	const m = time && TIME.exec(time);
+	return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? `${m[1].padStart(2, '0')}:${m[2]}` : null;
+};
+const isToDo = (list: string | null) => /^to[ -]?do$/i.test((list ?? '').trim() || 'To do');
+const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** They said "remind me" (us, a name) and all that was found is one thing for To do: it's a reminder. */
+export function remindersFor(found: Found, text: string, names: string[]): Found {
+	const [only] = found;
+	if (found.length !== 1 || only.kind !== 'item' || !isToDo(only.list)) return found;
+	const who = [...names, ...names.map((n) => n.trim().split(/\s+/)[0])];
+	const said = new RegExp(`\\bremind (me|us|${who.map(escaped).join('|') || 'me'})(?!\\w)`, 'i').exec(text)?.[1];
+	if (!said) return found;
+	const lower = said.toLowerCase();
+	return [
+		{
+			...only,
+			kind: 'reminder',
+			people: lower === 'me' || lower === 'us' ? [] : [said],
+			household: lower === 'us',
+			days: null,
+			part: null,
+		},
+	];
+}
+
 /** Checks what Claude found: names to people, local times to instants; anything that doesn't make sense goes. */
 function toProposals(
 	found: Found,
 	members: { id: string; name: string; kid: boolean }[],
 	tz: string,
 	lists: string[],
+	speaker: string | null,
+	now: { today: string; time: string },
 ): Proposal[] {
+	const speaking = members.find((m) => m.id === speaker && !m.kid)?.id ?? null;
 	const lower = (s: string) => s.trim().toLowerCase();
 	const person = (name: string) =>
 		members.find((m) => lower(m.name) === lower(name)) ??
@@ -172,6 +253,46 @@ function toProposals(
 					location: f.location?.trim() || null,
 					notes,
 				});
+			}
+		} else if (f.kind === 'reminder' || f.kind === 'todo' || f.kind === 'daily') {
+			const kid = people.find((m) => m.kid);
+			const grownUp = people.find((m) => !m.kid);
+			const day = realDay(f.date) ? f.date : null;
+			const time = clock(f.time);
+			// A kid's one-time thing is a kid task; their reminder is a grown-up's, whoever asked for it.
+			if (kid && !grownUp && f.kind === 'todo' && day) {
+				out.push({ kind: 'task', title: title.slice(0, 80), memberId: kid.id, day });
+				continue;
+			}
+			// Whose it's about still shows, once it's on a grown-up's list.
+			const about = kid && !grownUp && f.kind !== 'daily' ? kid.name.split(/\s+/)[0] : null;
+			const named = about && !lower(title).includes(lower(about)) ? `${title} (${about})` : title;
+			const household = !!f.household;
+			const base = {
+				kind: 'todo' as const,
+				title: named.slice(0, 80),
+				owner: household ? HOUSEHOLD_LIST : (grownUp?.id ?? speaking),
+				days: EVERY_DAY,
+				part: null,
+			};
+			if (f.kind === 'daily') {
+				const days = [...new Set(f.days ?? [])].filter((d) => d >= 0 && d <= 6).sort();
+				out.push({
+					...base,
+					type: 'daily',
+					owner: household ? HOUSEHOLD_LIST : ((grownUp ?? kid)?.id ?? speaking),
+					day: null,
+					time,
+					days: days.length ? days : EVERY_DAY,
+					part: f.part ?? null,
+				});
+			} else if (f.kind === 'todo' && !(day && time)) {
+				out.push({ ...base, type: 'task', day, time: null });
+			} else {
+				// A time alone is its next one; a day alone is 8 AM, unless that's past (then the card asks).
+				const on = day ?? (time ? (time > now.time ? now.today : nextDay(now.today)) : null);
+				const at = time ?? (day && (day !== now.today || REMIND_AT > now.time) ? REMIND_AT : null);
+				out.push({ ...base, type: 'reminder', day: on, time: at });
 			}
 		} else {
 			const kid = people.find((m) => m.kid);
@@ -220,6 +341,8 @@ export function registerCapture(app: FastifyInstance, db: DB, understand?: Under
 		async (req, reply) => {
 			if (!understand) return reply.code(503).send({ error: 'Saying and snapping need ANTHROPIC_API_KEY in .env' });
 			const { text, image, timeZone } = req.body;
+			// Task lists are for words, from an app that knows them.
+			const tasks = !!req.body.tasks && !!text?.trim();
 			if (!text?.trim() && !image) return reply.code(400).send({ error: 'Say something or take a photo' });
 			if (!realZone(timeZone)) return reply.code(400).send({ error: 'Unknown time zone' });
 			const kids = kidIds(db);
@@ -232,17 +355,22 @@ export function registerCapture(app: FastifyInstance, db: DB, understand?: Under
 			const lists = (db.prepare('SELECT title FROM lists ORDER BY created_at').all() as { title: string }[]).map(
 				(l) => l.title,
 			);
-			const viewer = req.raw.viewer;
-			const speaker = members.find((m) => m.id === viewer?.memberId)?.name ?? null;
+			// Signed in, or whose PIN unlocked the screen.
+			const speakerId = memberAsking(db, req.raw.viewer);
+			const speaker = members.find((m) => m.id === speakerId)?.name ?? null;
+			const local = localNow(new Date(), timeZone);
 			let found: Found;
 			try {
-				found = await understand(text?.trim() ? { text: text.trim() } : { image: image! }, {
-					...localNow(new Date(), timeZone),
-					timeZone,
-					speaker,
-					family: members.map((m) => ({ name: m.name, kid: m.kid })),
-					lists,
-				});
+				found = await understand(
+					text?.trim() ? { text: text.trim(), ...(tasks ? { tasks } : {}) } : { image: image! },
+					{
+						...local,
+						timeZone,
+						speaker,
+						family: members.map((m) => ({ name: m.name, kid: m.kid })),
+						lists,
+					},
+				);
 			} catch (err) {
 				req.log.warn({ err }, 'Capture failed');
 				// A key that's wrong or revoked won't come right by trying again.
@@ -254,7 +382,20 @@ export function registerCapture(app: FastifyInstance, db: DB, understand?: Under
 				}
 				return reply.code(502).send({ error: "Sprig couldn't work that out just now. Try again in a moment." });
 			}
-			const captured: Captured = { proposals: toProposals(found, members, timeZone, lists) };
+			// An app from before task lists can't show their cards.
+			found = tasks
+				? remindersFor(
+						found,
+						text!,
+						members.map((m) => m.name),
+					)
+				: found.filter((f) => f.kind === 'item' || f.kind === 'event' || f.kind === 'task');
+			const captured: Captured = {
+				proposals: toProposals(found, members, timeZone, lists, speakerId, {
+					today: local.today,
+					time: local.now.split(' ')[1],
+				}),
+			};
 			return captured;
 		},
 	);

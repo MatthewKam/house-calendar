@@ -1,13 +1,10 @@
-import { useMemo, useState, type CSSProperties } from 'react';
-import { fromDayKey, startOfWeek, longDate } from '../../lib/dates';
+import { useState, type CSSProperties } from 'react';
+import { fromDayKey, longDate } from '../../lib/dates';
 import {
-	useAuthStatus,
 	useTaskListActions,
 	useTaskLists,
 	useTasks,
-	useTasksDone,
 	useDeleteTask,
-	useSetTaskDone,
 	useReorderTasks,
 	useBuckets,
 	useMoments,
@@ -24,6 +21,7 @@ import sheet from '../ui/styles/Sheet.module.css';
 import { momentKind } from '../../lib/moments';
 import KidHeader from './KidHeader';
 import TodayList from './TodayList';
+import { useTicking } from './useTicking';
 import TaskHistory from './TaskHistory';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import MomentDialog from './MomentDialog';
@@ -59,11 +57,9 @@ interface Props {
  * Each card's History link swaps its checklist for a week or month report, where missed days can still be ticked.
  */
 export default function TasksPage({ today, members, onAdd, onEdit, locked }: Props) {
-	const thisWeek = useMemo(() => startOfWeek(fromDayKey(today)), [today]);
 	const tasksQuery = useTasks();
 	const tasks = tasksQuery.data ?? [];
-	const done = useTasksDone(thisWeek).data ?? [];
-	const setDone = useSetTaskDone(thisWeek);
+	const { done, me, grownUps, who, tick, by, dialog } = useTicking(members, today);
 	const deleteTask = useDeleteTask();
 	const reorder = useReorderTasks();
 	// The day's bar counts required tasks only; extras earn stars instead.
@@ -95,14 +91,8 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 		reorder.mutate(tasks.map((t) => (inGroup.has(t.id) ? groupIds[next++] : t.id)));
 	}
 
-	const auth = useAuthStatus().data;
-	const signedIn = auth?.signedIn ? auth : null;
 	const kids = members.filter(isKid);
-	const grownUps = members.filter((m) => !isKid(m));
-	// Who's using it: signed in on this device, or whose PIN unlocked it. Their card is the grown-ups' first.
-	const named = grownUps.filter((m) => m.name === signedIn?.unlockedBy);
-	const me = grownUps.find((m) => m.id === signedIn?.memberId) ?? (named.length === 1 ? named[0] : undefined);
-	// A card for each list someone made. The household's is for grown-ups: not on a locked screen.
+	// A card for each list someone made, whoever's using it first of the grown-ups. The household's is for grown-ups: not on a locked screen.
 	const listsQuery = useTaskLists();
 	const lists = listsQuery.data ?? [];
 	const listActions = useTaskListActions();
@@ -118,17 +108,6 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 	const [addingList, setAddingList] = useState(false);
 	const [listToDelete, setListToDelete] = useState<Person | null>(null);
 	const ownTasks = (p: Person) => tasks.filter((t) => (p.id === HOUSEHOLD ? t.household : t.memberId === p.id)).length;
-	// A household task is being ticked by someone not known yet: who, then go on.
-	const [asking, setAsking] = useState<{ then: (memberId: string) => void } | null>(null);
-	function who(ticked: boolean, then: (memberId: string) => void) {
-		// Unticking is anyone's, so it doesn't matter whose.
-		const known = me ?? (ticked || grownUps.length === 1 ? grownUps[0] : undefined);
-		if (known) then(known.id);
-		else setAsking({ then });
-	}
-	const by = (t: Task) =>
-		members.find((m) => m.id === done.find((d) => d.taskId === t.id && d.day === today)?.memberId)?.name;
-
 	return (
 		<section className={s.page} aria-label="Tasks" {...tapArea}>
 			<header className={s.pageHead}>
@@ -232,12 +211,7 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 													done={done}
 													today={today}
 													editing={editing}
-													onTick={(c, ticked) => {
-														const go = (memberId: string) =>
-															setDone.mutate({ taskId: c.id, memberId, day: today, done: !ticked });
-														if (c.household) who(ticked, go);
-														else go(kid.id);
-													}}
+													onTick={(c, ticked) => tick(c, kid.id, ticked)}
 													grownUp={grownUp}
 													by={kid.id === HOUSEHOLD ? by : undefined}
 													onEdit={onEdit}
@@ -335,25 +309,7 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 					{isKid(listToDelete) && ` ${listToDelete.name}'s stars stay.`}
 				</ConfirmDialog>
 			)}
-			{asking && (
-				<Sheet label="Who did it?" onClose={() => setAsking(null)} className={sheet.confirm}>
-					<h2 className={sheet.heading}>Who did it?</h2>
-					<div className={s.choices}>
-						{grownUps.map((m) => (
-							<PickChip
-								key={m.id}
-								name={m.name}
-								color={m.color}
-								on={false}
-								onClick={() => {
-									asking.then(m.id);
-									setAsking(null);
-								}}
-							/>
-						))}
-					</div>
-				</Sheet>
-			)}
+			{dialog}
 			{toDelete && (
 				<ConfirmDialog
 					title={`Delete "${toDelete.title}"?`}

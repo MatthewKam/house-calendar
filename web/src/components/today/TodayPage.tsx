@@ -26,6 +26,7 @@ import ForecastCard, { ForecastLoading } from './ForecastCard';
 import FinishSetup from './FinishSetup';
 import PhotoCard from '../photos/PhotoCard';
 import KidsToday from './KidsToday';
+import YourTasks from '../tasks/YourTasks';
 import NeedsYou from './NeedsYou';
 import SpecialDays from './SpecialDays';
 import { packed } from '../calendar/EventChecklist';
@@ -50,6 +51,8 @@ interface Props {
 	onOpenEvent: (event: CalEvent) => void;
 	/** A grown-up adding a special day (a new event marked special); left out while the parent lock's on. */
 	onAddSpecial?: () => void;
+	/** A grown-up adding a task for someone (a member's id, or HOUSEHOLD); left out while the parent lock's on. */
+	onAddTask?: (owner: string) => void;
 	/** The photo slideshow's "Play screen saver". */
 	onPlaySlideshow: () => void;
 }
@@ -87,6 +90,7 @@ export default function TodayPage({
 	onPage,
 	onOpenEvent,
 	onAddSpecial,
+	onAddTask,
 	onPlaySlideshow,
 }: Props) {
 	const now = useNow();
@@ -320,6 +324,10 @@ export default function TodayPage({
 	) : null;
 	const specialCard = <SpecialDays today={today} onAdd={onAddSpecial} />;
 	const kidsCard = <KidsToday today={today} members={members} parent={parent} onPage={onPage} />;
+	// Yours and the household's are for grown-ups: not on a locked screen.
+	const tasksCard = onAddTask ? (
+		<YourTasks today={today} members={members} onTasks={() => onPage('tasks')} onAdd={onAddTask} />
+	) : null;
 	const needsCard = <NeedsYou me={me} onPage={onPage} />;
 	const quoteCard = (
 		<Card aria-label="Quote of the day">
@@ -393,6 +401,7 @@ export default function TodayPage({
 							{guard('the encouragement', encouragementCard)}
 						</div>
 						<div className={s.column}>
+							{guard('your tasks', tasksCard)}
 							{guard("the kids' day", kidsCard)}
 							{guard('List items', needsCard)}
 							{guard('special days', specialCard)}
@@ -407,6 +416,7 @@ export default function TodayPage({
 						<div className={s.column}>
 							{guard('finishing setting up', <FinishSetup />)}
 							{guard('the calendar', calendarCard)}
+							{guard('your tasks', tasksCard)}
 							{guard("the kids' day", kidsCard)}
 							{guard('special days', specialCard)}
 						</div>
@@ -422,6 +432,7 @@ export default function TodayPage({
 					<div className={s.cards}>
 						{guard('finishing setting up', <FinishSetup />)}
 						{guard('the calendar', calendarCard)}
+						{guard('your tasks', tasksCard)}
 						{/* The smaller cards in columns that each stack on their own (no gaps under a short card). */}
 						<div className={s.flow}>
 							<div className={s.column}>

@@ -438,6 +438,7 @@ export default function App() {
 								onAddSpecial={
 									parentLock.parent ? () => setOpen({ kind: 'event', day: today, special: true }) : undefined
 								}
+								onAddTask={parentLock.parent ? (memberId) => setOpen({ kind: 'task', memberId }) : undefined}
 								onPlaySlideshow={saver.show}
 							/>
 						) : page === 'tasks' ? (
