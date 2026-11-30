@@ -138,6 +138,9 @@ const PARENT_ONLY: [method: string, route: string, when?: (req: Req) => boolean]
 	['POST', '/api/lists'],
 	['PATCH', '/api/lists/:id'],
 	['DELETE', '/api/lists/:id'],
+	// Linking one to a phone's Reminders too (the phone's sends need no unlock: they run in the background).
+	['POST', '/api/lists/:id/reminders'],
+	['DELETE', '/api/lists/:id/reminders'],
 	['PUT', '/api/events/:id/special'],
 	// What to bring: changing the list is a parent's; ticking it is anyone's.
 	['PUT', '/api/events/:id/checklist'],

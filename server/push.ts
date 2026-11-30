@@ -129,13 +129,26 @@ export async function sendDue(db: DB, pusher: Pusher, now = new Date(), log?: Fa
 
 	const items = db
 		.prepare(
-			`SELECT i.id, i.title, i.due, i.member_id, l.title AS list, m.name
+			`SELECT i.id, i.title, i.due, i.member_id, l.title AS list, m.name,
+      -- Reminders alerts at this time on the phone the list is linked on (reminderLinks.ts), so Sprig doesn't there.
+      (SELECT k.wake_token FROM reminder_pairs p JOIN reminder_links k ON k.list_id = p.list_id
+        WHERE p.item_id = i.id AND p.alarm = 1 AND k.lost IS NULL
+          AND (p.due = i.due OR datetime(p.due) = datetime(strftime('%Y-%m-%dT%H:%M:00', i.due)))) AS rings_on
     FROM list_items i JOIN lists l ON l.id = i.list_id LEFT JOIN members m ON m.id = i.member_id
     WHERE i.done = 0 AND i.due IS NOT NULL`,
 		)
-		.all() as { id: string; title: string; due: string; member_id: string | null; list: string; name: string | null }[];
+		.all() as {
+		id: string;
+		title: string;
+		due: string;
+		member_id: string | null;
+		list: string;
+		name: string | null;
+		rings_on: string | null;
+	}[];
 	for (const it of items) {
 		const ready = devicesFor(db, it.member_id ? [it.member_id] : []).filter((d) => {
+			if (it.rings_on && d.endpoint.toLowerCase() === `apple:${it.rings_on}`.toLowerCase()) return false;
 			const at = dueAt(it.due, d);
 			return at <= t && t - at < STALE && at >= Date.parse(d.created_at);
 		});

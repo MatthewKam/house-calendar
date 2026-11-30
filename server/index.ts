@@ -143,6 +143,8 @@ const households = householdRegistry((h) => {
 		},
 		remindersToken: legacy ? env.REMINDERS_TOKEN || undefined : undefined,
 		onRemindersChanged: () => reminders?.soon(),
+		// No Undo to wait for; a moment, so a run of ticks is one wake.
+		onLinkedListChanged: () => phoneWake.soon(3_000),
 		onMemberRemoved: (memberId) => {
 			accounts.prepare('DELETE FROM memberships WHERE household_id = ? AND member_id = ?').run(h.id, memberId);
 			// Their connections went with them.
