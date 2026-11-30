@@ -10,6 +10,8 @@ interface Props {
 	label: string;
 	/** Tapping outside it, or Escape. */
 	onClose: () => void;
+	/** Something would be lost: a tap outside and Escape do nothing, only its own × or Cancel closes it. */
+	keepOpen?: boolean;
 	children: ReactNode;
 	/** Added to the sheet's own look (a narrower confirm, a wider capture). */
 	className?: string;
@@ -26,8 +28,18 @@ interface Props {
  * has `onSubmit`), marked as a modal dialog, and Escape to close (only the top one when one is open
  * over another).
  */
-export default function Sheet({ label, onClose, children, className, role = 'dialog', onSubmit, taps = true }: Props) {
+export default function Sheet({
+	label,
+	onClose,
+	keepOpen,
+	children,
+	className,
+	role = 'dialog',
+	onSubmit,
+	taps = true,
+}: Props) {
 	const closing = () => {
+		if (keepOpen) return;
 		if (taps) feel('select');
 		onClose();
 	};

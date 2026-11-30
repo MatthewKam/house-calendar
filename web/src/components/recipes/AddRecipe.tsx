@@ -109,7 +109,8 @@ export default function AddRecipe({
 	if (step.kind === 'check') {
 		const all = [...step.pictures, ...(step.cover ? [step.cover] : [])];
 		return (
-			<Sheet label="Check the recipe" onClose={onClose}>
+			// Not saved yet: a stray tap outside mustn't lose it.
+			<Sheet label="Check the recipe" onClose={onClose} keepOpen>
 				<RecipeForm
 					title={step.recipe.title ? 'Check the recipe' : 'New recipe'}
 					initial={step.recipe}
@@ -147,7 +148,7 @@ export default function AddRecipe({
 	}
 
 	return (
-		<Sheet label="Add a recipe" onClose={onClose}>
+		<Sheet label="Add a recipe" onClose={onClose} keepOpen={step.kind === 'reading'}>
 			<header className={sheet.head}>
 				<h2 className={sheet.heading}>Add a recipe</h2>
 				<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
