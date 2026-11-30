@@ -47,7 +47,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from './lib/api';
 import { useCheer } from './lib/useCheer';
 import TaskDialog from './components/tasks/TaskDialog';
-import { taskProgress, type TaskKind } from './lib/tasks';
+import { taskProgress } from './lib/tasks';
 import Celebration from './components/ui/Celebration';
 import Toast, { type ToastMessage } from './components/ui/Toast';
 import OfflineBar from './components/ui/OfflineBar';
@@ -73,8 +73,8 @@ import { useUiScale } from './lib/useUiScale';
 type Open =
 	/** An event: a new one on `day`, or `event`. special: a new special day, from Today. */
 	| { kind: 'event'; day: string; event?: CalEvent; special?: boolean }
-	/** A task: one to edit, or someone to start a new one for (a kid's as a goal; a grown-up's by `start`). blank: from the round +, no one picked yet. */
-	| { kind: 'task'; blank?: boolean; task?: Task; memberId?: string; goal?: boolean; start?: TaskKind }
+	/** A task: one to edit, or someone to start a new one for (a kid's as a goal). blank: from the round +, no one picked yet. */
+	| { kind: 'task'; blank?: boolean; task?: Task; memberId?: string; goal?: boolean }
 	/** A guardian's PIN, then `then` (e.g. opening Settings). */
 	| { kind: 'unlock'; then?: () => void }
 	| { kind: 'kidModeStart' }
@@ -446,7 +446,7 @@ export default function App() {
 								members={members}
 								focus={focus.length === 1 ? focus[0] : null}
 								locked={!parentLock.parent}
-								onAdd={(memberId, start) => setOpen({ kind: 'task', memberId, start })}
+								onAdd={(memberId) => setOpen({ kind: 'task', memberId })}
 								onEdit={(task) => setOpen({ kind: 'task', task })}
 							/>
 						) : page === 'lists' ? (
@@ -536,7 +536,6 @@ export default function App() {
 						}
 						blank={taskDialog.blank}
 						goal={taskDialog.goal}
-						start={taskDialog.start}
 						onSettings={() => {
 							close();
 							go('settings');

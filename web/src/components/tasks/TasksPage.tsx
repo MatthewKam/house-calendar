@@ -15,7 +15,7 @@ import {
 	usePotty,
 	usePottyActions,
 } from '../../lib/queries';
-import { cardTasks, HOUSEHOLD, taskProgress, percent, type TaskKind } from '../../lib/tasks';
+import { cardTasks, HOUSEHOLD, taskProgress, percent } from '../../lib/tasks';
 import type { Task, Member, Moment } from '../../lib/types';
 import { UNASSIGNED } from '../../lib/color';
 import { PickChip } from '../ui/NameChip';
@@ -46,8 +46,8 @@ interface Props {
 	members: Member[];
 	/** Header filter (unused here: every kid with tasks is shown). */
 	focus: string | null;
-	/** Add a task for someone (or HOUSEHOLD); for a grown-up, of which kind. */
-	onAdd: (memberId?: string, kind?: TaskKind) => void;
+	/** Add a task for someone (or HOUSEHOLD); the sheet asks which kind. */
+	onAdd: (memberId?: string) => void;
 	onEdit: (task: Task) => void;
 	/** The parent lock is on: tasks can be ticked, but not added, changed or deleted. */
 	locked?: boolean;
@@ -186,6 +186,16 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 											grownUp={grownUp}
 											progress={progress.get(kid.id)}
 											stars={!grownUp ? (buckets.find((b) => b.memberId === kid.id)?.stars ?? 0) : undefined}
+											add={
+												!locked &&
+												!editing &&
+												!folded &&
+												!showHistory && (
+													<Button variant="quiet" size="sm" icon="+" onClick={() => onAdd(kid.id)}>
+														{grownUp ? 'Add task' : 'Add task/goal'}
+													</Button>
+												)
+											}
 											showHistory={showHistory}
 											onHistory={() => {
 												setHistoryKid(showHistory ? null : kid.id);
@@ -229,7 +239,6 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 														else go(kid.id);
 													}}
 													grownUp={grownUp}
-													onAdd={locked ? undefined : (kind) => onAdd(kid.id, kind)}
 													by={kid.id === HOUSEHOLD ? by : undefined}
 													onEdit={onEdit}
 													onDelete={setToDelete}
@@ -237,13 +246,12 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 													folded={(group) => folds.isFolded(groupId(group))}
 													onFold={(group, on) => folds.fold([groupId(group)], on)}
 												/>
-												{!editing && !locked && !grownUp && (
-													<div className={s.addRow}>
-														<Button variant="quiet" size="sm" icon="+" onClick={() => onAdd(kid.id)}>
-															Add task/goal
-														</Button>
-														{/* Potty training is for the littlest (under 4); a chart already going stays. */}
-														{kid.stage === 'little' && !potty.some((c) => c.memberId === kid.id) && (
+												{!editing &&
+													!locked &&
+													/* Potty training is for the littlest (under 4); a chart already going stays. */
+													kid.stage === 'little' &&
+													!potty.some((c) => c.memberId === kid.id) && (
+														<div className={s.addRow}>
 															<Button
 																variant="quiet"
 																size="sm"
@@ -253,9 +261,8 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 															>
 																Start potty chart
 															</Button>
-														)}
-													</div>
-												)}
+														</div>
+													)}
 												{editing && (
 													<div className={s.addRow}>
 														<Button variant="danger" size="sm" onClick={() => setListToDelete(kid)}>

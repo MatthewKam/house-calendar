@@ -39,8 +39,6 @@ interface Props {
 	memberId?: string | null;
 	/** A new task with no one picked yet (from the round +): Who has to be chosen. */
 	blank?: boolean;
-	/** A new one for a grown-up (or the household): starts as this. */
-	start?: TaskKind;
 	/** To Settings, to turn this device's alerts on. */
 	onSettings: () => void;
 	/** A new one starts as a goal, not a task. */
@@ -80,7 +78,6 @@ export default function TaskDialog({
 	task,
 	memberId: preset,
 	blank,
-	start = 'daily',
 	onSettings,
 	goal: startAsGoal,
 	members,
@@ -113,10 +110,10 @@ export default function TaskDialog({
 	const memberId = picked;
 	const [days, setDays] = useState<number[]>(task?.days ?? EVERY_DAY);
 	// One-time: the last day it can be done (it's on the list until then, or until it's done).
-	const [dueBy, setDueBy] = useState<string | null>(task ? task.dueBy : start === 'reminder' ? REMIND_DAY() : null);
-	const [once, setOnce] = useState(task ? task.once : start !== 'daily');
+	const [dueBy, setDueBy] = useState<string | null>(task?.dueBy ?? null);
+	const [once, setOnce] = useState(task?.once ?? false);
 	// The time it alerts, or none. A grown-up's one-time task with one is a Reminder.
-	const [alert, setAlert] = useState<string | null>(task ? task.alert : start === 'reminder' ? REMIND_AT : null);
+	const [alert, setAlert] = useState<string | null>(task?.alert ?? null);
 	const grownKind = kindOf({ once, alert });
 	const push = usePush();
 	function setGrownKind(kind: TaskKind) {

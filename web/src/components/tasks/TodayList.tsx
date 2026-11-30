@@ -4,7 +4,7 @@ import type { Member, Task, TaskDone } from '../../lib/types';
 import SortableList from '../ui/SortableList';
 import { TaskName, TaskTags, TaskTick } from './TaskBits';
 import { GripIcon, PencilIcon, TrashIcon } from '../ui/icons';
-import { Button, IconButton } from '../ui/Button';
+import { IconButton } from '../ui/Button';
 import s from './styles/Tasks.module.css';
 
 interface Props {
@@ -25,8 +25,6 @@ interface Props {
 	onFold: (group: string, folded: boolean) => void;
 	/** A grown-up's card, or the household's: Daily (by part of the day), Reminders, then Tasks. */
 	grownUp?: boolean;
-	/** Grown-ups: add to a section. Missing while the parent lock is on. */
-	onAdd?: (kind: TaskKind) => void;
 	/** Who ticked a task today, by name (the household's). */
 	by?: (task: Task) => string | undefined;
 }
@@ -38,10 +36,10 @@ const GROUPS: { label: string; has: (c: Task) => boolean }[] = [
 ];
 
 /** A grown-up's sections. To put in order, Daily is by part of the day; Reminders go by their time. */
-const SECTIONS: { label: string; kind: TaskKind; add: string }[] = [
-	{ label: 'Daily', kind: 'daily', add: 'Add daily' },
-	{ label: 'Reminders', kind: 'reminder', add: 'Add reminder' },
-	{ label: 'Tasks', kind: 'task', add: 'Add task' },
+const SECTIONS: { label: string; kind: TaskKind; none: string }[] = [
+	{ label: 'Daily', kind: 'daily', none: 'No daily tasks' },
+	{ label: 'Reminders', kind: 'reminder', none: 'No reminders' },
+	{ label: 'Tasks', kind: 'task', none: 'No tasks' },
 ];
 const ORDER_GROUPS: { label: string; has: (c: Task) => boolean; fixed?: boolean }[] = [
 	...TIMES.map((t) => ({
@@ -70,7 +68,6 @@ export default function TodayList({
 	folded,
 	onFold,
 	grownUp,
-	onAdd,
 	by,
 }: Props) {
 	if (editing) {
@@ -127,12 +124,12 @@ export default function TodayList({
 	}
 	const dueToday = tasks.filter((c) => dueOn(c, fromDayKey(today), kid.id));
 	const groups = grownUp
-		? SECTIONS.map(({ label, kind, add }) => {
+		? SECTIONS.map(({ label, kind, none }) => {
 				const all = dueToday.filter((c) => kindOf(c) === kind);
 				return {
 					label,
-					kind,
-					add,
+					// Daily ones, but none of them due today.
+					none: kind === 'daily' && tasks.some((c) => !c.once) ? 'No daily tasks today' : none,
 					group:
 						kind === 'daily'
 							? [...all].sort((a, b) => partOfDay(a) - partOfDay(b))
@@ -141,14 +138,14 @@ export default function TodayList({
 								: tasksInOrder(all, kid.id, today),
 				};
 			})
-		: GROUPS.map((gr) => ({ label: gr.label, kind: 'daily' as TaskKind, add: '', group: dueToday.filter(gr.has) }));
+		: GROUPS.map((gr) => ({ label: gr.label, none: '', group: dueToday.filter(gr.has) }));
 	return (
 		<>
-			{/* By part of the day: Morning, Anytime, Evening; then Goals. A grown-up's: Daily, Reminders, Tasks (to add to). */}
+			{/* By part of the day: Morning, Anytime, Evening; then Goals. A grown-up's: Daily, Reminders, Tasks. */}
 			{groups.map((gr) => {
 				const { group } = gr;
-				const add = grownUp && onAdd;
-				if (group.length === 0 && !add) return null;
+				// A grown-up's sections are always there, saying so when there's nothing in one.
+				if (group.length === 0 && !grownUp) return null;
 				const shut = folded(gr.label);
 				const ticked = group.filter((c) => didTask(done, c, kid.id, today)).length;
 				return (
@@ -190,17 +187,13 @@ export default function TodayList({
 								})}
 							</ul>
 						)}
-						{!shut && add && (
-							<div className={s.addRow}>
-								<Button variant="quiet" size="sm" icon="+" onClick={() => add(gr.kind)}>
-									{gr.add}
-								</Button>
-							</div>
-						)}
+						{!shut && group.length === 0 && <p className={s.none}>{gr.none}</p>}
 					</div>
 				);
 			})}
-			{dueToday.length === 0 && !(grownUp && onAdd) && <p className={s.none}>Nothing due today.</p>}
+			{dueToday.length === 0 && !grownUp && (
+				<p className={s.none}>{tasks.length === 0 ? 'No tasks' : 'Nothing due today.'}</p>
+			)}
 		</>
 	);
 }

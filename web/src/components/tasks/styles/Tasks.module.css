@@ -220,6 +220,10 @@
 .none {
 	color: var(--muted);
 }
+/* In a section with nothing in it. */
+.timeGroup .none {
+	margin: 0;
+}
 
 /* ---- Times of day, categories and points ---- */
 .timeGroup {
