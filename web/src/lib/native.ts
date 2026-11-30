@@ -48,6 +48,7 @@ export function forgetSession() {
 	session = null;
 	void SecureStorage.remove(KEY).catch(() => {});
 	void PhoneCalendars.stop().catch(() => {});
+	void PhoneReminders.stop().catch(() => {});
 }
 
 /** The headers that say who's calling: the token in the app, nothing on the web (the cookie does it). */
@@ -195,6 +196,21 @@ export async function syncPhoneCalendars() {
 
 /** Stops sharing from this phone. */
 export const stopPhoneCalendars = () => PhoneCalendars.stop();
+
+// Sprig lists linked to lists in the phone's Reminders (ios/App/App/PhoneReminders.swift, which sends them
+// itself, as with the calendars).
+const PhoneReminders = registerPlugin<{
+	linked(): Promise<{ phone?: string; links?: Record<string, string> }>;
+	syncNow(o: { token?: string }): Promise<void>;
+	stop(): Promise<void>;
+}>('PhoneReminders');
+
+/** Sends the linked lists and takes Sprig's changes (Sprig opened); nothing when none are linked. */
+export async function syncPhoneReminders() {
+	if (!isApp) return;
+	const { links } = await PhoneReminders.linked();
+	if (links && Object.keys(links).length) await PhoneReminders.syncNow({ token: session?.token });
+}
 
 // A grown-up's PIN kept on their own iPhone or iPad behind Face ID (ios/App/App/FaceIdPin.swift), so the PIN
 // sheets can ask for a face instead (useFaceIdPin.ts). The server still checks the PIN.

@@ -1168,6 +1168,52 @@ const migrations: Migration[] = [
   ALTER TABLE tasks ADD COLUMN alert TEXT;
   ALTER TABLE tasks ADD COLUMN alert_set TEXT;
   `,
+	// Lists kept the same as one in someone's Reminders (reminderLinks.ts): the link, and each item on both with
+	// how the two last agreed (reminderMerge.ts). An item says when it last changed; a pair says if its item went.
+	`
+  ALTER TABLE list_items ADD COLUMN updated_at TEXT;
+  CREATE TRIGGER list_items_updated AFTER UPDATE OF title, done, due ON list_items
+    WHEN OLD.title IS NOT NEW.title OR OLD.done IS NOT NEW.done OR OLD.due IS NOT NEW.due
+  BEGIN
+    UPDATE list_items SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = NEW.id;
+  END;
+  CREATE TABLE reminder_links (
+    list_id       TEXT PRIMARY KEY REFERENCES lists(id) ON DELETE CASCADE,
+    phone         TEXT NOT NULL,
+    phone_name    TEXT NOT NULL,
+    member_id     TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    calendar_id   TEXT NOT NULL,
+    calendar_name TEXT NOT NULL,
+    wake_token    TEXT,
+    wake_sandbox  INTEGER NOT NULL DEFAULT 0,
+    last_sync     TEXT,
+    -- Why it stopped: 'access' or 'list'.
+    lost          TEXT,
+    -- Since when all its reminders have been missing at once.
+    emptied_at    TEXT,
+    UNIQUE (phone, calendar_id)
+  );
+  CREATE TABLE reminder_pairs (
+    id          TEXT PRIMARY KEY,
+    list_id     TEXT NOT NULL REFERENCES reminder_links(list_id) ON DELETE CASCADE,
+    -- Not a reference: the pair stays when the item goes, to delete it on the phone too.
+    item_id     TEXT NOT NULL,
+    reminder_id TEXT,
+    title       TEXT NOT NULL,
+    done        INTEGER NOT NULL,
+    due         TEXT,
+    alarm       INTEGER NOT NULL DEFAULT 0,
+    sent        TEXT,
+    fails       INTEGER NOT NULL DEFAULT 0,
+    gone        TEXT
+  );
+  CREATE INDEX reminder_pairs_list ON reminder_pairs(list_id);
+  CREATE INDEX reminder_pairs_item ON reminder_pairs(item_id);
+  CREATE TRIGGER list_items_gone AFTER DELETE ON list_items
+  BEGIN
+    UPDATE reminder_pairs SET gone = CASE WHEN OLD.done THEN 'done' ELSE 'open' END WHERE item_id = OLD.id;
+  END;
+  `,
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */

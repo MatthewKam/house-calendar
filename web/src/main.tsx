@@ -9,7 +9,14 @@ import './styles/app.css';
 import { guardTouch } from './lib/touchGuard';
 import { keys } from './lib/queries';
 import { api, problemText } from './lib/api';
-import { isApp, linksInSheet, openTappedAlerts, loadSession, syncPhoneCalendars } from './lib/native';
+import {
+	isApp,
+	linksInSheet,
+	openTappedAlerts,
+	loadSession,
+	syncPhoneCalendars,
+	syncPhoneReminders,
+} from './lib/native';
 import SharedRecipe, { OldCookLink } from './components/recipes/SharedRecipe';
 import { watchCrashes } from './lib/crashes';
 import { feel } from './lib/haptics';
@@ -62,10 +69,13 @@ await loadSession();
 linksInSheet();
 // Tapping an alert, even one that opened the app, opens what it's about.
 openTappedAlerts();
-// The phone's shared calendars go to the family each time Sprig opens or comes back into view.
-const sendCalendars = () => void syncPhoneCalendars().catch(() => {});
-sendCalendars();
-document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sendCalendars());
+// The phone's shared calendars, and its linked Reminders lists, go to the family each time Sprig opens or comes back into view.
+const sendFromPhone = () => {
+	void syncPhoneCalendars().catch(() => {});
+	void syncPhoneReminders().catch(() => {});
+};
+sendFromPhone();
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sendFromPhone());
 
 // A Cooking together link from before the codes (server/cook.ts): it goes on to the recipe's read-only link.
 const cookPage = /^\/cook\/([0-9a-f-]{36})\/([A-Za-z0-9_-]{32})\/?$/.exec(location.pathname);

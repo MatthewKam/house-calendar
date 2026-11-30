@@ -23,6 +23,7 @@ import { registerClaudeLimit } from './claudeLimit.ts';
 import { registerPrivacyGuard } from './privacy.ts';
 import { registerReminders } from './reminders.ts';
 import { registerLists } from './lists.ts';
+import { registerReminderLinks } from './reminderLinks.ts';
 import { registerPush, type Pusher } from './push.ts';
 import { registerDayPlans } from './dayPlans.ts';
 import { registerEventAlerts } from './eventAlerts.ts';
@@ -51,6 +52,8 @@ export function buildApp(
 		remindersToken?: string;
 		/** Called after a list is changed on the wall, so the change can be sent to Reminders soon. */
 		onRemindersChanged?: () => void;
+		/** Called after a change that a phone's linked Reminders list may need (reminderLinks.ts), so it's woken. */
+		onLinkedListChanged?: () => void;
 		/** Drive-time lookups (Google Maps); without it, travel times are off. */
 		travel?: Estimator;
 		/** Address suggestions while typing (Google Places); without it, the address is plain text. */
@@ -131,6 +134,7 @@ export function buildApp(
 	if (opts.photosDir) registerPhotos(app, db, opts.photosDir);
 	registerReminders(app, db, opts.remindersToken, opts.onRemindersChanged);
 	registerLists(app, db, opts.liveLists);
+	registerReminderLinks(app, db, opts.onLinkedListChanged);
 	registerPush(app, db, opts.push);
 	registerSpecialReminders(app, db);
 	registerEventAlerts(app, db);

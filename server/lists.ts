@@ -32,7 +32,7 @@ interface ListRow {
 	created_at: string;
 	sort_unchecked: number;
 }
-interface ItemRow {
+export interface ItemRow {
 	id: string;
 	list_id: string;
 	title: string;
@@ -43,9 +43,11 @@ interface ItemRow {
 	created_at: string;
 	done_at: string | null;
 	done_by: string | null;
+	/** When its name, tick or when last changed; null: not since it was added. */
+	updated_at: string | null;
 }
 
-const tidy = (s: string) => s.trim().replace(/\s+/g, ' ');
+export const tidy = (s: string) => s.trim().replace(/\s+/g, ' ');
 const toItem = (r: ItemRow): SprigItem => ({
 	id: r.id,
 	title: r.title,
@@ -71,8 +73,37 @@ function allLists(db: DB): SprigList[] {
 }
 
 /** Its alerts were sent (push.ts): forgotten, so it can alert again. */
-const forgetAlerts = (db: DB, itemId: string) =>
+export const forgetAlerts = (db: DB, itemId: string) =>
 	db.prepare(`DELETE FROM push_sent WHERE key LIKE ? ESCAPE '\\'`).run(`item:${itemId.replace(/[\\%_]/g, '\\$&')}:%`);
+
+/** Changes an item as `b` says (already tidied and checked); `by`: who ticked it, if this ticks it. */
+export function setItem(db: DB, row: ItemRow, b: ListItemPatch, by: string | null) {
+	const done = b.done ?? row.done === 1;
+	// Ticked now: by whoever's asking (kept while it stays ticked).
+	const doneBy = done && row.done !== 1 ? by : done ? row.done_by : null;
+	// Unticked: its alert can come again. On a list sorting unchecked first, it goes to the end of the
+	// unchecked ones, as if just added; otherwise it stays where it is.
+	const unticked = !done && row.done === 1;
+	if (unticked) forgetAlerts(db, row.id);
+	const moves =
+		unticked &&
+		(db.prepare('SELECT sort_unchecked FROM lists WHERE id = ?').get(row.list_id) as ListRow).sort_unchecked === 1;
+	db.prepare(
+		`UPDATE list_items SET title = ?, done = ?, due = ?, member_id = ?, section = ?, done_by = ?,
+      done_at = CASE WHEN ? THEN COALESCE(done_at, strftime('%Y-%m-%dT%H:%M:%fZ','now')) END,
+      created_at = CASE WHEN ? THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE created_at END WHERE id = ?`,
+	).run(
+		b.title ?? row.title,
+		done ? 1 : 0,
+		b.due !== undefined ? b.due : row.due,
+		b.memberId !== undefined ? b.memberId : row.member_id,
+		b.section !== undefined ? b.section : row.section,
+		doneBy,
+		done ? 1 : 0,
+		moves ? 1 : 0,
+		row.id,
+	);
+}
 
 export function registerLists(app: FastifyInstance, db: DB, live: LiveTimes = LIVE_TIMES) {
 	app.get('/api/lists', async () => allLists(db));
@@ -184,30 +215,16 @@ export function registerLists(app: FastifyInstance, db: DB, live: LiveTimes = LI
 			if (b.title !== undefined && !tidy(b.title)) return reply.code(400).send({ error: 'A name is needed' });
 			if (b.due && !validDue(b.due)) return reply.code(400).send({ error: 'When should be a day or a time' });
 			if (!noneOrMember(db, b.memberId)) return reply.code(400).send({ error: 'Unknown member' });
-			const done = b.done ?? row.done === 1;
-			// Ticked now: by whoever's asking (kept while it stays ticked).
-			const doneBy = done && row.done !== 1 ? memberAsking(db, req.raw.viewer) : done ? row.done_by : null;
-			// Unticked: its alert can come again. On a list sorting unchecked first, it goes to the end of the
-			// unchecked ones, as if just added; otherwise it stays where it is.
-			const unticked = !done && row.done === 1;
-			if (unticked) forgetAlerts(db, row.id);
-			const moves =
-				unticked &&
-				(db.prepare('SELECT sort_unchecked FROM lists WHERE id = ?').get(row.list_id) as ListRow).sort_unchecked === 1;
-			db.prepare(
-				`UPDATE list_items SET title = ?, done = ?, due = ?, member_id = ?, section = ?, done_by = ?,
-      done_at = CASE WHEN ? THEN COALESCE(done_at, strftime('%Y-%m-%dT%H:%M:%fZ','now')) END,
-      created_at = CASE WHEN ? THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE created_at END WHERE id = ?`,
-			).run(
-				b.title !== undefined ? tidy(b.title) : row.title,
-				done ? 1 : 0,
-				b.due !== undefined ? b.due : row.due,
-				b.memberId !== undefined ? b.memberId : row.member_id,
-				b.section !== undefined ? (b.section && tidy(b.section)) || null : row.section,
-				doneBy,
-				done ? 1 : 0,
-				moves ? 1 : 0,
-				row.id,
+			const by = memberAsking(db, req.raw.viewer);
+			setItem(
+				db,
+				row,
+				{
+					...b,
+					...(b.title !== undefined && { title: tidy(b.title) }),
+					...(b.section !== undefined && { section: (b.section && tidy(b.section)) || null }),
+				},
+				by,
 			);
 			return allLists(db);
 		},

@@ -28,6 +28,8 @@ const OFF: [string, RegExp][] = [
 	['POST', /^\/api\/recipes\/[^/]+\/images$/],
 	['POST', /^\/api\/connections\/icloud$/],
 	['PUT', /^\/api\/phone-calendars\/[^/]+$/],
+	['POST', /^\/api\/lists\/[^/]+\/reminders$/],
+	['PUT', /^\/api\/phone-reminders\/[^/]+$/],
 	['POST', /^\/api\/push(\/test)?$/],
 	['POST', /^\/api\/account\/(households|join|invites)$/],
 	// The PIN stays the one the demo shows.

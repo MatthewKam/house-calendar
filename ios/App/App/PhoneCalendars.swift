@@ -537,7 +537,10 @@ enum PhoneCalendarSync {
     static func registerBackground() {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: task, using: nil) { task in
             scheduleBackground()
-            let work = Task { try? await send() }
+            let work = Task {
+                try? await send()
+                try? await PhoneReminderSync.send()
+            }
             task.expirationHandler = { work.cancel() }
             Task {
                 _ = await work.result
@@ -548,7 +551,7 @@ enum PhoneCalendarSync {
 
     /// Asks iOS for the next refresh, an hour or more from now (it picks when, around how the phone is used).
     static func scheduleBackground() {
-        guard setup != nil else { return }
+        guard setup != nil || PhoneReminderSync.active else { return }
         let request = BGAppRefreshTaskRequest(identifier: task)
         request.earliestBeginDate = Date(timeIntervalSinceNow: 60 * 60)
         try? BGTaskScheduler.shared.submit(request)
@@ -637,8 +640,11 @@ public class PhoneCalendarsPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func stop(_ call: CAPPluginCall) {
         PhoneCalendarSync.setup = nil
         PhoneCalendarSync.token = nil
-        PhoneCalendarSync.wakeToken = nil
-        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: PhoneCalendarSync.task)
+        // Linked Reminders lists (PhoneReminders.swift) use these too.
+        if !PhoneReminderSync.active {
+            PhoneCalendarSync.wakeToken = nil
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: PhoneCalendarSync.task)
+        }
         call.resolve()
     }
 
