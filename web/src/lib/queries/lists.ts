@@ -52,6 +52,8 @@ export function useChangeReminders() {
 			onError: putBack(qc),
 			onSuccess: replace,
 		}),
+		/** A list off Sprig; Reminders keeps it. */
+		removeList: useMutation({ mutationFn: api.removeReminderList, onSuccess: replace }),
 		rename: useMutation({
 			mutationFn: ({ id, title }: { id: string; title: string }) => api.renameReminder(id, title),
 			onMutate: ({ id, title }) =>

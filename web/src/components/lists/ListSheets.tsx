@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { useListActions } from '../../lib/queries';
+import { useChangeReminders, useListActions } from '../../lib/queries';
 import type { Member } from '../../lib/types';
-import { dayKey, hhmm, toInstant } from '../../lib/dates';
+import { ago, dayKey, hhmm, toInstant } from '../../lib/dates';
 import { isDay } from '../../lib/lists';
 import { GROCERY_ICONS, splitIcon, suggestIcon } from '../../lib/emoji';
 import { PickChip } from '../ui/NameChip';
@@ -33,7 +33,13 @@ export function ListSheet({ list, onUnsort, onClose }: { list: CardList; onUnsor
 	const [title, setTitle] = useState(list.title);
 	const [sort, setSort] = useState(!!list.sortUnchecked);
 	const [deleting, setDeleting] = useState(false);
-	if (syncing) return <RemindersSheet list={list} onClose={() => setSyncing(false)} />;
+	if (syncing)
+		return (
+			<RemindersSheet
+				list={{ id: list.id, title: list.title, open: list.items.filter((i) => !i.done).length }}
+				onClose={() => setSyncing(false)}
+			/>
+		);
 	return (
 		<>
 			<Sheet
@@ -82,6 +88,41 @@ export function ListSheet({ list, onUnsort, onClose }: { list: CardList; onUnsor
 				</div>
 			</Sheet>
 		</>
+	);
+}
+
+/** A list the old Shortcut or Mac sync brought: it can only be taken off Sprig. */
+export function OldListSheet({ list, onClose }: { list: CardList; onClose: () => void }) {
+	const { removeList } = useChangeReminders();
+	const [removing, setRemoving] = useState(false);
+	const last = list.syncedBy[0];
+	const waiting = list.items.filter((i) => i.pending).length;
+	return (
+		<Sheet label={`Remove ${list.title}`} onClose={onClose} className={sheet.confirm}>
+			<h2 className={sheet.heading}>{list.title}</h2>
+			<p className={sheet.body}>
+				This is a copy from the old Reminders sync
+				{last ? `, last brought by ${last.device}: ${ago(last.at)}` : ''}. Removing it takes it off Sprig only: your
+				list in Reminders isn't touched.
+				{waiting > 0 &&
+					` ${waiting} ${waiting === 1 ? 'change' : 'changes'} made here (↻) never reached Reminders, and ${waiting === 1 ? 'goes' : 'go'} with it.`}
+			</p>
+			<p className={s.pickNote}>
+				To have it here and in step, make a new list in Sprig and set up Sync with Reminders.
+			</p>
+			{removeList.error && <p className={s.error}>{removeList.error.message}</p>}
+			<div className={sheet.actions}>
+				<Button
+					variant={removing ? 'destructive' : 'danger'}
+					disabled={removeList.isPending}
+					onClick={() => (removing ? removeList.mutate(list.title, { onSuccess: onClose }) : setRemoving(true))}
+				>
+					{removing ? 'Tap again to remove' : 'Remove from Sprig'}
+				</Button>
+				<span className={sheet.spacer} />
+				<Button onClick={onClose}>Cancel</Button>
+			</div>
+		</Sheet>
 	);
 }
 

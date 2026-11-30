@@ -3,6 +3,7 @@ import { SecureStorage } from '@aparajita/capacitor-secure-storage';
 import { Browser } from '@capacitor/browser';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import { failed, synced, syncing } from './remindersStatus';
 
 // The phone app (Capacitor): the same pages, shipped inside the app, calling sprig-family.com. It's
 // another origin, so instead of the cookie it keeps its session token in the iPhone's Keychain and sends
@@ -212,7 +213,10 @@ const PhoneReminders = registerPlugin<{
 	linked(): Promise<{ phone?: string; links?: Record<string, string> }>;
 	link(o: { server: string; phone: string; token: string; listId: string; calendarId: string }): Promise<void>;
 	unlink(o: { listId: string }): Promise<void>;
-	addListener(event: 'synced', then: () => void): Promise<{ remove(): Promise<void> }>;
+	addListener(
+		event: 'syncing' | 'synced' | 'failed',
+		then: (e: { lists: string[]; why: string }) => void,
+	): Promise<{ remove(): Promise<void> }>;
 	syncNow(o: { token?: string }): Promise<void>;
 	stop(): Promise<void>;
 }>('PhoneReminders');
@@ -235,9 +239,20 @@ export const linkReminders = (phone: string, listId: string, calendarId: string)
 export const unlinkReminders = async (listId: string) => {
 	if (isApp) await PhoneReminders.unlink({ listId });
 };
-/** After each sync, so what came shows. */
-export function onRemindersSynced(then: () => void) {
-	if (isApp) void PhoneReminders.addListener('synced', then).catch(() => {});
+/** Follows each sync, whatever started it (remindersStatus.ts); `then` after one, so what came shows. */
+export function followReminders(then: () => void) {
+	if (!isApp) return;
+	const on = (event: 'syncing' | 'synced' | 'failed', heard: (e: { lists: string[]; why: string }) => void) =>
+		void PhoneReminders.addListener(event, heard).catch(() => {});
+	on('syncing', (e) => syncing(e.lists));
+	on('synced', (e) => {
+		synced(e.lists);
+		then();
+	});
+	on('failed', (e) => {
+		failed(e.lists, e.why);
+		then();
+	});
 }
 
 /** Sends the linked lists and takes Sprig's changes (Sprig opened); nothing when none are linked. */

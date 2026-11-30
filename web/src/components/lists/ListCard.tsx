@@ -16,9 +16,10 @@ import { ShoppingButton, TickedBy } from '../ui/ShoppingTogether';
 import { Button, IconButton } from '../ui/Button';
 import { Input } from '../ui/Field';
 import sheet from '../ui/styles/Sheet.module.css';
-import { iconChoices, ItemSheet, ListSheet, REMINDERS_ICON_NOTE } from './ListSheets';
+import { iconChoices, ItemSheet, ListSheet, OldListSheet, REMINDERS_ICON_NOTE } from './ListSheets';
 import { feel } from '../../lib/haptics';
-import { linkProblem } from './RemindersSheet';
+import { useSyncStatus } from '../../lib/remindersStatus';
+import { linkProblem, SyncLine } from './RemindersSheet';
 import s from './ListView.module.css';
 
 /** An item's place in the saved order: its name without the icon, ignoring case. */
@@ -107,6 +108,7 @@ export default function ListCard({ list, members, me, onShopping, color, onColor
 	const sprig = list.source === 'sprig';
 	// Linked to a list in someone's Reminders, and something's wrong with it: said under the name.
 	const link = useReminderLinks().data?.find((l) => sprig && l.listId === list.id);
+	const sync = useSyncStatus(list.id);
 	const linkTrouble = link ? linkProblem(link) : null;
 	// The same three changes either way: to Sprig's list, or queued for Reminders.
 	const add = {
@@ -360,15 +362,29 @@ export default function ListCard({ list, members, me, onShopping, color, onColor
 							{listFolded && <span className={s.titleCount}>{open.length}</span>}
 						</button>
 					</h2>
-					{sprig && parent && (
+					{parent && (
 						<IconButton
 							icon="⋯"
 							label={`Change ${list.title}`}
-							title="Rename, sync or delete"
+							title={sprig ? 'Rename, sync or delete' : 'Remove'}
 							onClick={() => setSettingUp(true)}
 						/>
 					)}
 				</div>
+				{/* Linked: how its sync is going, then when it last did. (Trouble is said below.) */}
+				{link && !linkTrouble && (
+					<span className={s.synced}>
+						{sync?.at === 'syncing' || sync?.at === 'done' ? (
+							<SyncLine status={sync.at} done="Synced with Reminders" />
+						) : sync?.at === 'failed' ? (
+							<span role="status">⚠️ Couldn't sync with Reminders</span>
+						) : link.lastSync ? (
+							`Reminders · ${ago(link.lastSync)}`
+						) : (
+							'Reminders · not synced yet'
+						)}
+					</span>
+				)}
 				{last && (
 					<span className={s.synced} title={list.syncedBy.map((d) => `${d.device}: ${ago(d.at)}`).join('\n')}>
 						{last.device} · {ago(last.at)}
@@ -466,7 +482,8 @@ export default function ListCard({ list, members, me, onShopping, color, onColor
 					onClose={() => setDetails(null)}
 				/>
 			)}
-			{settingUp && (
+			{settingUp && !sprig && <OldListSheet list={list} onClose={() => setSettingUp(false)} />}
+			{settingUp && sprig && (
 				<ListSheet
 					list={list}
 					// Sorting turned off: the list keeps the order it shows now (unchecked first), as its dragged order.

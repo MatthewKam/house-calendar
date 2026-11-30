@@ -375,6 +375,9 @@ export const api = {
 	/** Phones sharing their own calendars (lib/native.ts sends them). */
 	phones: () => call<Phone[]>('GET', '/api/phone-calendars'),
 	removePhone: (id: string) => call<void>('DELETE', `/api/phone-calendars/${encodeURIComponent(id)}`),
+	/** Takes a list the old Shortcut or Mac sync brought off Sprig. */
+	removeReminderList: (title: string) =>
+		call<{ lists: ReminderList[] }>('DELETE', `/api/reminders/lists/${encodeURIComponent(title)}`),
 	/** Lists kept the same as one in someone's Reminders (the app sends them: lib/native.ts). */
 	reminderLinks: () => call<ReminderLink[]>('GET', '/api/reminder-links'),
 	linkReminders: (listId: string, link: NewReminderLink) =>
