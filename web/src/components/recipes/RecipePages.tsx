@@ -33,6 +33,8 @@ export default function RecipePages<T extends { id: string }>({
 	const end = useRef<HTMLDivElement>(null);
 	const list = useRef<HTMLUListElement>(null);
 	const menu = useRef<HTMLElement>(null);
+	// Where the menu and the list begin. Not the menu itself: it sticks to the top, so it can't say how far down we are.
+	const start = useRef<HTMLDivElement>(null);
 
 	// Near the end: the next page.
 	useEffect(() => {
@@ -71,7 +73,7 @@ export default function RecipePages<T extends { id: string }>({
 		// The page's top, under the filters.
 		requestAnimationFrame(() => {
 			const root = scroller.current;
-			const at = menu.current ?? list.current;
+			const at = start.current;
 			if (root && at) root.scrollTop += at.getBoundingClientRect().top - root.getBoundingClientRect().top;
 		});
 	};
@@ -80,6 +82,7 @@ export default function RecipePages<T extends { id: string }>({
 	const to = Math.min((last + 1) * size, items.length);
 	return (
 		<>
+			<div ref={start} aria-hidden="true" />
 			{count > 1 && (
 				<nav className={s.pager} aria-label="Pages" ref={menu}>
 					<span className={s.pagerCount}>
