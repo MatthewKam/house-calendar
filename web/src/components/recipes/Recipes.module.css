@@ -26,7 +26,8 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--space-3);
-	margin: var(--space-5) 0;
+	margin: 0;
+	margin-bottom: var(--space-3);
 }
 
 .chip {
@@ -60,8 +61,18 @@
 	margin: 0;
 	padding: 0;
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
 	gap: var(--space-5);
+}
+@media (min-width: 600px) {
+	.grid {
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+	}
+}
+@media (min-width: 800px) {
+	.grid {
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+	}
 }
 .none {
 	margin: 0;
@@ -1585,8 +1596,14 @@ input.searchBox:focus-visible {
 	justify-content: space-between;
 	gap: var(--space-2) var(--space-4);
 	margin: 0 0 var(--space-3);
-	padding: var(--space-2) 0;
+	padding: var(--space-4) 0;
+	padding-top: 0;
 	background: var(--bg);
+	transition: box-shadow 0.2s ease;
+}
+/* Recipes scrolled under it (RecipePages.tsx sets data-stuck). */
+.pager[data-stuck] {
+	box-shadow: var(--shadow-bar);
 }
 .pagerCount {
 	color: var(--muted);
@@ -1596,36 +1613,26 @@ input.searchBox:focus-visible {
 .pagerPages {
 	display: flex;
 	align-items: center;
-	gap: var(--space-1);
 }
+/* Just the number or arrow, close together; as tall to press as ever. */
 .pagerButton {
-	min-width: 2.5rem;
+	min-width: 1.75rem;
 	min-height: 2.5rem;
-	padding: 0 var(--space-2);
-	border: 1px solid var(--line);
-	border-radius: var(--radius-round);
-	background: var(--surface);
-	color: var(--text);
+	padding: 0 var(--space-1);
+	border: none;
+	background: none;
+	color: var(--muted);
 	font: inherit;
 	font-weight: var(--weight-semibold);
 }
 .pagerButton[aria-current='page'] {
-	background: var(--accent);
-	border-color: var(--accent);
-	color: var(--on-accent);
+	color: var(--accent);
+	font-weight: var(--weight-bold);
+	text-decoration: underline 2px;
+	text-underline-offset: 0.3em;
 }
 .pagerButton:disabled {
 	opacity: 0.35;
-}
-.pagerGap {
-	padding: 0 var(--space-1);
-	color: var(--muted);
-}
-.pagerMore {
-	margin: var(--space-5) 0 0;
-	color: var(--muted);
-	font-size: var(--text-sm);
-	text-align: center;
 }
 /* Cooking together: the others cooking along, a line each (CookingWith.tsx). */
 .cookingWith {

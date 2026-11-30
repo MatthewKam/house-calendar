@@ -95,7 +95,7 @@ export default function RecipesPage({
 	const dragging = useImageDrop(parent, takeDrop, notAPicture);
 	// The recipe open; one asked for from elsewhere (the calendar, Today) opens first.
 	const [open, setOpen] = useState<string | null>(takeWanted);
-	// The recipes' scrolling area: reaching its end brings the next page.
+	// The recipes' scrolling area: a page picked, or a search, starts from its top.
 	const scroller = useRef<HTMLDivElement>(null);
 	// Filters: one chip from each row at most.
 	// Which of TIMES (its place), or null for any time.

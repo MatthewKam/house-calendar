@@ -1,75 +1,72 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { pageNumbers } from '../../lib/pages';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { cardsPerPage, pageNumbers } from '../../lib/pages';
 import s from './Recipes.module.css';
 
-/** How many recipes are a page: fewer of the big cards, more of the list. */
-export const PAGE_SIZE = { cards: 12, rows: 20, list: 30 } as const;
+/** How many recipes are a page: of the cards, by how many fit across; more of the rows and the list. */
+export const PAGE_SIZE = { cards: cardsPerPage, rows: 20, list: 30 } as const;
 
 /**
- * The recipes a page at a time: scrolling to the end brings the next page under it, and the page menu (‹ 1 2
- * 3 ›, staying at the top while scrolling) jumps to a page, the ones before it put away. Given a fresh `key`
- * when the filters or the view change, so it starts again at page 1.
+ * The recipes a page at a time: only one page shows, and the page menu (« ‹ 1 2 3 › », staying at the top while
+ * scrolling) changes it. Given a fresh `key` when the filters or the view change, so it starts again at page 1.
  */
 export default function RecipePages<T extends { id: string }>({
 	items,
-	size,
+	size: sizeFor,
 	scroller,
 	listClass,
 	render,
 }: {
 	items: T[];
-	size: number;
+	/** How many to a page, or how many for so many columns. */
+	size: number | ((columns: number) => number);
 	/** The scrolling area the list is in. */
 	scroller: RefObject<HTMLDivElement | null>;
 	listClass: string;
 	render: (item: T) => ReactNode;
 }) {
-	const count = Math.ceil(items.length / size);
-	// The pages showing: from `first` to `last`.
-	const [first, setFirst] = useState(0);
-	const [last, setLast] = useState(0);
-	// The page on screen (the topmost one showing).
-	const [current, setCurrent] = useState(0);
-	const end = useRef<HTMLDivElement>(null);
+	// How many cards fit across: what the styles (.grid) come to here, so it follows the screen, the window and
+	// the text size. Known before the first paint.
 	const list = useRef<HTMLUListElement>(null);
-	const menu = useRef<HTMLElement>(null);
+	const [columns, setColumns] = useState(1);
+	useLayoutEffect(() => {
+		const el = list.current;
+		if (!el) return;
+		const count = () => setColumns(getComputedStyle(el).gridTemplateColumns.split(' ').length);
+		count();
+		const watch = new ResizeObserver(count);
+		watch.observe(el);
+		return () => watch.disconnect();
+	}, []);
+	const size = typeof sizeFor === 'number' ? sizeFor : sizeFor(columns);
+	const count = Math.ceil(items.length / size);
+	// The page's first recipe (its place), not the page's number: turned on its side, with more to a page, it
+	// stays on the page with that recipe.
+	const [top, setTop] = useState(0);
+	// Fewer recipes than before (one deleted, say): the last page there is.
+	const current = Math.min(Math.floor(top / size), Math.max(0, count - 1));
 	// Where the menu and the list begin. Not the menu itself: it sticks to the top, so it can't say how far down we are.
 	const start = useRef<HTMLDivElement>(null);
 
-	// Near the end: the next page.
+	// Recipes gone under the menu (its place has scrolled off the top): it casts a shadow over them.
+	const [stuck, setStuck] = useState(false);
 	useEffect(() => {
 		const root = scroller.current;
-		const mark = end.current;
-		if (!root || !mark || last >= count - 1) return;
+		const at = start.current;
+		if (!root || !at) return;
 		const watch = new IntersectionObserver(
 			(seen) => {
-				if (seen.some((x) => x.isIntersecting)) setLast((l) => Math.min(l + 1, count - 1));
+				const last = seen[seen.length - 1];
+				// Not when it's off the bottom instead (a long Cooking today above it).
+				setStuck(!last.isIntersecting && last.boundingClientRect.top < root.getBoundingClientRect().top);
 			},
-			{ root, rootMargin: '0px 0px 300px 0px' },
+			{ root },
 		);
-		watch.observe(mark);
+		watch.observe(at);
 		return () => watch.disconnect();
-	}, [scroller, last, count]);
-
-	// Which page is at the top of the screen, for the menu.
-	useEffect(() => {
-		const root = scroller.current;
-		if (!root) return;
-		const onScroll = () => {
-			const top = root.getBoundingClientRect().top + (menu.current?.offsetHeight ?? 0);
-			const rows = [...(list.current?.children ?? [])] as HTMLElement[];
-			const at = rows.findIndex((el) => el.getBoundingClientRect().bottom > top);
-			if (at >= 0) setCurrent(first + Math.floor(at / size));
-		};
-		onScroll();
-		root.addEventListener('scroll', onScroll, { passive: true });
-		return () => root.removeEventListener('scroll', onScroll);
-	}, [scroller, first, size, last]);
+	}, [scroller]);
 
 	const go = (page: number) => {
-		setFirst(page);
-		setLast(page);
-		setCurrent(page);
+		setTop(page * size);
 		// The page's top, under the filters.
 		requestAnimationFrame(() => {
 			const root = scroller.current;
@@ -78,13 +75,13 @@ export default function RecipePages<T extends { id: string }>({
 		});
 	};
 
-	const from = first * size;
-	const to = Math.min((last + 1) * size, items.length);
+	const from = current * size;
+	const to = Math.min(from + size, items.length);
 	return (
 		<>
 			<div ref={start} aria-hidden="true" />
 			{count > 1 && (
-				<nav className={s.pager} aria-label="Pages" ref={menu}>
+				<nav className={s.pager} data-stuck={stuck || undefined} aria-label="Pages">
 					<span className={s.pagerCount}>
 						{from + 1}–{to} of {items.length}
 					</span>
@@ -92,38 +89,54 @@ export default function RecipePages<T extends { id: string }>({
 						<button
 							type="button"
 							className={s.pagerButton}
+							aria-label="First page"
+							title="First page"
+							disabled={current === 0}
+							onClick={() => go(0)}
+						>
+							«
+						</button>
+						<button
+							type="button"
+							className={s.pagerButton}
 							aria-label="Page before"
+							title="Page before"
 							disabled={current === 0}
 							onClick={() => go(current - 1)}
 						>
 							‹
 						</button>
-						{pageNumbers(count, current).map((p, i) =>
-							p === null ? (
-								<span key={`gap${i}`} className={s.pagerGap} aria-hidden="true">
-									…
-								</span>
-							) : (
-								<button
-									key={p}
-									type="button"
-									className={s.pagerButton}
-									aria-label={`Page ${p + 1}`}
-									aria-current={p === current ? 'page' : undefined}
-									onClick={() => go(p)}
-								>
-									{p + 1}
-								</button>
-							),
-						)}
+						{pageNumbers(count, current).map((p) => (
+							<button
+								key={p}
+								type="button"
+								className={s.pagerButton}
+								aria-label={`Page ${p + 1}`}
+								aria-current={p === current ? 'page' : undefined}
+								onClick={() => go(p)}
+							>
+								{p + 1}
+							</button>
+						))}
 						<button
 							type="button"
 							className={s.pagerButton}
 							aria-label="Next page"
+							title="Next page"
 							disabled={current >= count - 1}
 							onClick={() => go(current + 1)}
 						>
 							›
+						</button>
+						<button
+							type="button"
+							className={s.pagerButton}
+							aria-label="Last page"
+							title="Last page"
+							disabled={current >= count - 1}
+							onClick={() => go(count - 1)}
+						>
+							»
 						</button>
 					</span>
 				</nav>
@@ -133,9 +146,6 @@ export default function RecipePages<T extends { id: string }>({
 					<li key={item.id}>{render(item)}</li>
 				))}
 			</ul>
-			{/* Reached: the next page comes. */}
-			<div ref={end} aria-hidden="true" />
-			{last < count - 1 && <p className={s.pagerMore}>Scroll for more</p>}
 		</>
 	);
 }

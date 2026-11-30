@@ -120,6 +120,11 @@
 }
 * {
 	box-sizing: border-box;
+	/* No scroll bars anywhere: everything still scrolls by touch, trackpad, wheel and keys. */
+	scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+	display: none;
 }
 html,
 body,

@@ -61,10 +61,6 @@
 	font-size: 1.6rem;
 	font-weight: 650;
 }
-.close {
-	font-size: 1.6rem;
-	color: var(--muted);
-}
 .empty {
 	color: var(--muted);
 	margin: 0;
