@@ -138,6 +138,13 @@
 	align-items: center;
 	gap: var(--space-2);
 }
+/* Stop syncing and Check for changes: side by side, or stacked (Check on top) where they don't fit. */
+.syncActions {
+	flex-wrap: wrap-reverse;
+}
+.syncActions > button {
+	flex: 1 0 auto;
+}
 .syncRing,
 .syncTick {
 	flex: none;

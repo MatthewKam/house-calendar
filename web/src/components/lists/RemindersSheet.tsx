@@ -242,7 +242,7 @@ function Linked({ link, open, onClose }: { link: ReminderLink; open: number; onC
 	return (
 		<>
 			<p className={sheet.body}>
-				Syncs with “{link.calendarName}” in Reminders on {link.phoneName}.{' '}
+				{problem ? 'Linked to' : 'Syncs automatically with'} “{link.calendarName}” in Reminders on {link.phoneName}.{' '}
 				{!going && !finished && (link.lastSync ? `Last synced ${ago(link.lastSync)}.` : 'Not synced yet.')}
 			</p>
 			{(going || finished) && (
@@ -261,7 +261,7 @@ function Linked({ link, open, onClose }: { link: ReminderLink; open: number; onC
 			</p>
 			{stopping && <p className={s.pickNote}>Both lists keep everything on them; they just stop changing together.</p>}
 			{error && <p className={s.error}>{error}</p>}
-			<div className={sheet.actions}>
+			<div className={`${sheet.actions} ${s.syncActions}`}>
 				<Button
 					variant={stopping ? 'destructive' : 'danger'}
 					disabled={busy}
@@ -277,10 +277,8 @@ function Linked({ link, open, onClose }: { link: ReminderLink; open: number; onC
 				>
 					{stopping ? 'Tap again to stop' : 'Stop syncing'}
 				</Button>
-				<span className={sheet.spacer} />
-				{mine && (
+				{mine && !stopping && (
 					<Button
-						variant="primary"
 						disabled={busy || going}
 						onClick={() =>
 							void run(async () => {
@@ -290,7 +288,7 @@ function Linked({ link, open, onClose }: { link: ReminderLink; open: number; onC
 							})
 						}
 					>
-						{going ? 'Syncing…' : 'Sync now'}
+						{going ? 'Syncing…' : 'Check for changes'}
 					</Button>
 				)}
 			</div>
