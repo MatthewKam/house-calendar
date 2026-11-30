@@ -6,6 +6,7 @@ import { textOn, UNASSIGNED } from '../../lib/color';
 import { addDays, dayKey, fromDayKey, hhmm, toInstant } from '../../lib/dates';
 import { isDay } from '../../lib/lists';
 import { flyerImage, uploadFlyer } from '../../lib/photos';
+import { SAY_AGAIN } from '../../lib/useHotAction';
 import { isApp } from '../../lib/native';
 import { canListen, endedText, listen, listensByItself, type Listening } from '../../lib/speech';
 import { useAuthStatus, useLists } from '../../lib/queries';
@@ -357,6 +358,13 @@ export default function CaptureSheet({ photo, listenNow, members, onClose, onAdd
 		return hush;
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
+
+	// Picked again from outside with this open: listen again (not once there are cards to check).
+	useEffect(() => {
+		const again = () => !rec.current && !cards && !photo && !working && listensByItself() && talk();
+		window.addEventListener(SAY_AGAIN, again);
+		return () => window.removeEventListener(SAY_AGAIN, again);
+	});
 
 	const set = (id: number, patch: Partial<Card>) =>
 		setCards((cs) => cs?.map((c) => (c.id === id ? { ...c, ...patch } : c)) ?? null);
