@@ -9,6 +9,9 @@ import {
 	overdue,
 	tasksFor,
 	tasksInOrder,
+	kindOf,
+	reminderLabel,
+	soonestFirst,
 	dueOn,
 	expired,
 	goalsOf,
@@ -79,6 +82,19 @@ describe("grown-ups' and the household's tasks", () => {
 			'a',
 			'b',
 		]);
+	});
+
+	it('are Daily, Reminders or Tasks; reminders soonest first, overdue from their time', () => {
+		const soon = kept({ id: 'soon', dueBy: today, alert: '10:00' });
+		const later = kept({ id: 'later', dueBy: today, alert: '18:30' });
+		const friday = kept({ id: 'fri', dueBy: '2026-11-13', alert: '08:00' });
+		expect([task({ alert: '19:00' }), soon, kept({ dueBy: today })].map(kindOf)).toEqual(['daily', 'reminder', 'task']);
+		expect(soonestFirst([friday, later, soon]).map((t) => t.id)).toEqual(['soon', 'later', 'fri']);
+		expect([soon, later, friday].map((t) => overdue(t, 'dad', today, '10:00'))).toEqual([true, false, false]);
+		expect(overdue({ ...soon, doneOn: { dad: today } }, 'dad', today, '12:00')).toBe(false);
+		expect(reminderLabel(today, '10:00', today)).toMatch(/10:00/);
+		expect(reminderLabel('2026-11-13', '10:00', today)).toMatch(/^\D+ 10:00/);
+		expect(reminderLabel('2026-12-12', '10:00', today)).toMatch(/12.*10:00/);
 	});
 
 	it('say when they are due', () => {

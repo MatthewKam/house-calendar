@@ -49,8 +49,8 @@ export default function AlertsSetting({ push }: { push: ReturnType<typeof usePus
 }
 
 const HINTS: Record<Exclude<PushState, 'loading'>, string> = {
-	on: 'Reminders on your lists alert you here when they come due (at their time, or 8 AM for a day), and so does time to leave.',
-	off: "Turn on to be alerted here when a reminder on your lists comes due, and when it's time to leave.",
+	on: 'Reminders on your lists and tasks alert you here when they come due (at their time, or 8 AM for a day), and so does time to leave.',
+	off: "Turn on to be alerted here when a reminder on your lists or tasks comes due, and when it's time to leave.",
 	'home-screen':
 		'On iPhone and iPad, alerts need Sprig on your Home Screen: tap Share, then Add to Home Screen, and open Sprig from there.',
 	blocked:

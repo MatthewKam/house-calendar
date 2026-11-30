@@ -15,7 +15,7 @@ import {
 	usePotty,
 	usePottyActions,
 } from '../../lib/queries';
-import { cardTasks, HOUSEHOLD, taskProgress, percent } from '../../lib/tasks';
+import { cardTasks, HOUSEHOLD, taskProgress, percent, type TaskKind } from '../../lib/tasks';
 import type { Task, Member, Moment } from '../../lib/types';
 import { UNASSIGNED } from '../../lib/color';
 import { PickChip } from '../ui/NameChip';
@@ -46,8 +46,8 @@ interface Props {
 	members: Member[];
 	/** Header filter (unused here: every kid with tasks is shown). */
 	focus: string | null;
-	/** Add a task for someone (or HOUSEHOLD); for a grown-up, `once`: a one-time one. */
-	onAdd: (memberId?: string, once?: boolean) => void;
+	/** Add a task for someone (or HOUSEHOLD); for a grown-up, of which kind. */
+	onAdd: (memberId?: string, kind?: TaskKind) => void;
 	onEdit: (task: Task) => void;
 	/** The parent lock is on: tasks can be ticked, but not added, changed or deleted. */
 	locked?: boolean;
@@ -229,7 +229,7 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 														else go(kid.id);
 													}}
 													grownUp={grownUp}
-													onAdd={locked ? undefined : (once) => onAdd(kid.id, once)}
+													onAdd={locked ? undefined : (kind) => onAdd(kid.id, kind)}
 													by={kid.id === HOUSEHOLD ? by : undefined}
 													onEdit={onEdit}
 													onDelete={setToDelete}

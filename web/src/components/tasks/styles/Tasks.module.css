@@ -674,3 +674,14 @@
 .by {
 	font-size: var(--text-sm);
 }
+
+/* The task sheet's Alert: its name, the time, and the switch. */
+.alertRow {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	min-height: 2.75rem;
+}
+.alertLabel {
+	flex: 1;
+}

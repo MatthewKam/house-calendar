@@ -1,7 +1,17 @@
 import { useState, type FormEvent } from 'react';
-import { addDays, dayKey, fromDayKey, startOfWeek } from '../../lib/dates';
+import { addDays, dayKey, fromDayKey, hhmm, startOfWeek } from '../../lib/dates';
 import { UNASSIGNED } from '../../lib/color';
-import { goalsOf, HOUSEHOLD, MAX_GOALS, QUICK_TASKS, TASK_CATEGORIES, TASK_ICONS, TIMES } from '../../lib/tasks';
+import {
+	goalsOf,
+	HOUSEHOLD,
+	kindOf,
+	MAX_GOALS,
+	type TaskKind,
+	QUICK_TASKS,
+	TASK_CATEGORIES,
+	TASK_ICONS,
+	TIMES,
+} from '../../lib/tasks';
 import { MOMENT_KINDS } from '../../lib/moments';
 import { useGoalActions, useGoalLibrary, useTasks } from '../../lib/queries';
 import type { Task, TaskCategory, TaskInput, TaskTime, Member, MomentKind } from '../../lib/types';
@@ -13,7 +23,9 @@ import IconPicker from '../ui/IconPicker';
 import { PickChip } from '../ui/NameChip';
 import sheet from '../ui/styles/Sheet.module.css';
 import c from './styles/Tasks.module.css';
-import DateInput from '../ui/DateInput';
+import DateInput, { TimeInput } from '../ui/DateInput';
+import Switch from '../ui/Switch';
+import { usePush } from '../../lib/usePush';
 import Sheet from '../ui/Sheet';
 import { Button, IconButton } from '../ui/Button';
 import { Chip } from '../ui/Chip';
@@ -27,8 +39,10 @@ interface Props {
 	memberId?: string | null;
 	/** A new task with no one picked yet (from the round +): Who has to be chosen. */
 	blank?: boolean;
-	/** A new one for a grown-up (or the household): starts as a one-time Task, not a Daily one. */
-	once?: boolean;
+	/** A new one for a grown-up (or the household): starts as this. */
+	start?: TaskKind;
+	/** To Settings, to turn this device's alerts on. */
+	onSettings: () => void;
 	/** A new one starts as a goal, not a task. */
 	goal?: boolean;
 	members: Member[];
@@ -45,6 +59,10 @@ const PRESETS: [string, number[]][] = [
 ];
 
 const TODAY = () => dayKey(new Date());
+/** A new reminder's time, and its day: today, or tomorrow once that's past. */
+const REMIND_AT = '08:00';
+const NOW = () => hhmm(new Date().toISOString());
+const REMIND_DAY = () => (NOW() < REMIND_AT ? TODAY() : dayKey(addDays(new Date(), 1)));
 /** What a new goal is worth unless changed: more than a moment, since it's a stretch. */
 const GOAL_STARS = 5;
 /** Quick picks for a one-time task's due date: today, tomorrow, and this Saturday. */
@@ -62,7 +80,8 @@ export default function TaskDialog({
 	task,
 	memberId: preset,
 	blank,
-	once: startOnce,
+	start = 'daily',
+	onSettings,
 	goal: startAsGoal,
 	members,
 	onSave,
@@ -94,8 +113,17 @@ export default function TaskDialog({
 	const memberId = picked;
 	const [days, setDays] = useState<number[]>(task?.days ?? EVERY_DAY);
 	// One-time: the last day it can be done (it's on the list until then, or until it's done).
-	const [dueBy, setDueBy] = useState<string | null>(task?.dueBy ?? null);
-	const [once, setOnce] = useState(task ? task.once : !!startOnce);
+	const [dueBy, setDueBy] = useState<string | null>(task ? task.dueBy : start === 'reminder' ? REMIND_DAY() : null);
+	const [once, setOnce] = useState(task ? task.once : start !== 'daily');
+	// The time it alerts, or none. A grown-up's one-time task with one is a Reminder.
+	const [alert, setAlert] = useState<string | null>(task ? task.alert : start === 'reminder' ? REMIND_AT : null);
+	const grownKind = kindOf({ once, alert });
+	const push = usePush();
+	function setGrownKind(kind: TaskKind) {
+		setOnce(kind !== 'daily');
+		setAlert(kind === 'reminder' ? (alert ?? REMIND_AT) : null);
+		if (kind === 'reminder') setDueBy(dueBy ?? REMIND_DAY());
+	}
 	const [time, setTime] = useState<TaskTime | null>(task?.time ?? null);
 	const [icon, setIcon] = useState<string | null>(task?.icon ?? null);
 	// The icon picker opens under the name when the icon square is tapped.
@@ -134,7 +162,19 @@ export default function TaskDialog({
 						? 'Pick the day it has to be done by'
 						: once && dueBy !== null && dueBy < TODAY() && (dueBy !== task?.dueBy || (task.keep && !grown))
 							? 'Pick a due date from today on'
-							: null;
+							: !isGoal && alert === ''
+								? 'Pick a time'
+								: !isGoal && once && alert && !dueBy
+									? 'Pick the day'
+									: !isGoal &&
+										  !isGoal &&
+										  once &&
+										  alert &&
+										  dueBy === TODAY() &&
+										  alert <= NOW() &&
+										  !(task && task.alert === alert && task.dueBy === dueBy)
+										? 'Pick a time that’s still to come'
+										: null;
 	const same = (a: number[], b: number[]) => a.length === b.length && a.every((d) => b.includes(d));
 
 	function submit(e: FormEvent) {
@@ -154,11 +194,12 @@ export default function TaskDialog({
 				dueBy: once ? dueBy : null,
 				once,
 				household: memberId === HOUSEHOLD,
-				alert: task?.alert ?? null,
+				alert: isGoal ? null : alert,
 			});
 		}
 	}
 
+	const reminder = grown && grownKind === 'reminder';
 	const whoPick = (
 		<Fieldset
 			label="Who"
@@ -204,12 +245,13 @@ export default function TaskDialog({
 				{blank && whoPick}
 				{grown ? (
 					<Segmented
-						label="Daily or one time"
-						value={once ? 'once' : 'daily'}
-						onChange={(v: 'daily' | 'once') => setOnce(v === 'once')}
+						label="Daily, reminder or task"
+						value={grownKind}
+						onChange={setGrownKind}
 						options={[
-							{ id: 'daily', label: 'Daily', hint: "Back on each day it's due" },
-							{ id: 'once', label: 'Task', hint: "One time: stays until it's done" },
+							{ id: 'daily', label: 'Daily' },
+							{ id: 'reminder', label: 'Reminder' },
+							{ id: 'task', label: 'Task' },
 						]}
 					/>
 				) : (
@@ -342,7 +384,7 @@ export default function TaskDialog({
 				{once ? (
 					<>
 						<div className={c.choices} role="group" aria-label="Due by">
-							{grown && (
+							{grown && !reminder && (
 								<Chip pressed={dueBy === null} onClick={() => setDueBy(null)}>
 									No due date
 								</Chip>
@@ -408,6 +450,38 @@ export default function TaskDialog({
 							</Fieldset>
 						)}
 					</>
+				)}
+
+				{reminder && (
+					<Field label="Time">
+						<TimeInput value={alert ?? ''} onChange={(e) => setAlert(e.target.value)} />
+					</Field>
+				)}
+				{!isGoal && !(grown && once) && (
+					<div className={c.alertRow}>
+						<span className={c.alertLabel}>Alert</span>
+						{alert !== null && (
+							<TimeInput value={alert} aria-label="Alert time" onChange={(e) => setAlert(e.target.value)} />
+						)}
+						<Switch on={alert !== null} onChange={(on) => setAlert(on ? REMIND_AT : null)} label="Alert" />
+					</div>
+				)}
+				{!isGoal && alert !== null && (
+					<p className={c.hint}>
+						{memberId === HOUSEHOLD || (who && isKid(who))
+							? "Alerts every grown-up's phone, unless it's done."
+							: memberId === null
+								? "Alerts each grown-up with a list who hasn't done theirs."
+								: 'Alerts their phone, unless it’s done.'}{' '}
+						{push.state === 'off' || push.state === 'blocked' || push.state === 'home-screen' ? (
+							<>
+								Alerts are off on this device.{' '}
+								<Button variant="link" size="sm" onClick={onSettings}>
+									Settings
+								</Button>
+							</>
+						) : null}
+					</p>
 				)}
 
 				{problem && title && <div className={c.problem}>{problem}</div>}

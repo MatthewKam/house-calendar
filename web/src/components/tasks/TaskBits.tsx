@@ -1,8 +1,9 @@
-import { dayKey, fromDayKey } from '../../lib/dates';
-import { categoryLabel, dueLabel, overdue } from '../../lib/tasks';
+import { dayKey, fromDayKey, hhmm } from '../../lib/dates';
+import { categoryLabel, dueLabel, overdue, reminderLabel, timeLabel } from '../../lib/tasks';
 import type { Task } from '../../lib/types';
 import { StarIcon } from '../ui/icons';
 import { Tag } from '../ui/Chip';
+import { useNow } from '../../lib/useNow';
 import { feel } from '../../lib/haptics';
 import s from './styles/Tasks.module.css';
 
@@ -25,8 +26,14 @@ export function TaskName({ task }: { task: Task }) {
  * card (`grownUp`), just whether it's everyone's and when it's due.
  */
 export function TaskTags({ task, grownUp }: { task: Task; grownUp?: string }) {
-	const today = dayKey(new Date());
-	const late = !!grownUp && overdue(task, grownUp, today);
+	const now = useNow();
+	const today = dayKey(now);
+	const late = !!grownUp && overdue(task, grownUp, today, hhmm(now.toISOString()));
+	const bell = task.alert && (
+		<Tag className={s.tag}>
+			<span aria-label={`Alert at ${timeLabel(task.alert)}`}>🔔 {timeLabel(task.alert)}</span>
+		</Tag>
+	);
 	if (grownUp)
 		return (
 			<>
@@ -36,9 +43,10 @@ export function TaskTags({ task, grownUp }: { task: Task; grownUp?: string }) {
 						Overdue
 					</Tag>
 				)}
-				{!late && task.dueBy && (
+				{!task.once && bell}
+				{(!late || task.alert) && task.dueBy && (
 					<Tag className={s.tag} tone="soon">
-						{dueLabel(task.dueBy, today)}
+						{task.alert ? reminderLabel(task.dueBy, task.alert, today) : dueLabel(task.dueBy, today)}
 					</Tag>
 				)}
 			</>
@@ -50,6 +58,7 @@ export function TaskTags({ task, grownUp }: { task: Task; grownUp?: string }) {
 			<Tag className={s.tag} tone={task.required ? 'plain' : 'good'}>
 				{categoryLabel(task.category)}
 			</Tag>
+			{bell}
 			{/* One-time: when it's gone from the list. */}
 			{task.dueBy && (
 				<Tag className={s.tag} tone="soon">

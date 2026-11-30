@@ -67,9 +67,38 @@ export function dueOn(c: Task, d: Date, memberId: string) {
 export const doneDay = (c: Task, memberId: string): string | undefined =>
 	c.household ? Object.values(c.doneOn).sort()[0] : c.doneOn[memberId];
 
-/** A grown-up's one-time task that's past its due day and still to do. */
-export const overdue = (c: Task, memberId: string, today: string) =>
-	c.keep && !!c.dueBy && c.dueBy < today && !doneDay(c, memberId);
+/** A grown-up's one-time task that's past its due day (a reminder: its time) and still to do. `now`: HH:MM. */
+export const overdue = (c: Task, memberId: string, today: string, now = '00:00') =>
+	c.keep &&
+	!!c.dueBy &&
+	(c.dueBy < today || (c.dueBy === today && !!c.alert && c.alert <= now)) &&
+	!doneDay(c, memberId);
+
+/** A grown-up's sections: Daily ones repeat; a Reminder is a one-time one with a time; the rest are Tasks. */
+export type TaskKind = 'daily' | 'reminder' | 'task';
+export const kindOf = (c: Pick<Task, 'once' | 'alert'>): TaskKind =>
+	!c.once ? 'daily' : c.alert ? 'reminder' : 'task';
+
+/** A Reminders section: soonest first (so overdue ones lead). */
+export const soonestFirst = (tasks: Task[]) =>
+	[...tasks].sort((a, b) => `${a.dueBy} ${a.alert}`.localeCompare(`${b.dueBy} ${b.alert}`));
+
+/** HH:MM as the device says times ("7:00 PM"). */
+export function timeLabel(hhmm: string) {
+	const [h, m] = hhmm.split(':').map(Number);
+	return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+/** When a reminder goes off: "10:00 AM" today, "Fri 10:00 AM" this week, "Dec 12, 10:00 AM" otherwise. */
+export function reminderLabel(dueBy: string, alert: string, today: string) {
+	if (dueBy === today) return timeLabel(alert);
+	const near = dueBy > today && dueBy <= dayKey(addDays(fromDayKey(today), 6));
+	const day = fromDayKey(dueBy).toLocaleDateString(
+		[],
+		near ? { weekday: 'short' } : { month: 'short', day: 'numeric' },
+	);
+	return `${day}${near ? ' ' : ', '}${timeLabel(alert)}`;
+}
 
 /** A one-time task that's over for this person: past its due day, or (one that stays) done before today. */
 export function isOver(c: Task, memberId: string, today: string) {
