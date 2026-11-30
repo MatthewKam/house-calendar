@@ -9,6 +9,7 @@ import {
 	overdue,
 	tasksFor,
 	tasksInOrder,
+	todayTasks,
 	kindOf,
 	reminderLabel,
 	soonestFirst,
@@ -95,6 +96,33 @@ describe("grown-ups' and the household's tasks", () => {
 		expect(reminderLabel(today, '10:00', today)).toMatch(/10:00/);
 		expect(reminderLabel('2026-11-13', '10:00', today)).toMatch(/^\D+ 10:00/);
 		expect(reminderLabel('2026-12-12', '10:00', today)).toMatch(/12.*10:00/);
+	});
+
+	it('show on Today: daily due, reminders up to today, and tasks due by today with three of the rest', () => {
+		const all = [
+			task({ id: 'evening', memberId: 'dad', time: 'evening' }),
+			task({ id: 'morning', memberId: 'dad', time: 'morning' }),
+			task({ id: 'monday', memberId: 'dad', days: [1] }),
+			kept({ id: 'r-tomorrow', dueBy: '2026-11-11', alert: '08:00' }),
+			kept({ id: 'r-today', dueBy: today, alert: '18:00' }),
+			kept({ id: 'r-late', dueBy: '2026-11-08', alert: '09:00' }),
+			kept({ id: 'a' }),
+			kept({ id: 'b', doneOn: { dad: today } }),
+			kept({ id: 'c', dueBy: '2026-12-01' }),
+			kept({ id: 'd' }),
+			kept({ id: 'e', doneOn: { dad: today } }),
+			kept({ id: 'due', dueBy: today }),
+			kept({ id: 'late', dueBy: '2026-11-09' }),
+			kept({ id: 'old', doneOn: { dad: '2026-11-09' } }),
+		];
+		const ids = (l: Task[]) => l.map((t) => t.id);
+		const t = todayTasks(all, 'dad', today);
+		expect(ids(t.daily)).toEqual(['morning', 'evening']);
+		expect(ids(t.reminder)).toEqual(['r-late', 'r-today']);
+		// Done today keeps its place (b), and isn't one of those left (e).
+		expect(ids(t.task)).toEqual(['late', 'due', 'a', 'b', 'c']);
+		expect(t.more).toBe(1);
+		expect(todayTasks([], 'dad', today)).toEqual({ daily: [], reminder: [], task: [], more: 0 });
 	});
 
 	it('say when they are due', () => {
