@@ -6,7 +6,7 @@ import { NEEDS_INTERNET } from './useOnline';
 export type HotAction = 'say' | 'snap' | 'task' | 'list';
 const WORDS: Record<HotAction, string> = {
 	say: 'Say it',
-	snap: 'Snap a flyer',
+	snap: 'Snap it',
 	task: 'Add a task',
 	list: 'Add to a list',
 };

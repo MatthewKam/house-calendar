@@ -548,7 +548,7 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 						onChange={(e) => setNotes(e.target.value)}
 					/>
 					{event?.photoUrl && keepPhoto && (
-						// The flyer it was read from (Snap a flyer): tap for the full photo.
+						// The flyer it was read from (Snap it): tap for the full photo.
 						<div className={s.flyer}>
 							<a href={event.photoUrl} target="_blank" rel="noreferrer">
 								<img src={event.photoUrl} alt="The flyer" />

@@ -12,7 +12,7 @@ private struct Action {
 
 private let actions = [
     Action(name: "say", words: "Say it", icon: "mic.fill"),
-    Action(name: "snap", words: "Snap a flyer", icon: "camera.fill"),
+    Action(name: "snap", words: "Snap it", icon: "camera.fill"),
     Action(name: "task", words: "Add a task", icon: "checklist"),
     Action(name: "list", words: "Add to a list", icon: "list.bullet"),
 ]
@@ -108,7 +108,7 @@ struct HomeWidget: Widget {
             HomeWidgetView()
         }
         .configurationDisplayName("Quick add")
-        .description("Say it, snap a flyer, or add a task or to a list.")
+        .description("Say it, snap it, or add a task or to a list.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

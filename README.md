@@ -138,17 +138,19 @@ time.
   reward jar, or upload photos). A task or jar started there has no one picked yet; each kid's task card has its own
   **+ Add a task**.
 - **On phones** the bar runs along the bottom: **Today, Calendar, +, Tasks, More** (More has Lists, Rewards, Photos,
-  who's signed in, the lock and Settings). The **+** in the middle turns into an ✕ and opens a stack of quick adds,
-  on every page: **New event, Add to a list, Caught being good, Add a task, Add a photo** (to the album and screen
-  saver), **Snap a flyer** and **Say it**. Locked, a kid's device only gets Add to a list and Add a photo. Tablets
+  who's signed in, the lock and Settings). The **+** in the middle turns into an ✕ and opens a stack of quick adds:
+  the page's own action nearest the thumb, **Say it** and **Snap it** above it, and **More actions** for the rest (all
+  of them on Today): **New event, Add to a list, Caught being good, Add a task, Add a recipe, Add a photo** (to the
+  album and screen saver). Locked, a kid's device only gets Add to a list and Add a photo. Tablets
   and computers keep the bar on the left.
-- **Say it and Snap a flyer** (with `ANTHROPIC_API_KEY`; in the phone's **+**, or **Say it** and **Snap** in the left
+- **Say it and Snap it** (with `ANTHROPIC_API_KEY`; in the phone's **+**, or **Say it** and **Snap** in the left
   bar on tablets and computers): say or type something like "remind me to call the
   dentist Friday at 10, and add milk to Groceries", or take a photo of a school flyer or invitation (or pick one
   from your photos; on a computer, a file, or drag the
   flyer's photo onto any page but Photos). Claude works out the
   list items (reminders with a when), events and kid tasks, and each shows as a card to change (title, list, day,
-  time, who) or leave out (×); nothing is added until **Add**. Sent to the Anthropic API: the words or photo, today's
+  time, who) or leave out (×); nothing is added until **Add**. **Snap it** asks first whether the photo is a flyer or a
+  recipe (over several pages if need be); a recipe is read on Recipes. Nothing is sent until one is picked. Sent to the Anthropic API: the words or photo, today's
   date, the family's names and the list names, never anything from the calendar. A flyer's events get its other
   details (what to bring, cost, how to RSVP) as notes, and the photo is kept with them: open the event to see it
   (it stays out of the album, and goes once its events are deleted). Talking uses
@@ -539,7 +541,7 @@ rather than a cookie (`web/src/lib/native.ts`); pictures carry a media key that 
   and unlocking then ask for Face ID and send that PIN; the server still checks it, and a PIN it turns down is
   forgotten. Never offered on a kid's device or the wall.
 - **Hot actions** (`ios/App/App/HotActions.swift`, `web/src/lib/useHotAction.ts`): pressing and holding Sprig's icon
-  offers Say it, Snap a flyer, Add a task and Add to a list (listed in `Info.plist`). What's picked waits in the app
+  offers Say it, Snap it, Add a task and Add to a list (listed in `Info.plist`). What's picked waits in the app
   until the page has loaded. A locked device asks for the PIN first (not for a list); a kid's screen does nothing.
   The same four are buttons for Control Center, the Lock Screen and the Action button on iOS 18 (`ios/App/Controls`,
   its own target, `com.sprigfamily.app.controls`; a new version number goes on both targets), and on the Home Screen

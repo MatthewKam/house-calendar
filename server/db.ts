@@ -702,7 +702,7 @@ const migrations: Migration[] = [
     PRIMARY KEY (device_id, key)
   );
   `,
-	// Notes on Sprig's own events, and the flyer photo an event was read from (Snap a flyer). Flyers are
+	// Notes on Sprig's own events, and the flyer photo an event was read from (Snap it). Flyers are
 	// kept with the photos but stay out of the album and screen saver.
 	`
   ALTER TABLE events ADD COLUMN notes TEXT;
@@ -781,7 +781,7 @@ const migrations: Migration[] = [
 	`
   ALTER TABLE learn_levels ADD COLUMN ready INTEGER NOT NULL DEFAULT 0;
   `,
-	// The flyer an iCloud event was read from (Snap a flyer). Sprig's own events keep theirs in
+	// The flyer an iCloud event was read from (Snap it). Sprig's own events keep theirs in
 	// events.photo_id; a synced event's row is replaced on every sync, so its flyer is kept here, by
 	// its series (every repeat), like event_special. Its notes go to iCloud itself.
 	`

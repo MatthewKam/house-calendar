@@ -46,11 +46,14 @@ type Step =
  */
 export default function AddRecipe({
 	dropped,
+	onBack,
 	onClose,
 	onAdded,
 }: {
-	/** Pictures dropped onto the page: read straight away. */
+	/** Pictures dropped onto the page, or from Snap it: read straight away. */
 	dropped?: File[] | null;
+	/** From Snap it: back to its photo, to pick flyer instead or retake it. */
+	onBack?: () => void;
 	onClose: () => void;
 	onAdded: (r: Recipe) => void;
 }) {
@@ -106,6 +109,12 @@ export default function AddRecipe({
 		}
 	}
 
+	const backToPhoto = onBack && !add.isPending && (
+		<Button variant="link" size="sm" onClick={onBack}>
+			‹ Back to the photo
+		</Button>
+	);
+
 	if (step.kind === 'check') {
 		const all = [...step.pictures, ...(step.cover ? [step.cover] : [])];
 		return (
@@ -117,18 +126,21 @@ export default function AddRecipe({
 					saving={add.isPending}
 					onCancel={onClose}
 					above={
-						all.length > 0 && (
-							<div className={s.pictures}>
-								{all.map((p, i) => (
-									<img
-										key={i}
-										src={`data:${p.mediaType};base64,${p.data}`}
-										alt=""
-										className={step.cover === p ? s.coverPick : undefined}
-									/>
-								))}
-							</div>
-						)
+						<>
+							{backToPhoto}
+							{all.length > 0 && (
+								<div className={s.pictures}>
+									{all.map((p, i) => (
+										<img
+											key={i}
+											src={`data:${p.mediaType};base64,${p.data}`}
+											alt=""
+											className={step.cover === p ? s.coverPick : undefined}
+										/>
+									))}
+								</div>
+							)}
+						</>
 					}
 					onSave={(recipe) =>
 						add.mutate(
@@ -153,6 +165,7 @@ export default function AddRecipe({
 				<h2 className={sheet.heading}>Add a recipe</h2>
 				<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
 			</header>
+			{backToPhoto}
 			{step.kind === 'reading' ? (
 				<Loading label="Reading the recipe">
 					<p className={s.hint}>Reading the recipe…</p>

@@ -1,4 +1,4 @@
-/* Say it and Snap a flyer (CaptureSheet): talk or type, then a card for each thing found. */
+/* Say it and a flyer (CaptureSheet): talk or type, then a card for each thing found. Snap it (SnapSheet). */
 .capture {
 	width: min(32rem, 94vw);
 }
@@ -48,6 +48,39 @@
 .error {
 	margin: 0;
 	color: var(--danger);
+}
+
+/* Snap it: the photo, or a recipe's pages side by side. */
+.snapped {
+	display: flex;
+	gap: var(--space-3);
+	overflow-x: auto;
+	justify-content: safe center;
+}
+.snapped img {
+	flex: none;
+	height: min(14rem, 35vh);
+	max-width: 100%;
+	object-fit: contain;
+	border-radius: var(--radius-sm);
+}
+
+/* What the photo is: a button each, with what comes of it under its name. */
+.choices {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+}
+.choice {
+	display: flex;
+	flex-direction: column;
+	padding: var(--space-3) 0;
+	text-align: left;
+}
+.choice small {
+	color: var(--muted);
+	font-size: var(--text-sm);
+	font-weight: var(--weight-regular);
 }
 
 .cards {

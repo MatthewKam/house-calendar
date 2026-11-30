@@ -66,6 +66,9 @@ export default function RecipesPage({
 	plusInBar,
 	addNow,
 	onAdding,
+	snapped,
+	onSnapped,
+	onSnapBack,
 }: {
 	parent: boolean;
 	/** Phones: the bar's + has Add a recipe, so the page head doesn't. */
@@ -73,6 +76,11 @@ export default function RecipesPage({
 	/** Add a recipe asked for elsewhere (the phone's +): opened here, and then `onAdding`. */
 	addNow?: boolean;
 	onAdding?: () => void;
+	/** Pictures of a recipe from Snap it: read here straight away, and then `onSnapped`. */
+	snapped?: File[] | null;
+	onSnapped?: () => void;
+	/** Back to Snap it with those pictures. */
+	onSnapBack?: (photos: File[]) => void;
 }) {
 	const recipesQuery = useRecipes();
 	const recipes = recipesQuery.data ?? [];
@@ -87,7 +95,17 @@ export default function RecipesPage({
 	const reading = useRecipeReading().data;
 	// Pictures dropped onto the page (a computer, or a tablet beside Photos): straight into reading.
 	const [dropped, setDropped] = useState<File[] | null>(null);
+	// Which of them came from Snap it (it can be gone back to).
+	const [fromSnap, setFromSnap] = useState(false);
+	useEffect(() => {
+		if (!snapped) return;
+		setDropped(snapped);
+		setFromSnap(true);
+		setAdding(true);
+		onSnapped?.();
+	}, [snapped, onSnapped]);
 	const takeDrop = useCallback((images: File[]) => {
+		setFromSnap(false);
 		setDropped(images.slice(0, 6));
 		setAdding(true);
 	}, []);
@@ -432,9 +450,20 @@ export default function RecipesPage({
 			{adding && (
 				<AddRecipe
 					dropped={dropped}
+					onBack={
+						fromSnap && dropped
+							? () => {
+									setAdding(false);
+									setDropped(null);
+									setFromSnap(false);
+									onSnapBack?.(dropped);
+								}
+							: undefined
+					}
 					onClose={() => {
 						setAdding(false);
 						setDropped(null);
+						setFromSnap(false);
 					}}
 					onAdded={(r) => setOpen(r.id)}
 				/>

@@ -4,7 +4,7 @@ import { useCalendars, useSetSetting, useSettings, useSyncStatus } from '../../l
 
 /**
  * Where a new event goes: an iCloud or Google calendar (sent there, so it reaches the phones) or this wall only.
- * The last choice is remembered for next time, for every way of adding one (the event form, Snap a
+ * The last choice is remembered for next time, for every way of adding one (the event form, a
  * flyer, Say it). `enabled`: false for an existing event, which stays where it is.
  */
 export function useNewEventCalendar(enabled = true) {
