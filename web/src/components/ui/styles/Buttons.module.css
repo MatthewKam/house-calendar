@@ -19,14 +19,14 @@ html button:where(.quiet) {
 	color: var(--muted);
 }
 
-/* A button with an icon before its words, --space-2 apart (as in Button.tsx), anywhere in the app: the button's own class
+/* A button with an icon before its words, --space-3 apart (as in Button.tsx), anywhere in the app: the button's own class
    composes withIcon (composes: withIcon from "./Buttons.module.css"), and inside it the icon and
    the words each have a span: <span className={buttons.buttonIcon}>📅</span>
    <span className={buttons.buttonText}>Pick a cook day</span>. */
 html button:where(.withIcon) {
 	display: inline-flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--space-3);
 }
 .buttonIcon {
 	flex: none;
