@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { dayKey, fromDayKey, startOfWeek } from './lib/dates';
 import { useCalendarView } from './lib/useCalendarView';
 import { useToday } from './lib/useToday';
@@ -54,16 +54,17 @@ import OfflineBar from './components/ui/OfflineBar';
 import { PHONE, PHONE_SIDEWAYS, SHORT_DESKTOP, useMediaQuery } from './lib/useMediaQuery';
 import { useFlyerDrop } from './lib/useFlyerDrop';
 import ErrorBoundary from './components/ui/ErrorBoundary';
+import { lazyPage } from './lib/lazyPage';
 import s from './App.module.css';
 import PasskeyOffer from './components/account/PasskeyOffer';
 
 // Loaded when first opened, so a phone opening the calendar doesn't download them: kid mode (with
 // Learn's games), Photos, the screen saver and Settings. Each is shown inside <Suspense fallback={null}>.
-const KidMode = lazy(() => import('./components/kid/KidMode'));
-const PhotosPage = lazy(() => import('./components/photos/PhotosPage'));
-const RecipesPage = lazy(() => import('./components/recipes/RecipesPage'));
-const ScreenSaver = lazy(() => import('./components/photos/ScreenSaver'));
-const Settings = lazy(() => import('./components/settings/Settings'));
+const KidMode = lazyPage(() => import('./components/kid/KidMode'));
+const PhotosPage = lazyPage(() => import('./components/photos/PhotosPage'));
+const RecipesPage = lazyPage(() => import('./components/recipes/RecipesPage'));
+const ScreenSaver = lazyPage(() => import('./components/photos/ScreenSaver'));
+const Settings = lazyPage(() => import('./components/settings/Settings'));
 import { isKid } from './lib/people';
 import { useTheme } from './lib/useTheme';
 import { useAccent } from './lib/accent';
