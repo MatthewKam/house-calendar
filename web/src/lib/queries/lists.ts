@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import type { ListItemPatch, ListPatch, NewListItem, ReminderList, SprigList } from '../types';
-import { type Patch, showNow, putBack, newId, keys, useLive } from './shared';
+import { REFRESH_MS, type Patch, showNow, putBack, newId, keys, useLive } from './shared';
 
 /** Reminders lists; refreshed often so a phone's sync shows up soon after it runs. */
 export function useReminders() {
@@ -71,6 +71,11 @@ export const LISTS = ['lists'];
 export function useLists() {
 	return useQuery({ queryKey: LISTS, queryFn: api.lists, refetchInterval: 30_000 });
 }
+
+/** Which lists are kept the same as one in someone's Reminders, and how each is doing. */
+export const REMINDER_LINKS = ['reminder-links'];
+export const useReminderLinks = () =>
+	useQuery({ queryKey: REMINDER_LINKS, queryFn: api.reminderLinks, refetchInterval: REFRESH_MS });
 
 /**
  * Shopping together: while it's on, the lists come straight from the server as they change (a tick on

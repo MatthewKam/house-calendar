@@ -86,6 +86,8 @@ export type {
 	Visibility,
 } from '../../../shared/calendars.ts';
 
+// Lists kept the same as one in someone's Reminders (shared/reminderLinks.ts).
+export type { ReminderLink } from '../../../shared/reminderLinks.ts';
 // Lists kept in Sprig itself: written once in shared/lists.ts, for the server and here.
 export type { ListItemPatch, ListPatch, LiveLists, NewListItem, SprigItem, SprigList } from '../../../shared/lists.ts';
 

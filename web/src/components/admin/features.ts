@@ -35,7 +35,7 @@ const AREAS: Record<string, string> = {
 };
 
 /** Sprig doing it by itself (a phone sending its calendars, a sync on opening, alerts set up), not a person. */
-const AUTOMATIC = new Set(['phone-calendars', 'sync', 'push', 'outbox']);
+const AUTOMATIC = new Set(['phone-calendars', 'phone-reminders', 'sync', 'push', 'outbox']);
 
 export const areaOf = (route: string) => /\/api\/([a-z-]+)/.exec(route)?.[1] ?? 'other';
 export const isAutomatic = (area: string) => AUTOMATIC.has(area);

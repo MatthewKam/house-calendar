@@ -7,10 +7,11 @@ import ErrorBoundary from './components/ui/ErrorBoundary';
 import { lazyPage } from './lib/lazyPage';
 import './styles/app.css';
 import { guardTouch } from './lib/touchGuard';
-import { keys } from './lib/queries';
+import { keys, LISTS, REMINDER_LINKS } from './lib/queries';
 import { api, problemText } from './lib/api';
 import {
 	isApp,
+	onRemindersSynced,
 	linksInSheet,
 	openTappedAlerts,
 	loadSession,
@@ -75,6 +76,11 @@ const sendFromPhone = () => {
 	void syncPhoneReminders().catch(() => {});
 };
 sendFromPhone();
+// What came from Reminders shows straight away.
+onRemindersSynced(() => {
+	void queryClient.invalidateQueries({ queryKey: LISTS });
+	void queryClient.invalidateQueries({ queryKey: REMINDER_LINKS });
+});
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sendFromPhone());
 
 // A Cooking together link from before the codes (server/cook.ts): it goes on to the recipe's read-only link.

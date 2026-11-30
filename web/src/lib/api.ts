@@ -78,6 +78,7 @@ import type { LiveRecipeShopping, RecipeShopping } from '../../../shared/shoppin
 import type { CookAlong, CookMe, CookRoom, CookStatus, LiveCook } from '../../../shared/cook.ts';
 import type { RecipeShare, ShareJoined, SharedRecipe } from '../../../shared/share.ts';
 import type { Phone } from '../../../shared/calendars.ts';
+import type { NewReminderLink, ReminderLink } from '../../../shared/reminderLinks.ts';
 import { SERVER, authHeaders, forgetSession, isApp, keepSession, mediaUrl } from './native';
 
 /**
@@ -374,6 +375,11 @@ export const api = {
 	/** Phones sharing their own calendars (lib/native.ts sends them). */
 	phones: () => call<Phone[]>('GET', '/api/phone-calendars'),
 	removePhone: (id: string) => call<void>('DELETE', `/api/phone-calendars/${encodeURIComponent(id)}`),
+	/** Lists kept the same as one in someone's Reminders (the app sends them: lib/native.ts). */
+	reminderLinks: () => call<ReminderLink[]>('GET', '/api/reminder-links'),
+	linkReminders: (listId: string, link: NewReminderLink) =>
+		call<ReminderLink>('POST', `/api/lists/${encodeURIComponent(listId)}/reminders`, link),
+	unlinkReminders: (listId: string) => call<void>('DELETE', `/api/lists/${encodeURIComponent(listId)}/reminders`),
 	connectICloud: (c: { appleId: string; password: string }) => call<void>('POST', '/api/connections/icloud', c),
 	removeConnection: (id: string) => call<void>('DELETE', `/api/connections/${id}`),
 	/** The phone app's one-time link for connecting Google Calendar in a Safari sheet. */
