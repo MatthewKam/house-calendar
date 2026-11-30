@@ -91,11 +91,11 @@
 		</dict>
 		<dict>
 			<key>UIApplicationShortcutItemType</key>
-			<string>com.sprigfamily.app.groceries</string>
+			<string>com.sprigfamily.app.list</string>
 			<key>UIApplicationShortcutItemTitle</key>
-			<string>Add to Groceries</string>
+			<string>Add to a list</string>
 			<key>UIApplicationShortcutItemIconSymbolName</key>
-			<string>cart</string>
+			<string>list.bullet</string>
 		</dict>
 	</array>
 	<key>UIBackgroundModes</key>

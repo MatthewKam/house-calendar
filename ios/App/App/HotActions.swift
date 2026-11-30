@@ -2,33 +2,10 @@ import AVFoundation
 import Capacitor
 import UIKit
 
-// Ways straight into one thing Sprig does: pressing and holding its icon (the list is in Info.plist). What
-// was picked waits here until the page is ready for it, as a tap may be what starts Sprig, and the page
+// Ways straight into one thing Sprig does: pressing and holding its icon (the list is in Info.plist), and
+// its Control Center buttons (ios/App/Controls). What was picked waits (HotActionIntents.swift) until the page is ready for it, as a tap may be what starts Sprig, and the page
 // takes it once (web/src/lib/useHotAction.ts). Snap's camera is the app's own: a page may only open one
 // from a tap on the page.
-
-/// What was picked, waiting for the page.
-enum HotActions {
-    static let picked = Notification.Name("SprigHotActionPicked")
-    /// One nobody took (signed out, say) isn't sprung on them much later.
-    private static let keptFor: TimeInterval = 120
-    private static var waiting: (action: String, at: Date)?
-
-    /// `type`: a shortcut's, from Info.plist ("com.sprigfamily.app.say"). Main thread.
-    @discardableResult
-    static func pick(_ type: String) -> Bool {
-        guard let action = type.split(separator: ".").last else { return false }
-        waiting = (String(action), Date())
-        NotificationCenter.default.post(name: picked, object: nil)
-        return true
-    }
-
-    static func take() -> String? {
-        defer { waiting = nil }
-        guard let waiting, Date().timeIntervalSince(waiting.at) < keptFor else { return nil }
-        return waiting.action
-    }
-}
 
 @objc(HotActionsPlugin)
 public class HotActionsPlugin: CAPPlugin, CAPBridgedPlugin, UIImagePickerControllerDelegate, UINavigationControllerDelegate {

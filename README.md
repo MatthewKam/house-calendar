@@ -530,8 +530,11 @@ rather than a cookie (`web/src/lib/native.ts`); pictures carry a media key that 
   and unlocking then ask for Face ID and send that PIN; the server still checks it, and a PIN it turns down is
   forgotten. Never offered on a kid's device or the wall.
 - **Hot actions** (`ios/App/App/HotActions.swift`, `web/src/lib/useHotAction.ts`): pressing and holding Sprig's icon
-  offers Say it, Snap a flyer, Add a task and Add to Groceries (listed in `Info.plist`). What's picked waits in the app
-  until the page has loaded. A locked device asks for the PIN first (not for Groceries); a kid's screen does nothing.
+  offers Say it, Snap a flyer, Add a task and Add to a list (listed in `Info.plist`). What's picked waits in the app
+  until the page has loaded. A locked device asks for the PIN first (not for a list); a kid's screen does nothing.
+  The same four are buttons for Control Center, the Lock Screen and the Action button on iOS 18 (`ios/App/Controls`,
+  its own target, `com.sprigfamily.app.controls`; a new version number goes on both targets), and on the Home Screen
+  widget (iOS 17, `ios/App/Controls/HomeWidget.swift`), which shows nothing of the family's.
 - The icon and launch screen come from `web/public/icon.svg` and `wordmark.svg`; the camera, microphone, speech and
   location messages iPhone shows are in `ios/App/App/Info.plist`.
 

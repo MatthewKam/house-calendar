@@ -45,7 +45,7 @@ import GrownUpPin from './components/account/GrownUpPin';
 import { useKidMode } from './lib/useKidMode';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './lib/api';
-import { hotStep, useHotAction, type HotAction } from './lib/useHotAction';
+import { SAY_AGAIN, hotStep, useHotAction, type HotAction } from './lib/useHotAction';
 import { takePicture } from './lib/native';
 import { useCheer } from './lib/useCheer';
 import TaskDialog from './components/tasks/TaskDialog';
@@ -83,7 +83,7 @@ type Open =
 	| { kind: 'kidModeStart' }
 	| { kind: 'kidModeLeave' }
 	/** The phone's +: Add to a list, Caught being good. */
-	| { kind: 'list'; groceries?: boolean }
+	| { kind: 'list' }
 	| { kind: 'good' }
 	/** Say it, or Snap a flyer (with its photo). */
 	| { kind: 'capture'; photo?: File; listenNow?: boolean };
@@ -239,7 +239,7 @@ export default function App() {
 	function runHot(action: HotAction) {
 		if (action === 'say') setOpen({ kind: 'capture', listenNow: true });
 		else if (action === 'task') setOpen({ kind: 'task', blank: true });
-		else if (action === 'groceries') setOpen({ kind: 'list', groceries: true });
+		else if (action === 'list') setOpen({ kind: 'list' });
 		else
 			takePicture().then(
 				(photo) => photo && setOpen({ kind: 'capture', photo }),
@@ -264,12 +264,18 @@ export default function App() {
 				capture.data?.on ??
 				(capture.isError || capture.fetchStatus === 'paused' ? ('offline' as const) : ('loading' as const)),
 			busy: !!open && open.kind !== 'unlock',
+			same:
+				(hot === 'say' && open?.kind === 'capture' && !open.photo) ||
+				(hot === 'task' && open?.kind === 'task' && !!open.blank) ||
+				(hot === 'list' && open?.kind === 'list'),
 		});
 		if (step.do === 'wait') return;
 		hotDone();
 		if (step.do === 'drop') return;
 		saver.hide();
-		if (step.do === 'say') setToast({ text: step.text });
+		if (step.do === 'again') {
+			if (hot === 'say') window.dispatchEvent(new Event(SAY_AGAIN));
+		} else if (step.do === 'say') setToast({ text: step.text });
 		else if (step.do === 'unlock') setOpen({ kind: 'unlock', then: () => runHot(hot) });
 		else runHot(hot);
 	});
@@ -607,7 +613,6 @@ export default function App() {
 				)}
 				{open?.kind === 'list' && (
 					<AddToListSheet
-						groceries={open.groceries}
 						onClose={close}
 						onNewList={() => {
 							close();
