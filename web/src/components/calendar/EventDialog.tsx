@@ -13,7 +13,7 @@ import {
 } from '../../lib/queries';
 import type { CalEvent, EventInput, Member, Scope, Visibility } from '../../lib/types';
 import { PencilIcon } from '../ui/icons';
-import { Button } from '../ui/Button';
+import { Button, IconButton } from '../ui/Button';
 import TravelInfo from './TravelInfo';
 import EventChecklist from './EventChecklist';
 import { EventReminders, NewEventReminders } from './Reminders';
@@ -213,9 +213,7 @@ function SyncedEvent({
 			<Sheet label={event.title} onClose={onClose} className={sheet.drawer}>
 				<header className={sheet.head}>
 					<h2 className={sheet.heading}>{event.title}</h2>
-					<button type="button" className={sheet.close} onClick={closing} aria-label="Close">
-						×
-					</button>
+					<IconButton label="Close" icon="×" className={sheet.close} onClick={closing} />
 				</header>
 				<div>{when}</div>
 				<TravelInfo event={event} locked={locked} />
@@ -440,9 +438,7 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 			<Sheet label={event ? 'Edit event' : 'New event'} onClose={onClose} onSubmit={submit} className={sheet.drawer}>
 				<header className={sheet.head}>
 					<h2 className={`${sheet.heading} ${s.formTitle}`}>{event ? 'Edit event' : 'New event'}</h2>
-					<button type="button" className={sheet.close} onClick={closing} aria-label="Close">
-						×
-					</button>
+					<IconButton label="Close" icon="×" className={sheet.close} onClick={closing} />
 				</header>
 
 				<div className={s.form}>

@@ -8,8 +8,9 @@ import type { CalEvent, Member } from '../../lib/types';
 import DayMeals from './DayMeals';
 import DayPlans from './DayPlans';
 import DayTimeline from './DayTimeline';
-import { Button } from '../ui/Button';
+import { Button, IconButton } from '../ui/Button';
 import { Segmented } from '../ui/Segmented';
+import sheet from '../ui/styles/Sheet.module.css';
 import s from './styles/DayPanel.module.css';
 
 interface Props {
@@ -57,9 +58,7 @@ export default function DayPanel({ day, shown, today, members, onAdd, onOpen, on
 						</div>
 						<h2 className={s.date}>{date.toLocaleDateString([], { month: 'long', day: 'numeric' })}</h2>
 					</div>
-					<button className={s.close} onClick={onClose} aria-label="Close day panel">
-						×
-					</button>
+					<IconButton label="Close day panel" icon="×" className={sheet.close} onClick={onClose} />
 				</header>
 
 				{(access.plans || access.reminders) && (
