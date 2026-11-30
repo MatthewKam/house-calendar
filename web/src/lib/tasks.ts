@@ -83,6 +83,18 @@ export const kindOf = (c: Pick<Task, 'once' | 'alert'>): TaskKind =>
 export const soonestFirst = (tasks: Task[]) =>
 	[...tasks].sort((a, b) => `${a.dueBy} ${a.alert}`.localeCompare(`${b.dueBy} ${b.alert}`));
 
+const partOfDay = (c: Task) => TIMES.findIndex((t) => t.id === c.time);
+/** A grown-up's (or the household's) tasks on their list today, by section, in order. */
+export function sectionTasks(tasks: Task[], owner: string, today: string): Record<TaskKind, Task[]> {
+	const due = tasks.filter((c) => dueOn(c, fromDayKey(today), owner));
+	const of = (kind: TaskKind) => due.filter((c) => kindOf(c) === kind);
+	return {
+		daily: of('daily').sort((a, b) => partOfDay(a) - partOfDay(b)),
+		reminder: soonestFirst(of('reminder')),
+		task: tasksInOrder(of('task'), owner, today),
+	};
+}
+
 /** HH:MM as the device says times ("7:00 PM"). */
 export function timeLabel(hhmm: string) {
 	const [h, m] = hhmm.split(':').map(Number);
