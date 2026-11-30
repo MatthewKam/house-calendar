@@ -212,9 +212,9 @@ export default function App() {
 		else if (signedIn) setOpen({ kind: 'kidModeLeave' });
 		else setKidMode(null);
 	}
-	// With the screen saver on, the screen stays on (it takes over instead of the device sleeping),
-	// unless the battery is low.
-	useWakeLock(saver.settings.enabled && saver.photos.length > 0);
+	// The wall and kid mode keep the screen on, and so does the screen saver (it takes over instead of the
+	// device sleeping; on a phone only while it's playing), unless the battery is low.
+	useWakeLock(signedIn?.role === 'wall' || !!kidView || saver.on || saver.ready);
 	// Back from connecting Google Calendar (…/?calendar=connected, or what went wrong).
 	useEffect(() => {
 		const url = new URL(window.location.href);
