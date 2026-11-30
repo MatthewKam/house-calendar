@@ -85,8 +85,8 @@ export default function CookingBar({
 				<span className={s.elapsed} aria-label={`Cooking for ${clock(now - startedAt)}`}>
 					⏱ {clock(now - startedAt)}
 				</span>
-				<Button size="sm" aria-expanded={picking} onClick={() => setPicking(!picking)}>
-					＋ Set a timer
+				<Button icon="＋" size="sm" aria-expanded={picking} onClick={() => setPicking(!picking)}>
+					Set a timer
 				</Button>
 				<Button variant="primary" size="sm" className={s.doneCooking} onClick={onDone}>
 					{doneLabel}

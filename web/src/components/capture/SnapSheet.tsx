@@ -56,7 +56,7 @@ export default function SnapSheet({ photos, onPhotos, onFlyer, onRecipe, onClose
 						<Button block icon="📅" onClick={onFlyer}>
 							<span className={s.choice}>
 								Add a flyer
-								<small>Events, list items and kids' tasks</small>
+								<small>Events</small>
 							</span>
 						</Button>
 					)}

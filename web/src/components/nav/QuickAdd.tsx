@@ -62,7 +62,7 @@ const LOOK: Record<QuickKind, { label: string; icon: ReactNode; tint: string; in
 		ink: '#1d4f91',
 	},
 	snap: {
-		label: 'Snap it',
+		label: 'Snap',
 		icon: line(
 			'M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 10a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7z',
 		),

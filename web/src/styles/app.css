@@ -72,8 +72,8 @@
 		inset 0 4px 6px -3px rgb(0 0 0 / 0.12), inset 0 -4px 6px -3px rgb(0 0 0 / 0.12); /* sunk in: inside top and bottom */
 	/* Space: gaps, padding and margins, small to large. Each step is a little more than the last, so things
 	   that belong together sit closer than things that don't. */
-	--space-1: 0.2rem; /* an icon and its words, a badge's padding */
-	--space-2: 0.4rem; /* inside a row: chips side by side, a label and its field */
+	--space-1: 0.2rem; /* a badge's padding */
+	--space-2: 0.4rem; /* inside a row: a button's icon and its words, chips side by side, a label and its field */
 	--space-3: 0.6rem; /* between rows in a list, a button's padding */
 	--space-4: 0.8rem; /* inside a card: its padding, between its parts */
 	--space-5: 1rem; /* between cards; a page's side margin on a phone */

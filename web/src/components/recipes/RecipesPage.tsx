@@ -205,8 +205,8 @@ export default function RecipesPage({
 					{/* Out of ideas: dishes to try (with Claude on the server). */}
 					{parent && reading?.on && <Button onClick={() => setIdeas({ kind: '' })}>✨ Dish ideas</Button>}
 					{parent && !plusInBar && (
-						<Button variant="primary" onClick={() => setAdding(true)}>
-							＋ Recipe
+						<Button icon="＋" variant="primary" onClick={() => setAdding(true)}>
+							Recipe
 						</Button>
 					)}
 				</span>

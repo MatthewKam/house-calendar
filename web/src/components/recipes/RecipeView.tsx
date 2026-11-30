@@ -444,8 +444,8 @@ export default function RecipeView({
 									</button>
 								))}
 								{parent && (
-									<Button size="sm" onClick={() => choosePhotos(n)}>
-										＋ Photo
+									<Button icon="＋" size="sm" onClick={() => choosePhotos(n)}>
+										Photo
 									</Button>
 								)}
 							</div>
@@ -630,7 +630,7 @@ export default function RecipeView({
 										disabled={!parent}
 										onClick={() => setPlanning(m)}
 									>
-										<span className={buttons.buttonIcon}>📅&nbsp;</span>
+										<span className={buttons.buttonIcon}>📅</span>
 										<span className={buttons.buttonText}>
 											{mealLabel(m.meal)}, {dayWord(m.day, today)}
 										</span>
