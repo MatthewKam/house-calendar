@@ -11,7 +11,7 @@ struct SprigControls: WidgetBundle {
         SayItControl()
         SnapControl()
         AddTaskControl()
-        AddToGroceriesControl()
+        AddToListControl()
     }
 }
 
@@ -45,12 +45,12 @@ struct AddTaskControl: ControlWidget {
     }
 }
 
-struct AddToGroceriesControl: ControlWidget {
+struct AddToListControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "com.sprigfamily.app.control.groceries") {
-            ControlWidgetButton(action: AddToGroceriesIntent()) { Label("Add to Groceries", systemImage: "cart.fill") }
+        StaticControlConfiguration(kind: "com.sprigfamily.app.control.list") {
+            ControlWidgetButton(action: AddToListIntent()) { Label("Add to a list", systemImage: "list.bullet") }
         }
-        .displayName("Add to Groceries")
-        .description("Add to your Groceries list in Sprig.")
+        .displayName("Add to a list")
+        .description("Add to one of your lists in Sprig.")
     }
 }

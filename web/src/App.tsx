@@ -83,7 +83,7 @@ type Open =
 	| { kind: 'kidModeStart' }
 	| { kind: 'kidModeLeave' }
 	/** The phone's +: Add to a list, Caught being good. */
-	| { kind: 'list'; groceries?: boolean }
+	| { kind: 'list' }
 	| { kind: 'good' }
 	/** Say it, or Snap a flyer (with its photo). */
 	| { kind: 'capture'; photo?: File; listenNow?: boolean };
@@ -239,7 +239,7 @@ export default function App() {
 	function runHot(action: HotAction) {
 		if (action === 'say') setOpen({ kind: 'capture', listenNow: true });
 		else if (action === 'task') setOpen({ kind: 'task', blank: true });
-		else if (action === 'groceries') setOpen({ kind: 'list', groceries: true });
+		else if (action === 'list') setOpen({ kind: 'list' });
 		else
 			takePicture().then(
 				(photo) => photo && setOpen({ kind: 'capture', photo }),
@@ -267,7 +267,7 @@ export default function App() {
 			same:
 				(hot === 'say' && open?.kind === 'capture' && !open.photo) ||
 				(hot === 'task' && open?.kind === 'task' && !!open.blank) ||
-				(hot === 'groceries' && open?.kind === 'list'),
+				(hot === 'list' && open?.kind === 'list'),
 		});
 		if (step.do === 'wait') return;
 		hotDone();
@@ -613,7 +613,6 @@ export default function App() {
 				)}
 				{open?.kind === 'list' && (
 					<AddToListSheet
-						groceries={open.groceries}
 						onClose={close}
 						onNewList={() => {
 							close();

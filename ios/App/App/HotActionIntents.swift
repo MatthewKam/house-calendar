@@ -69,14 +69,14 @@ struct AddTaskIntent: AppIntent {
 }
 
 @available(iOS 18, *)
-struct AddToGroceriesIntent: AppIntent {
-    static let title: LocalizedStringResource = "Add to Groceries"
-    static let description = IntentDescription("Opens Sprig to add to Groceries.")
+struct AddToListIntent: AppIntent {
+    static let title: LocalizedStringResource = "Add to a list"
+    static let description = IntentDescription("Opens Sprig to add to one of your lists.")
     static let openAppWhenRun = true
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @MainActor func perform() async throws -> some IntentResult {
-        HotActions.pick("groceries")
+        HotActions.pick("list")
         return .result()
     }
 }

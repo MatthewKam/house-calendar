@@ -3,12 +3,12 @@ import { onHotAction } from './native';
 import { NEEDS_INTERNET } from './useOnline';
 
 /** What a press and hold on Sprig's icon offers (ios/App/App/Info.plist has the same names). */
-export type HotAction = 'say' | 'snap' | 'task' | 'groceries';
+export type HotAction = 'say' | 'snap' | 'task' | 'list';
 const WORDS: Record<HotAction, string> = {
 	say: 'Say it',
 	snap: 'Snap a flyer',
 	task: 'Add a task',
-	groceries: 'Add to Groceries',
+	list: 'Add to a list',
 };
 const isHotAction = (a: string): a is HotAction => Object.hasOwn(WORDS, a);
 
@@ -40,7 +40,7 @@ export function hotStep(action: HotAction, s: HotState): HotStep {
 	if (asksClaude && s.captureOn === 'offline') return { do: 'say', text: NEEDS_INTERNET };
 	if (asksClaude && s.captureOn === 'loading') return { do: 'wait' };
 	if (asksClaude && !s.captureOn) return { do: 'say', text: `${WORDS[action]} isn't on for this Sprig.` };
-	if (action !== 'groceries' && !s.parent) return { do: 'unlock' };
+	if (action !== 'list' && !s.parent) return { do: 'unlock' };
 	return { do: 'run' };
 }
 

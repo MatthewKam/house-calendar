@@ -8,7 +8,7 @@ import controls from '../../../ios/App/Controls/Controls.swift?raw';
 import project from '../../../ios/App/App.xcodeproj/project.pbxproj?raw';
 
 const ok: HotState = { ready: true, kid: false, parent: true, captureOn: true, busy: false };
-const all: HotAction[] = ['say', 'snap', 'task', 'groceries'];
+const all: HotAction[] = ['say', 'snap', 'task', 'list'];
 
 describe('hot actions', () => {
 	it('run for a grown-up', () => {
