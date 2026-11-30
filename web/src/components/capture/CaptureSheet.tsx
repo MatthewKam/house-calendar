@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { NEEDS_INTERNET, useOnline } from '../../lib/useOnline';
 import { api, SprigError } from '../../lib/api';
-import { textOn } from '../../lib/color';
+import { textOn, UNASSIGNED } from '../../lib/color';
 import { addDays, dayKey, fromDayKey, hhmm, toInstant } from '../../lib/dates';
 import { isDay } from '../../lib/lists';
 import { flyerImage, uploadFlyer } from '../../lib/photos';
-import { useLists } from '../../lib/queries';
-import type { Member, Proposal } from '../../lib/types';
+import { useAuthStatus, useLists } from '../../lib/queries';
+import { HOUSEHOLD, TIMES, type TaskKind } from '../../lib/tasks';
+import { Chip } from '../ui/Chip';
+import { Segmented } from '../ui/Segmented';
+import type { Member, Proposal, TaskTime } from '../../lib/types';
 import DateInput, { TimeInput } from '../ui/DateInput';
 import { CalendarPick, useNewEventCalendar } from '../calendar/CalendarPick';
 import sheet from '../ui/styles/Sheet.module.css';
@@ -21,6 +24,11 @@ import { Input, TextArea } from '../ui/Field';
 interface Card {
 	id: number;
 	kind: Proposal['kind'];
+	/** Todo: which section it goes in. */
+	type: TaskKind;
+	/** Todo, daily: its weekdays, and part of the day. */
+	days: number[];
+	part: TaskTime | null;
 	title: string;
 	/** Item: its list. */
 	list: string;
@@ -36,6 +44,7 @@ interface Card {
 	notes: string;
 }
 
+const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 const nextDay = (d: string) => dayKey(addDays(fromDayKey(d), 1));
 const prevDay = (d: string) => dayKey(addDays(fromDayKey(d), -1));
 
@@ -43,6 +52,9 @@ function toCard(p: Proposal, id: number): Card {
 	const base = {
 		id,
 		kind: p.kind,
+		type: 'task' as TaskKind,
+		days: EVERY_DAY,
+		part: null,
 		title: p.title,
 		list: '',
 		day: '',
@@ -77,10 +89,28 @@ function toCard(p: Proposal, id: number): Card {
 					endTime: hhmm(p.end),
 				};
 	}
+	if (p.kind === 'todo') {
+		const { type, days, part } = p;
+		return { ...base, type, days, part, who: p.owner ? [p.owner] : [], day: p.day ?? '', time: p.time ?? '' };
+	}
 	return { ...base, who: [p.memberId], day: p.day };
 }
 
-const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
+/** What a card still needs before it can be added (null: nothing). */
+function needs(c: Card) {
+	if (!c.title.trim()) return 'Add a title';
+	if (c.kind === 'item') return null;
+	if (c.kind !== 'todo')
+		return !c.day ? 'Pick the day' : c.kind === 'task' && !c.who.length ? "Pick who it's for" : null;
+	if (!c.who.length) return "Pick who it's for";
+	const now = new Date();
+	if (c.type === 'daily') return c.days.length ? null : 'Pick at least one day';
+	if (c.type === 'task') return c.day && c.day < dayKey(now) ? 'Pick a day from today on' : null;
+	if (!c.day || !c.time) return 'Pick the day and time';
+	return `${c.day} ${c.time}` <= `${dayKey(now)} ${hhmm(now.toISOString())}`
+		? 'Pick a time that’s still to come'
+		: null;
+}
 
 /**
  * Adds one card through the usual routes (the server checks it like any other add). flyer: the
@@ -128,6 +158,23 @@ async function addCard(
 				end: end > start ? end : new Date(Date.parse(start) + 3_600_000).toISOString(),
 			});
 		}
+	} else if (c.kind === 'todo') {
+		const once = c.type !== 'daily';
+		const household = c.who[0] === HOUSEHOLD;
+		await api.addTask({
+			title,
+			memberId: household ? null : c.who[0],
+			household,
+			days: once ? EVERY_DAY : c.days,
+			time: once ? null : c.part,
+			category: 'non_negotiable',
+			required: true,
+			points: 0,
+			icon: null,
+			once,
+			dueBy: once ? c.day || null : null,
+			alert: c.type === 'task' ? null : c.time || null,
+		});
 	} else {
 		await api.addTask({
 			title,
@@ -172,7 +219,17 @@ const KIND: Record<Proposal['kind'], { icon: string; word: string }> = {
 	item: { icon: '📝', word: 'List' },
 	event: { icon: '📅', word: 'Event' },
 	task: { icon: '⭐', word: 'Kid task' },
+	todo: { icon: '☑️', word: 'Task' },
 };
+const TYPES: Record<TaskKind, { icon: string; word: string }> = {
+	daily: { icon: '🔁', word: 'Daily' },
+	reminder: { icon: '🔔', word: 'Reminder' },
+	task: KIND.todo,
+};
+/** The weekdays' letters, Sunday first, in the display's language. */
+const LETTERS = EVERY_DAY.map((d) => new Date(2023, 0, 1 + d).toLocaleDateString([], { weekday: 'short' }));
+
+type Person = Pick<Member, 'id' | 'name' | 'color'>;
 
 interface Props {
 	/** A flyer's photo to read; without it, Say it. */
@@ -191,6 +248,32 @@ export default function CaptureSheet({ photo, members, onClose, onAdded }: Props
 	const qc = useQueryClient();
 	const lists = useLists().data ?? [];
 	const kids = members.filter(isKid);
+	// Who a Daily, Reminder or Task can be for: a grown-up or the household (Daily: a kid too).
+	const owners: Person[] = [
+		...members.filter((m) => !isKid(m)),
+		{ id: HOUSEHOLD, name: 'Household', color: UNASSIGNED },
+	];
+	const auth = useAuthStatus().data;
+	const me = auth?.signedIn ? owners.find((m) => m.id === auth.memberId)?.id : undefined;
+	/** A guess put right: to a list item, or to one of a task list's sections. */
+	function retype(c: Card, to: TaskKind | 'item') {
+		if (to === 'item') {
+			// A list item is one person's at most.
+			return set(c.id, {
+				kind: 'item',
+				list: c.list || 'To do',
+				who: c.who.filter((w) => w !== HOUSEHOLD).slice(0, 1),
+			});
+		}
+		const can = to === 'daily' ? [...owners, ...kids] : owners;
+		const kept = c.who.filter((w) => can.some((m) => m.id === w)).slice(0, 1);
+		set(c.id, {
+			kind: 'todo',
+			type: to,
+			who: kept.length ? kept : me ? [me] : [],
+			time: to === 'reminder' && c.day ? c.time || '08:00' : c.time,
+		});
+	}
 	const [text, setText] = useState('');
 	const [listening, setListening] = useState(false);
 	const [working, setWorking] = useState(!!photo);
@@ -276,9 +359,7 @@ export default function CaptureSheet({ photo, members, onClose, onAdded }: Props
 		setCards((cs) => cs?.map((c) => (c.id === id ? { ...c, ...patch } : c)) ?? null);
 	// Where its events go: the same calendar the event form uses.
 	const target = useNewEventCalendar();
-	const ready = (cards ?? []).filter(
-		(c) => c.title.trim() && (c.kind === 'item' || c.day) && (c.kind !== 'task' || c.who.length),
-	);
+	const ready = (cards ?? []).filter((c) => !needs(c));
 
 	async function addAll() {
 		if (!cards) return;
@@ -305,7 +386,7 @@ export default function CaptureSheet({ photo, members, onClose, onAdded }: Props
 		}
 	}
 
-	const whoPick = (c: Card, people: Member[], one: boolean) => (
+	const whoPick = (c: Card, people: Person[], one: boolean) => (
 		<div className={s.who} role="group" aria-label="Who it's for">
 			{people.map((m) => {
 				const on = c.who.includes(m.id);
@@ -327,6 +408,15 @@ export default function CaptureSheet({ photo, members, onClose, onAdded }: Props
 		</div>
 	);
 
+	const head = (c: Card) =>
+		c.kind !== 'todo'
+			? photo && c.kind === 'item' && c.day
+				? { icon: KIND.item.icon, word: 'Reminder' }
+				: KIND[c.kind]
+			: kids.some((k) => c.who.includes(k.id))
+				? KIND.task
+				: TYPES[c.type];
+
 	return (
 		<>
 			<Sheet label={photo ? 'Snap a flyer' : 'Say it'} onClose={onClose} className={s.capture}>
@@ -341,7 +431,7 @@ export default function CaptureSheet({ photo, members, onClose, onAdded }: Props
 						onSubmit={(e) => {
 							e.preventDefault();
 							rec.current?.stop();
-							if (text.trim()) void understand({ text });
+							if (text.trim()) void understand({ text, tasks: true });
 						}}
 					>
 						{Speech && (
@@ -368,7 +458,9 @@ export default function CaptureSheet({ photo, members, onClose, onAdded }: Props
 							onChange={(e) => setText(e.target.value)}
 							rows={3}
 							maxLength={2000}
-							placeholder={'"Remind me to call the dentist Friday at 10"\n"Add milk and eggs to Groceries"'}
+							placeholder={
+								'"Remind me to call the dentist Friday at 10"\n"Add milk and eggs to Groceries"\n"I need to fix the gate"'
+							}
 							aria-label="What to add"
 						/>
 						<div className={sheet.actions}>
@@ -403,8 +495,7 @@ export default function CaptureSheet({ photo, members, onClose, onAdded }: Props
 							<li key={c.id} className={s.card}>
 								<div className={s.cardHead}>
 									<span className={s.kind}>
-										<span aria-hidden="true">{KIND[c.kind].icon}</span>{' '}
-										{c.kind === 'item' && c.day ? 'Reminder' : KIND[c.kind].word}
+										<span aria-hidden="true">{head(c).icon}</span> {head(c).word}
 									</span>
 									<button
 										type="button"
@@ -415,11 +506,24 @@ export default function CaptureSheet({ photo, members, onClose, onAdded }: Props
 										×
 									</button>
 								</div>
+								{!photo && (c.kind === 'item' || c.kind === 'todo') && (
+									<Segmented
+										label="What it is"
+										value={c.kind === 'item' ? 'item' : c.type}
+										onChange={(to: TaskKind | 'item') => retype(c, to)}
+										options={[
+											{ id: 'daily', label: 'Daily' },
+											{ id: 'reminder', label: 'Reminder' },
+											{ id: 'task', label: 'Task' },
+											{ id: 'item', label: 'List' },
+										]}
+									/>
+								)}
 								<Input
 									className={s.title}
 									value={c.title}
 									onChange={(e) => set(c.id, { title: e.target.value })}
-									maxLength={300}
+									maxLength={c.kind === 'todo' || c.kind === 'task' ? 80 : 300}
 									aria-label="Title"
 								/>
 								{c.kind === 'item' && (
@@ -437,22 +541,26 @@ export default function CaptureSheet({ photo, members, onClose, onAdded }: Props
 									</label>
 								)}
 								<div className={s.when}>
-									<DateInput
-										className={s.date}
-										value={c.day}
-										aria-label="Day"
-										onChange={(e) =>
-											set(c.id, {
-												day: e.target.value,
-												endDay: c.endDay && c.endDay < e.target.value ? e.target.value : c.endDay,
-											})
-										}
-									/>
-									{c.kind !== 'task' && (
+									{!(c.kind === 'todo' && c.type === 'daily') && (
+										<DateInput
+											className={s.date}
+											value={c.day}
+											aria-label="Day"
+											onChange={(e) =>
+												set(c.id, {
+													day: e.target.value,
+													endDay: c.endDay && c.endDay < e.target.value ? e.target.value : c.endDay,
+												})
+											}
+										/>
+									)}
+									{c.kind !== 'task' && !(c.kind === 'todo' && c.type === 'task') && (
 										<TimeInput
 											className={s.time}
 											value={c.time}
-											aria-label={c.kind === 'event' ? 'Starts' : 'Time'}
+											aria-label={
+												c.kind === 'event' ? 'Starts' : c.kind === 'todo' && c.type === 'daily' ? 'Alert' : 'Time'
+											}
 											onChange={(e) => set(c.id, { time: e.target.value })}
 										/>
 									)}
@@ -468,9 +576,46 @@ export default function CaptureSheet({ photo, members, onClose, onAdded }: Props
 										</>
 									)}
 									{c.kind === 'event' && !c.time && <span className={s.note}>All day</span>}
+									{c.kind === 'todo' && c.type === 'daily' && (
+										<span className={s.note}>{c.time ? 'Alert' : 'No alert'}</span>
+									)}
+									{c.kind === 'todo' && c.type === 'task' && (
+										<span className={s.note}>{c.day ? 'Due by' : 'No due date'}</span>
+									)}
 									{c.kind === 'item' && !c.day && <span className={s.note}>No day: just on the list</span>}
 								</div>
-								{c.kind === 'task' ? whoPick(c, kids, true) : whoPick(c, members, c.kind === 'item')}
+								{c.kind === 'todo' && c.type === 'daily' && (
+									<>
+										<div className={s.who} role="group" aria-label="Days">
+											{LETTERS.map((label, d) => (
+												<Chip
+													key={d}
+													pressed={c.days.includes(d)}
+													onClick={() =>
+														set(c.id, {
+															days: c.days.includes(d) ? c.days.filter((x) => x !== d) : [...c.days, d].sort(),
+														})
+													}
+												>
+													{label}
+												</Chip>
+											))}
+										</div>
+										<div className={s.who} role="group" aria-label="Part of the day">
+											{TIMES.map((t) => (
+												<Chip key={t.label} pressed={c.part === t.id} onClick={() => set(c.id, { part: t.id })}>
+													{t.label}
+												</Chip>
+											))}
+										</div>
+									</>
+								)}
+								{c.kind === 'todo'
+									? whoPick(c, c.type === 'daily' ? [...owners, ...kids] : owners, true)
+									: c.kind === 'task'
+										? whoPick(c, kids, true)
+										: whoPick(c, members, c.kind === 'item')}
+								{needs(c) && <p className={s.hint}>{needs(c)}</p>}
 								{c.kind === 'event' && (
 									<TextArea
 										className={s.notes}
@@ -509,7 +654,8 @@ export default function CaptureSheet({ photo, members, onClose, onAdded }: Props
 						<Button
 							variant="primary"
 
-							disabled={!ready.length || adding}
+							// A card that still needs something holds it up (or is left out, with its ×), so nothing said is lost.
+							disabled={!ready.length || ready.length < (cards?.length ?? 0) || adding}
 							onClick={() => void addAll()}
 						>
 							{adding ? 'Adding…' : 'Add'}
