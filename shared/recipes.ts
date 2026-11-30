@@ -63,10 +63,14 @@ export const ImageUpload = z.strictObject({
 	data: z.string().max(12_000_000),
 });
 
-/** Read pictures or a link into a draft (POST /api/recipes/read). */
+/** The most pasted words read at once (as much as of a web page). */
+export const MAX_RECIPE_TEXT = 60_000;
+
+/** Read pictures, a link or pasted words into a draft (POST /api/recipes/read). */
 export const ReadRecipe = z.union([
 	z.strictObject({ images: z.array(ImageUpload).min(1).max(6) }),
 	z.strictObject({ url: z.url().max(2000) }),
+	z.strictObject({ text: z.string().max(MAX_RECIPE_TEXT).regex(/\S/) }),
 ]);
 
 /** A new recipe (POST /api/recipes): its fields, its pictures, and which one is the cover (index). */

@@ -567,19 +567,14 @@
 	flex-direction: column;
 	gap: var(--space-1);
 }
-.linkRow {
+/* Pasting a recipe or a link: the box, and Read under it. */
+.pasteForm {
 	display: flex;
+	flex-direction: column;
 	gap: var(--space-3);
 }
-.linkRow input {
-	flex: 1;
-	min-width: 0;
-	font: inherit;
-	padding: var(--space-3) var(--space-4);
-	border: 1px solid var(--line);
-	border-radius: var(--radius-sm);
-	background: var(--surface);
-	color: var(--text);
+.pasteForm button {
+	align-self: flex-end;
 }
 
 /* A recipe's pictures being dragged over the page. */
