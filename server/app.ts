@@ -8,6 +8,7 @@ import { registerMembers } from './members.ts';
 import { registerCalendars, type CalendarOptions, type SyncedEdits } from './calendars.ts';
 import { registerPhoneCalendars } from './phoneCalendars.ts';
 import { registerTasks } from './tasks.ts';
+import { registerTaskLists } from './taskLists.ts';
 import { registerRewards } from './rewards.ts';
 import { registerMoments } from './moments.ts';
 import { registerPotty } from './potty.ts';
@@ -118,6 +119,7 @@ export function buildApp(
 	registerPhoneCalendars(app, db);
 
 	registerTasks(app, db);
+	registerTaskLists(app, db);
 	registerRewards(app, db);
 	registerMoments(app, db);
 	registerPotty(app, db);

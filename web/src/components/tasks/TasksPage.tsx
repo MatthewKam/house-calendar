@@ -2,6 +2,8 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { fromDayKey, startOfWeek, longDate } from '../../lib/dates';
 import {
 	useAuthStatus,
+	useTaskListActions,
+	useTaskLists,
 	useTasks,
 	useTasksDone,
 	useDeleteTask,
@@ -100,9 +102,22 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 	// Who's using it: signed in on this device, or whose PIN unlocked it. Their card is the grown-ups' first.
 	const named = grownUps.filter((m) => m.name === signedIn?.unlockedBy);
 	const me = grownUps.find((m) => m.id === signedIn?.memberId) ?? (named.length === 1 ? named[0] : undefined);
-	const cards: Person[] = [...kids, ...(me ? [me] : []), ...grownUps.filter((m) => m !== me)];
-	// The household's are for grown-ups: not on a locked screen.
-	if (!locked && tasks.some((t) => t.household)) cards.push(HOME);
+	// A card for each list someone made. The household's is for grown-ups: not on a locked screen.
+	const listsQuery = useTaskLists();
+	const lists = listsQuery.data ?? [];
+	const listActions = useTaskListActions();
+	const people: Person[] = [
+		...kids,
+		...(me ? [me] : []),
+		...grownUps.filter((m) => m !== me),
+		...(locked ? [] : [HOME]),
+	];
+	const cards = people.filter((p) => lists.includes(p.id));
+	const without = people.filter((p) => !lists.includes(p.id));
+	// + Add list: picking whose; Delete list: whose, asking first.
+	const [addingList, setAddingList] = useState(false);
+	const [listToDelete, setListToDelete] = useState<Person | null>(null);
+	const ownTasks = (p: Person) => tasks.filter((t) => (p.id === HOUSEHOLD ? t.household : t.memberId === p.id)).length;
 	// A household task is being ticked by someone not known yet: who, then go on.
 	const [asking, setAsking] = useState<{ then: (memberId: string) => void } | null>(null);
 	function who(ticked: boolean, then: (memberId: string) => void) {
@@ -132,25 +147,23 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 
 			<div className={s.scroll}>
 				{/* Loading: a card's shape for each kid, not "No tasks yet". */}
-				{tasksQuery.isError ? (
+				{tasksQuery.isError || listsQuery.isError ? (
 					<Problem
 						kind="page"
-						message={loadProblem('tasks', tasksQuery.error)}
-						onRetry={() => void tasksQuery.refetch()}
+						message={loadProblem('tasks', tasksQuery.error ?? listsQuery.error)}
+						onRetry={() => void Promise.all([tasksQuery.refetch(), listsQuery.refetch()])}
 					/>
-				) : tasksQuery.isPending ? (
+				) : tasksQuery.isPending || listsQuery.isPending ? (
 					<Loading label="Loading tasks" className={s.board}>
 						{/* One for each kid, or two while the family is still loading. */}
-						{Array.from({ length: cards.length || 2 }, (_, i) => (
+						{Array.from({ length: kids.length || 2 }, (_, i) => (
 							<Skeleton key={i} height="16rem" />
 						))}
 					</Loading>
 				) : (
 					<>
-						{tasks.length === 0 && (
-							<p className={s.none}>
-								No tasks yet. Add one for anyone and pick the days it's due; it's ticked off here.
-							</p>
+						{cards.length === 0 && (
+							<p className={s.none}>No lists yet. Add one for anyone, with the tasks they tick off.</p>
 						)}
 						<div className={s.board}>
 							{cards.map((kid) => {
@@ -243,19 +256,33 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 														)}
 													</div>
 												)}
+												{editing && (
+													<div className={s.addRow}>
+														<Button variant="danger" size="sm" onClick={() => setListToDelete(kid)}>
+															Delete list
+														</Button>
+													</div>
+												)}
 											</>
 										)}
 									</section>
 								);
 							})}
 						</div>
+						{!locked && without.length > 0 && (
+							<div>
+								<Button icon="+" onClick={() => setAddingList(true)}>
+									Add list
+								</Button>
+							</div>
+						)}
 					</>
 				)}
 			</div>
 
 			{/* Bottom bar: switch on edit mode. */}
 			<div className={s.actions}>
-				{tasks.length > 0 && !locked && (
+				{cards.length > 0 && !locked && (
 					<Button
 						variant={editing ? 'primary' : 'secondary'}
 						aria-pressed={editing}
@@ -266,6 +293,41 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 				)}
 			</div>
 
+			{addingList && (
+				<Sheet label="Add list" onClose={() => setAddingList(false)} className={sheet.confirm}>
+					<h2 className={sheet.heading}>Whose list?</h2>
+					<div className={s.choices}>
+						{without.map((p) => (
+							<PickChip
+								key={p.id}
+								name={p.name}
+								color={p.color}
+								on={false}
+								onClick={() => {
+									listActions.add.mutate(p.id);
+									setAddingList(false);
+								}}
+							/>
+						))}
+					</div>
+				</Sheet>
+			)}
+			{listToDelete && (
+				<ConfirmDialog
+					title={listToDelete.id === HOUSEHOLD ? 'Delete the Household list?' : `Delete ${listToDelete.name}'s list?`}
+					confirmLabel="Delete"
+					onCancel={() => setListToDelete(null)}
+					onConfirm={() => {
+						listActions.remove.mutate(listToDelete.id);
+						setListToDelete(null);
+					}}
+				>
+					{ownTasks(listToDelete) > 0
+						? `Its ${ownTasks(listToDelete) === 1 ? 'task and its' : `${ownTasks(listToDelete)} tasks and their`} history go for good. This can't be undone.`
+						: 'It has no tasks of its own.'}
+					{isKid(listToDelete) && ` ${listToDelete.name}'s stars stay.`}
+				</ConfirmDialog>
+			)}
 			{asking && (
 				<Sheet label="Who did it?" onClose={() => setAsking(null)} className={sheet.confirm}>
 					<h2 className={sheet.heading}>Who did it?</h2>

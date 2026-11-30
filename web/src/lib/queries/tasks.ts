@@ -10,6 +10,34 @@ export function useTasks() {
 	return useQuery({ queryKey: keys.tasks, queryFn: api.tasks });
 }
 
+/** Who has a task list: members' ids, and HOUSEHOLD. */
+export function useTaskLists() {
+	return useQuery({ queryKey: keys.taskLists, queryFn: api.taskLists, refetchInterval: REFRESH_MS });
+}
+
+/** Makes someone's task list, or deletes it with its tasks (their stars stay). */
+export function useTaskListActions() {
+	const qc = useQueryClient();
+	const onSettled = () =>
+		Promise.all([keys.taskLists, keys.tasks, keys.tasksDone].map((queryKey) => qc.invalidateQueries({ queryKey })));
+	return {
+		add: useMutation({
+			mutationFn: api.addTaskList,
+			onMutate: (owner: string) =>
+				showNow(qc, [{ key: keys.taskLists, apply: (l: string[]) => (l.includes(owner) ? l : [...l, owner]) }]),
+			onError: putBack(qc),
+			onSettled,
+		}),
+		remove: useMutation({
+			mutationFn: api.removeTaskList,
+			onMutate: (owner: string) =>
+				showNow(qc, [{ key: keys.taskLists, apply: (l: string[]) => l.filter((o) => o !== owner) }]),
+			onError: putBack(qc),
+			onSettled,
+		}),
+	};
+}
+
 /** Check-offs for the 7 days starting at `weekStart`. Refreshes so other screens' taps show up. */
 /** Ticks for the `days` local days starting at `from` (a week by default, or a whole month). */
 export function useTasksDone(from: Date, days = 7) {
@@ -73,7 +101,8 @@ export function useSaveTask() {
 				},
 			]),
 		onError: putBack(qc),
-		onSettled: () => qc.invalidateQueries({ queryKey: keys.tasks }),
+		// Lists too: giving someone a task makes theirs.
+		onSettled: () => Promise.all([keys.tasks, keys.taskLists].map((queryKey) => qc.invalidateQueries({ queryKey }))),
 	});
 }
 
@@ -122,7 +151,7 @@ export function usePottyActions() {
 	return {
 		setOn: useMutation({
 			mutationFn: ({ memberId, on }: { memberId: string; on: boolean }) => api.setPotty(memberId, on),
-			onSettled,
+			onSettled: () => Promise.all([onSettled(), qc.invalidateQueries({ queryKey: keys.taskLists })]),
 		}),
 		punch: useMutation({
 			mutationFn: api.punch,

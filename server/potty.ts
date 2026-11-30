@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { DB } from './db.ts';
+import { ensureList } from './taskLists.ts';
 import { memberExists, schemaOf } from './schemas.ts';
 import { bucket } from './rewards.ts';
 import { PottyOn, PottyStep, Punch, type PottyChart, type PottyKind, type Punched } from '../shared/potty.ts';
@@ -80,8 +81,11 @@ export function registerPotty(app: FastifyInstance, db: DB) {
 		async (req, reply) => {
 			const { memberId } = req.params;
 			if (!memberExists(db, memberId)) return reply.code(404).send({ error: 'Unknown member' });
-			if (req.body.on) db.prepare('INSERT OR IGNORE INTO potty_kids (member_id) VALUES (?)').run(memberId);
-			else db.prepare('DELETE FROM potty_kids WHERE member_id = ?').run(memberId);
+			if (req.body.on) {
+				db.prepare('INSERT OR IGNORE INTO potty_kids (member_id) VALUES (?)').run(memberId);
+				// The chart is on their card.
+				ensureList(db, memberId);
+			} else db.prepare('DELETE FROM potty_kids WHERE member_id = ?').run(memberId);
 			return reply.code(204).send();
 		},
 	);

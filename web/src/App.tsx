@@ -4,6 +4,7 @@ import { useCalendarView } from './lib/useCalendarView';
 import { useToday } from './lib/useToday';
 import type { CalEvent, Task, TaskInput, EventInput, Scope } from './lib/types';
 import {
+	useTaskLists,
 	useTasks,
 	useTasksDone,
 	useDeleteTask,
@@ -124,7 +125,14 @@ export default function App() {
 	// Today's task progress per person, shown as a fill behind each name in the calendar's filters.
 	const tasks = useTasks().data ?? [];
 	const tasksDone = useTasksDone(startOfWeek(fromDayKey(today))).data ?? [];
-	const progress = taskProgress(tasks, tasksDone, today, members);
+	// A grown-up with no task list has none to do (a task for everyone isn't theirs).
+	const lists = useTaskLists().data ?? [];
+	const progress = taskProgress(
+		tasks,
+		tasksDone,
+		today,
+		members.filter((m) => isKid(m) || lists.includes(m.id)),
+	);
 	const deleteEvent = useDeleteEvent();
 
 	// Confetti and a big Hooray when a kid ticks the last of today's required tasks, or fills a reward jar.

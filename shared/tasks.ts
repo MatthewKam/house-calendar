@@ -84,6 +84,11 @@ export const TaskOrder = z.strictObject({ ids: z.array(z.string()).max(1000) });
 /** Ticking a task off, or un-ticking it, for one person on one day. */
 export const TaskDoneParams = z.object({ id: z.string(), memberId: z.string(), day });
 
+/** The household's task list, where a member's id would be. */
+export const HOUSEHOLD_LIST = 'household';
+/** Who has a task list (GET /api/task-lists): members' ids, and HOUSEHOLD_LIST. */
+export type TaskLists = string[];
+
 export type TaskTime = z.infer<typeof TaskTime>;
 export type TaskCategory = z.infer<typeof TaskCategory>;
 /** A new task with every field there (what the server has once the defaults are filled in). */

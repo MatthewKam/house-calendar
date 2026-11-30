@@ -107,6 +107,7 @@ export const keys = {
 	sync: ['sync'] as const,
 	calendars: ['calendars'] as const,
 	tasks: ['tasks'] as const,
+	taskLists: ['taskLists'] as const,
 	reminders: ['reminders'] as const,
 	tasksDone: ['tasksDone'] as const,
 	tasksRange: (from: Date, days: number) => ['tasksDone', dayKey(from), days] as const,

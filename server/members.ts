@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { DB } from './db.ts';
+import { ensureList } from './taskLists.ts';
 import { applyPeople, forgetMember } from './people.ts';
 import { schemaOf } from './schemas.ts';
 import { localDay, stageOf, type Stage } from './stages.ts';
@@ -122,6 +123,8 @@ export function registerMembers(
 			db.prepare(
 				'UPDATE members SET name = ?, color = ?, sort_order = ?, birthdate = ?, stage = ?, allergies = ? WHERE id = ?',
 			).run(name.trim(), color.toLowerCase(), sortOrder, birthdate, stage, allergies, row.id);
+			// A new kid starts with a task list.
+			if (isKid({ birthdate, stage }) && !isKid(row)) ensureList(db, row.id);
 			if (name.trim() !== row.name) applyPeople(db);
 			return toMember(get(row.id)!, req.raw.viewer?.guardians);
 		},
@@ -197,6 +200,7 @@ export function registerMembers(
 				`DELETE FROM tasks WHERE household = 1 AND once = 1
         AND id IN (SELECT task_id FROM task_done WHERE member_id = ?)`,
 			).run(req.params.id);
+			db.prepare('DELETE FROM task_lists WHERE owner = ?').run(req.params.id);
 			return db.prepare('DELETE FROM members WHERE id = ?').run(req.params.id);
 		})();
 		if (res.changes === 0) return reply.code(404).send({ error: 'Member not found' });

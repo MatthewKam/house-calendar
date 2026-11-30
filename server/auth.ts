@@ -94,6 +94,8 @@ const PARENT_ONLY: [method: string, route: string, when?: (req: Req) => boolean]
 	['PATCH', '/api/tasks/:id'],
 	['DELETE', '/api/tasks/:id'],
 	['PUT', '/api/tasks/order'],
+	['PUT', '/api/task-lists/:owner'],
+	['DELETE', '/api/task-lists/:owner'],
 	['POST', '/api/rewards'],
 	['PATCH', '/api/rewards/:id'],
 	['DELETE', '/api/rewards/:id'],

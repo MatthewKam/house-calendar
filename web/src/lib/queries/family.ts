@@ -85,6 +85,7 @@ function useMemberMutation<T>(fn: (arg: T) => Promise<unknown>, show?: (arg: T, 
 				qc.invalidateQueries({ queryKey: keys.members }),
 				qc.invalidateQueries({ queryKey: keys.events }),
 				qc.invalidateQueries({ queryKey: keys.tasks }),
+				qc.invalidateQueries({ queryKey: keys.taskLists }),
 			]),
 	});
 }

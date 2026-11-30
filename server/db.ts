@@ -1150,6 +1150,18 @@ const migrations: Migration[] = [
     SELECT id FROM members WHERE stage = 'adult'
       OR (stage IS NULL AND (birthdate IS NULL OR birthdate <= date('now', '-18 years'))));
   `,
+	// Who has a task list (taskLists.ts): a member's id, or 'household'. To start: every kid, and whoever has a task
+	// of their own.
+	`
+  CREATE TABLE task_lists (
+    owner      TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  INSERT INTO task_lists (owner) SELECT id FROM members m
+    WHERE (stage IS NOT NULL AND stage != 'adult') OR (stage IS NULL AND birthdate > date('now', '-18 years'))
+      OR EXISTS (SELECT 1 FROM tasks t WHERE t.member_id = m.id);
+  INSERT INTO task_lists (owner) SELECT 'household' WHERE EXISTS (SELECT 1 FROM tasks WHERE household = 1);
+  `,
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */

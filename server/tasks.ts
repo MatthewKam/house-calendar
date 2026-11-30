@@ -3,9 +3,11 @@ import { randomUUID } from 'node:crypto';
 import type { DB } from './db.ts';
 import { memberExists, noneOrMember, schemaOf } from './schemas.ts';
 import { kidIds } from './privacy.ts';
+import { ensureList } from './taskLists.ts';
 import { bucket, coverShortfall } from './rewards.ts';
 import { localDay } from './stages.ts';
 import {
+	HOUSEHOLD_LIST,
 	TaskDoneParams,
 	TaskDoneRange,
 	TaskInput,
@@ -153,6 +155,7 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 				keep ? 1 : 0,
 				household ? 1 : 0,
 			);
+			if (household || memberId) ensureList(db, household ? HOUSEHOLD_LIST : memberId!);
 			reply.code(201);
 			return toTask(get(id)!);
 		},
@@ -212,6 +215,9 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 					household ? 1 : 0,
 					row.id,
 				);
+				// Given to someone (or the household): it's on their list.
+				if (household !== (row.household === 1) || memberId !== row.member_id)
+					if (household || memberId) ensureList(db, household ? HOUSEHOLD_LIST : memberId!);
 				// Moved to one person: other people's ticks no longer belong to this task.
 				if (memberId) db.prepare('DELETE FROM task_done WHERE task_id = ? AND member_id != ?').run(row.id, memberId);
 			})();

@@ -1,4 +1,4 @@
--- A household's database (server/db.ts), at version 79. Written by server/schema.test.ts; don't edit by hand.
+-- A household's database (server/db.ts), at version 80. Written by server/schema.test.ts; don't edit by hand.
 
 CREATE TABLE auth (
     id        INTEGER PRIMARY KEY CHECK (id = 1),
@@ -611,6 +611,11 @@ CREATE TABLE "task_done" (
     day         TEXT NOT NULL,
     done_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), points INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (task_id, member_id, day)
+  );
+
+CREATE TABLE task_lists (
+    owner      TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
   );
 
 CREATE TABLE "tasks" (
