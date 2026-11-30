@@ -4,7 +4,8 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: var(--space-1);
+	/* Between its icon and words. */
+	gap: var(--space-2);
 	padding: 0 var(--space-6);
 	font-weight: var(--weight-semibold);
 	line-height: var(--leading-tight);

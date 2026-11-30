@@ -152,8 +152,8 @@ export default function PlanAhead({
 								</>
 							) : (
 								parent && (
-									<Button variant="quiet" size="sm" onClick={() => onIdeas(t.from)}>
-										✨ Ideas for {t.from}
+									<Button icon="✨" variant="quiet" size="sm" onClick={() => onIdeas(t.from)}>
+										Ideas for {t.from}
 									</Button>
 								)
 							)}
@@ -178,8 +178,8 @@ export default function PlanAhead({
 				<div className={s.sectionHead}>
 					<h2 className={s.weekTitle}>Themed days</h2>
 					{parent && (
-						<Button size="sm" onClick={() => setTheme('new')}>
-							＋ Themed day
+						<Button icon="＋" size="sm" onClick={() => setTheme('new')}>
+							Themed day
 						</Button>
 					)}
 				</div>

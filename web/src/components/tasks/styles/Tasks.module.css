@@ -496,6 +496,10 @@
 	.pageHead {
 		flex-wrap: wrap;
 	}
+	/* Less at its sides, so Caught being good fits beside the date. */
+	.pageHead .headButtons button {
+		padding-inline: var(--space-5);
+	}
 	.board .kid {
 		flex-basis: 100%;
 		max-width: 100%;

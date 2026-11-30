@@ -163,8 +163,8 @@ export default function DishIdeas({
 			</form>
 			{/* Or just one, for the weather. */}
 			<div className={s.surpriseRow}>
-				<Button disabled={busy !== null || !online} onClick={() => void surprise()}>
-					🎲 {pick ? 'Again' : 'Surprise me'}
+				<Button icon="🎲" disabled={busy !== null || !online} onClick={() => void surprise()}>
+					{pick ? 'Again' : 'Surprise me'}
 				</Button>
 				<span className={s.hint}>
 					One pick for today

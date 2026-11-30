@@ -76,8 +76,8 @@ export default function CookNotes({
 			<div className={s.sectionHead}>
 				<h3>Notes from cooking</h3>
 				{parent && writing === null && (
-					<Button size="sm" onClick={() => start(null)}>
-						＋ Add a note
+					<Button icon="＋" size="sm" onClick={() => start(null)}>
+						Add a note
 					</Button>
 				)}
 			</div>
