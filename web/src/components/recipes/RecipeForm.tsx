@@ -149,9 +149,10 @@ export default function RecipeForm({
 					size="sm"
 					className={s.textLink}
 
+					icon="＋"
 					onClick={() => setAhead([...ahead, { what: '', hoursBefore: 12 }])}
 				>
-					＋ Something to do ahead
+					Something to do ahead
 				</Button>
 			</Fieldset>
 			<Field label="Notes">

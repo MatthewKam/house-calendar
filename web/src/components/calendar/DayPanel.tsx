@@ -90,8 +90,8 @@ export default function DayPanel({ day, shown, today, members, onAdd, onOpen, on
 						<DayTimeline day={date} today={today} events={events} members={members} onOpen={(ev) => onOpen(ev, day)} />
 
 						{onAdd && (
-							<Button variant="primary" onClick={() => onAdd(day)}>
-								+ Add event
+							<Button variant="primary" icon="+" onClick={() => onAdd(day)}>
+								Add event
 							</Button>
 						)}
 					</>
