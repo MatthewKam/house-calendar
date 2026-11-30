@@ -184,24 +184,6 @@ export default function RecipesPage({
 			<header className={s.pageHead}>
 				<h1 className={s.pageTitle}>Recipes</h1>
 				<span className={s.headButtons}>
-					{/* Here and not in the list: in reach however far down the list is. */}
-					{tab === 'recipes' && recipes.length > 0 && (
-						<button
-							ref={searchButton}
-							type="button"
-							className={s.searchButton}
-							aria-label="Search recipes"
-							title="Search recipes"
-							aria-expanded={searching}
-							onClick={() => {
-								feel('select');
-								if (searching) closeSearch();
-								else setSearching(true);
-							}}
-						>
-							<SearchIcon />
-						</button>
-					)}
 					{/* Out of ideas: dishes to try (with Claude on the server). */}
 					{parent && reading?.on && <Button onClick={() => setIdeas({ kind: '' })}>✨ Dish ideas</Button>}
 					{parent && !plusInBar && (
@@ -224,30 +206,6 @@ export default function RecipesPage({
 					{ id: 'plan', label: 'Plan ahead' },
 				]}
 			/>
-			{searching && tab === 'recipes' && (
-				<Input
-					type="search"
-					className={s.searchBox}
-					aria-label="Search recipes"
-					placeholder="Search by name, ingredient or tag"
-					value={search}
-					autoFocus
-					enterKeyHint="search"
-					onChange={(e) => {
-						setSearch(e.target.value);
-						// What's found, from the top.
-						scroller.current?.scrollTo({ top: 0 });
-					}}
-					onKeyDown={(e) => {
-						// Enter (the phone keyboard's Search): the keyboard goes, the recipes found stay.
-						if (e.key === 'Enter') e.currentTarget.blur();
-						if (e.key === 'Escape') {
-							closeSearch();
-							searchButton.current?.focus();
-						}
-					}}
-				/>
-			)}
 			{tab === 'plan' ? (
 				<div className={s.scroll}>
 					<PlanAhead
@@ -315,8 +273,23 @@ export default function RecipesPage({
 						</section>
 					)}
 					{recipes.length > 0 && (
-						// Side by side: the time there is, a kind (a meal, a protein, a type), and the family's tags.
+						// Side by side: search, the time there is, a kind (a meal, a protein, a type), and the family's tags.
 						<div className={s.filters}>
+							<button
+								ref={searchButton}
+								type="button"
+								className={s.searchButton}
+								aria-label="Search recipes"
+								title="Search recipes"
+								aria-expanded={searching}
+								onClick={() => {
+									feel('select');
+									if (searching) closeSearch();
+									else setSearching(true);
+								}}
+							>
+								<SearchIcon />
+							</button>
 							<Select
 								aria-label="Time you have"
 								value={time === null ? '' : String(time)}
@@ -381,6 +354,30 @@ export default function RecipesPage({
 									</button>
 								))}
 							</span>
+							{searching && (
+								<Input
+									type="search"
+									className={s.searchBox}
+									aria-label="Search recipes"
+									placeholder="Search by name, ingredient or tag"
+									value={search}
+									autoFocus
+									enterKeyHint="search"
+									onChange={(e) => {
+										setSearch(e.target.value);
+										// What's found, from the top.
+										scroller.current?.scrollTo({ top: 0 });
+									}}
+									onKeyDown={(e) => {
+										// Enter (the phone keyboard's Search): the keyboard goes, the recipes found stay.
+										if (e.key === 'Enter') e.currentTarget.blur();
+										if (e.key === 'Escape') {
+											closeSearch();
+											searchButton.current?.focus();
+										}
+									}}
+								/>
+							)}
 						</div>
 					)}
 					{recipesQuery.isError ? (
