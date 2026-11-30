@@ -86,7 +86,7 @@ type Open =
 	| { kind: 'list'; groceries?: boolean }
 	| { kind: 'good' }
 	/** Say it, or Snap a flyer (with its photo). */
-	| { kind: 'capture'; photo?: File };
+	| { kind: 'capture'; photo?: File; listenNow?: boolean };
 
 /** Each page, as a message names it ("Something went wrong with Tasks"). */
 const PAGE_NAMES: Record<Page, string> = {
@@ -237,7 +237,7 @@ export default function App() {
 	// Picked by pressing and holding Sprig's icon (the iPhone app).
 	const [hot, hotDone] = useHotAction();
 	function runHot(action: HotAction) {
-		if (action === 'say') setOpen({ kind: 'capture' });
+		if (action === 'say') setOpen({ kind: 'capture', listenNow: true });
 		else if (action === 'task') setOpen({ kind: 'task', blank: true });
 		else if (action === 'groceries') setOpen({ kind: 'list', groceries: true });
 		else
@@ -622,7 +622,13 @@ export default function App() {
 					</div>
 				)}
 				{open?.kind === 'capture' && (
-					<CaptureSheet photo={open.photo} members={members} onClose={close} onAdded={(text) => setToast({ text })} />
+					<CaptureSheet
+						photo={open.photo}
+						listenNow={open.listenNow}
+						members={members}
+						onClose={close}
+						onAdded={(text) => setToast({ text })}
+					/>
 				)}
 			</ErrorBoundary>
 

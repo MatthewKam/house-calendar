@@ -282,3 +282,35 @@ export async function takePicture(): Promise<File | null> {
 	if (!jpeg) return null;
 	return new File([Uint8Array.from(atob(jpeg), (c) => c.charCodeAt(0))], 'flyer.jpg', { type: 'image/jpeg' });
 }
+
+// Listening with Apple's speech recognition (ios/App/App/Speech.swift, used by lib/speech.ts). Nothing in an
+// app built before this, or on the website.
+interface SpeechEvents {
+	listening: { id: number };
+	heard: { id: number; text: string; pause: boolean };
+	ended: { id: number; why: string };
+}
+const Speech = registerPlugin<{
+	start(o: { id: number; language: string }): Promise<void>;
+	stop(o: { id: number }): Promise<void>;
+	cancel(o: { id: number }): Promise<void>;
+	addListener<E extends keyof SpeechEvents>(
+		event: E,
+		heard: (e: SpeechEvents[E]) => void,
+	): Promise<{ remove(): Promise<void> }>;
+}>('Speech');
+export const appHasSpeech = () => isApp && Capacitor.isPluginAvailable('Speech');
+export const appSpeech = {
+	start: (id: number, language: string) => Speech.start({ id, language }),
+	stop: (id: number) => void Speech.stop({ id }).catch(() => {}),
+	cancel: (id: number) => void Speech.cancel({ id }).catch(() => {}),
+	/** Returns how to stop hearing. */
+	hear(on: { [E in keyof SpeechEvents]: (e: SpeechEvents[E]) => void }) {
+		const all = [
+			Speech.addListener('listening', on.listening),
+			Speech.addListener('heard', on.heard),
+			Speech.addListener('ended', on.ended),
+		];
+		return () => all.forEach((l) => void l.then((x) => x.remove()).catch(() => {}));
+	},
+};
