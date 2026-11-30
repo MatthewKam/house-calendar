@@ -67,6 +67,13 @@ export const ListIcon = () => (
 );
 
 /** Rows: a small picture on the left, words on the right. */
+export const SearchIcon = () => (
+	<svg {...svg}>
+		<circle cx="10.5" cy="10.5" r="6" />
+		<path d="M15 15l5 5" />
+	</svg>
+);
+
 export const RowsIcon = () => (
 	<svg {...svg}>
 		<rect x="4" y="4.5" width="6" height="6" rx="1.2" />

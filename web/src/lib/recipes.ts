@@ -13,6 +13,32 @@ const FRACTIONS: [number, string][] = [
 	[3 / 4, '¾'],
 ];
 
+/** For searching: lower case, without accents (jalapeño is found by jalapeno). */
+const plain = (words: string) => words.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/**
+ * Whether a search finds the recipe: each word typed is in its name, ingredients, meal, protein, vegetables,
+ * type or tags. Nothing typed finds them all.
+ */
+export function matchesSearch(
+	r: Pick<Recipe, 'title' | 'ingredients' | 'meal' | 'proteins' | 'vegetables' | 'types' | 'tags'>,
+	search: string,
+) {
+	const all = [
+		r.title,
+		...r.ingredients.map((i) => i.item),
+		r.meal,
+		...r.proteins,
+		...r.vegetables,
+		...r.types,
+		...r.tags,
+	];
+	const text = plain(all.join('\n'));
+	return plain(search)
+		.split(/\s+/)
+		.every((word) => text.includes(word));
+}
+
 /**
  * The recipe as text, to send (the phone's own share sheet) or save (a read-only link's Save as text):
  * name, time, ingredients, steps, notes and where it's from.
