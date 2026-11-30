@@ -51,7 +51,14 @@ enum PhoneReminderSync {
     /// Ticked reminders are sent this long (shared/reminderLinks.ts).
     private static let tickedDays = 60
     private static let turns = ReminderTurns()
-    static let synced = Notification.Name("sprigRemindersSynced")
+    /// How a sync is going, for the page: "syncing", then "synced" or "failed", and which lists.
+    static let progress = Notification.Name("sprigRemindersProgress")
+
+    private static func tell(_ event: String, _ lists: [String], why: String? = nil) {
+        var data: [String: Any] = ["event": event, "lists": lists]
+        if let why { data["why"] = why }
+        DispatchQueue.main.async { NotificationCenter.default.post(name: progress, object: nil, userInfo: data) }
+    }
 
     fileprivate static var setup: ReminderSetup? {
         get { UserDefaults.standard.data(forKey: setupKey).flatMap { try? JSONDecoder().decode(ReminderSetup.self, from: $0) } }
@@ -92,20 +99,34 @@ enum PhoneReminderSync {
     }
 
     private static func sendNow() async throws {
-        guard active, token != nil else { throw SyncError.notSetUp }
+        guard active, token != nil, let setup else { throw SyncError.notSetUp }
+        let all = Array(setup.links.keys)
+        tell("syncing", all)
+        do {
+            let lost = try await syncAll()
+            tell("synced", all.filter { !lost.contains($0) })
+            if !lost.isEmpty { tell("failed", lost, why: "The list couldn't be read in Reminders.") }
+        } catch {
+            tell("failed", all, why: error.localizedDescription)
+            throw error
+        }
+    }
+
+    /// Returns the lists that couldn't be read.
+    private static func syncAll() async throws -> [String] {
         // What was saved last time but never reached Sprig goes first, or Sprig would hand it out again.
         try await report()
         // A store of its own, so it reads Reminders as it is now.
         let store = EKEventStore()
-        let edits = try await sendLists(store)
+        let (edits, lost) = try await sendLists(store)
         if !edits.isEmpty {
             for edit in edits { saveEdit(edit, in: store) }
             try await report()
         }
-        DispatchQueue.main.async { NotificationCenter.default.post(name: synced, object: nil) }
+        return lost
     }
 
-    private static func sendLists(_ store: EKEventStore) async throws -> [[String: Any]] {
+    private static func sendLists(_ store: EKEventStore) async throws -> (edits: [[String: Any]], lost: [String]) {
         guard let setup else { throw SyncError.notSetUp }
         var lists: [[String: Any]] = [], lost: [[String: Any]] = []
         for (listId, calendarId) in setup.links {
@@ -150,7 +171,7 @@ enum PhoneReminderSync {
             next.links = now.links.filter { kept.contains($0.key) || setup.links[$0.key] != $0.value }
             if next.links != now.links { self.setup = next }
         }
-        return answer["edits"] as? [[String: Any]] ?? []
+        return (answer["edits"] as? [[String: Any]] ?? [], lost.compactMap { $0["listId"] as? String })
     }
 
     /// nil from EventKit is a failure, not an empty list.
@@ -364,10 +385,12 @@ public class PhoneRemindersPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
     private var listening: NSObjectProtocol?
 
-    /// The page is told after each sync ("synced"), so it can show what came.
+    /// The page is told as each sync goes, so it can say so and show what came.
     override public func load() {
-        listening = NotificationCenter.default.addObserver(forName: PhoneReminderSync.synced, object: nil, queue: .main) {
-            [weak self] _ in self?.notifyListeners("synced", data: [:])
+        listening = NotificationCenter.default.addObserver(forName: PhoneReminderSync.progress, object: nil, queue: .main) {
+            [weak self] note in
+            guard let info = note.userInfo, let event = info["event"] as? String else { return }
+            self?.notifyListeners(event, data: ["lists": info["lists"] ?? [], "why": info["why"] ?? ""])
         }
     }
 

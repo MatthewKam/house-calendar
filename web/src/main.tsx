@@ -11,7 +11,7 @@ import { keys, LISTS, REMINDER_LINKS } from './lib/queries';
 import { api, problemText } from './lib/api';
 import {
 	isApp,
-	onRemindersSynced,
+	followReminders,
 	linksInSheet,
 	openTappedAlerts,
 	loadSession,
@@ -75,12 +75,12 @@ const sendFromPhone = () => {
 	void syncPhoneCalendars().catch(() => {});
 	void syncPhoneReminders().catch(() => {});
 };
-sendFromPhone();
 // What came from Reminders shows straight away.
-onRemindersSynced(() => {
+followReminders(() => {
 	void queryClient.invalidateQueries({ queryKey: LISTS });
 	void queryClient.invalidateQueries({ queryKey: REMINDER_LINKS });
 });
+sendFromPhone();
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sendFromPhone());
 
 // A Cooking together link from before the codes (server/cook.ts): it goes on to the recipe's read-only link.

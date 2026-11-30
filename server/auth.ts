@@ -134,6 +134,7 @@ const PARENT_ONLY: [method: string, route: string, when?: (req: Req) => boolean]
 		'/api/lists/items/:id',
 		(req) => req.raw.viewer?.role === 'kid' && Object.keys(req.body ?? {}).some((k) => k !== 'done'),
 	],
+	['DELETE', '/api/reminders/lists/:title'],
 	// Sprig's own lists: making, renaming and deleting one is a parent's.
 	['POST', '/api/lists'],
 	['PATCH', '/api/lists/:id'],

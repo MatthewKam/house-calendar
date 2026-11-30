@@ -307,6 +307,21 @@ export function registerReminders(app: FastifyInstance, db: DB, token: string | 
 		},
 	);
 
+	// Takes a list (and changes to it still waiting) off Sprig; Reminders keeps it. One a Shortcut or Mac still
+	// sends comes back with its next send.
+	app.delete<{ Params: { title: string } }>('/api/reminders/lists/:title', async (req, reply) => {
+		const title = norm(req.params.title);
+		if (!wallLists(db).some((l) => same(l.title, title))) return reply.code(404).send({ error: 'List not found' });
+		db.transaction(() => {
+			for (const table of ['reminder_items', 'reminder_devices', 'reminder_outbox']) {
+				const rows = db.prepare(`SELECT rowid AS row, list FROM ${table}`).all() as { row: number; list: string }[];
+				const del = db.prepare(`DELETE FROM ${table} WHERE rowid = ?`);
+				for (const r of rows) if (same(r.list, title)) del.run(r.row);
+			}
+		})();
+		return { lists: wallLists(db) };
+	});
+
 	// ---- Phones (the Shortcut) ----------------------------------------------------
 	const phoneOnly = async (req: FastifyRequest, reply: import('fastify').FastifyReply) => {
 		if (!token) return reply.code(503).send({ error: 'Set REMINDERS_TOKEN in .env to turn on Reminders sync' });

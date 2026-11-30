@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import {
@@ -14,6 +14,7 @@ import {
 } from '../../lib/native';
 import { LISTS, REMINDER_LINKS, useAuthStatus, useReminderLinks } from '../../lib/queries';
 import { ago } from '../../lib/dates';
+import { failed, syncing, useSyncStatus } from '../../lib/remindersStatus';
 import { firstName } from '../../lib/people';
 import type { ReminderLink } from '../../lib/types';
 import Sheet from '../ui/Sheet';
@@ -57,7 +58,7 @@ export function RemindersRow({ listId, onOpen }: { listId: string; onOpen: () =>
 			}
 			trailing={
 				<Button size="sm" onClick={onOpen}>
-					{link ? 'Open' : 'Set up'}
+					{link ? 'Manage' : 'Set up'}
 				</Button>
 			}
 		/>
@@ -69,7 +70,7 @@ export default function RemindersSheet({
 	list,
 	onClose,
 }: {
-	list: { id: string; title: string };
+	list: { id: string; title: string; open: number };
 	onClose: () => void;
 }) {
 	const link = useReminderLinks().data?.find((l) => l.listId === list.id);
@@ -79,7 +80,7 @@ export default function RemindersSheet({
 				<h2 className={sheet.heading}>{list.title} and Reminders</h2>
 				<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
 			</header>
-			{link ? <Linked link={link} onClose={onClose} /> : <NotLinked list={list} />}
+			{link ? <Linked link={link} open={list.open} onClose={onClose} /> : <NotLinked list={list} />}
 		</Sheet>
 	);
 }
@@ -111,6 +112,7 @@ const NEW = '';
 function NotLinked({ list }: { list: { id: string; title: string } }) {
 	const me = useAuthStatus().data;
 	const taken = new Set((useReminderLinks().data ?? []).map((l) => l.calendarId));
+	const qc = useQueryClient();
 	const { busy, error, run } = useRun();
 	const [denied, setDenied] = useState(false);
 	const [choices, setChoices] = useState<RemindersChoice[] | null>(null);
@@ -136,13 +138,19 @@ function NotLinked({ list }: { list: { id: string; title: string } }) {
 			}
 			const who = me?.signedIn && me.me ? `${firstName(me.me.name)}'s ` : '';
 			const here = await remindersHere();
-			await api.linkReminders(list.id, {
+			const linked = await api.linkReminders(list.id, {
 				phone: here,
 				phoneName: `${who}${phone}`,
 				calendarId: to.id,
 				calendarName: to.name,
 			});
-			await linkReminders(here, list.id, to.id);
+			// The sheet turns to the link, which says how its first sync goes.
+			syncing([list.id], true);
+			qc.setQueryData<ReminderLink[]>(REMINDER_LINKS, (all = []) => [
+				...all.filter((l) => l.listId !== list.id),
+				linked,
+			]);
+			await linkReminders(here, list.id, to.id).catch((e: Error) => failed([list.id], e.message));
 		});
 
 	if (denied)
@@ -205,18 +213,47 @@ function NotLinked({ list }: { list: { id: string; title: string } }) {
 	);
 }
 
-function Linked({ link, onClose }: { link: ReminderLink; onClose: () => void }) {
+/** What a sync is doing: a turning ring while it goes, then ✓. */
+export function SyncLine({ status, done = 'Synced' }: { status: 'syncing' | 'done'; done?: string }) {
+	return (
+		<span className={s.syncLine} role="status">
+			<span className={status === 'syncing' ? s.syncRing : s.syncTick} aria-hidden="true">
+				{status === 'done' && '✓'}
+			</span>
+			{status === 'syncing' ? 'Syncing…' : done}
+		</span>
+	);
+}
+
+function Linked({ link, open, onClose }: { link: ReminderLink; open: number; onClose: () => void }) {
 	const { busy, error, run } = useRun();
 	const me = useAuthStatus().data;
 	const [stopping, setStopping] = useState(false);
+	const status = useSyncStatus(link.listId);
+	const going = status?.at === 'syncing';
+	// A sync finished while this is open: said until it's closed, or the next one.
+	const [finished, setFinished] = useState(false);
+	const at = status?.at;
+	useEffect(() => {
+		if (at) setFinished(at === 'done');
+	}, [at]);
 	const problem = linkProblem(link);
 	const mine = isApp && me?.signedIn && me.memberId === link.memberId;
 	return (
 		<>
 			<p className={sheet.body}>
 				Syncs with “{link.calendarName}” in Reminders on {link.phoneName}.{' '}
-				{link.lastSync ? `Last synced ${ago(link.lastSync)}.` : 'Not synced yet.'}
+				{!going && !finished && (link.lastSync ? `Last synced ${ago(link.lastSync)}.` : 'Not synced yet.')}
 			</p>
+			{(going || finished) && (
+				<p className={sheet.body}>
+					<SyncLine
+						status={going ? 'syncing' : 'done'}
+						done={`All synced: ${open} open ${open === 1 ? 'item' : 'items'} on both lists.`}
+					/>
+				</p>
+			)}
+			{status?.at === 'failed' && !problem && <p className={s.error}>Couldn't sync. {status.why}</p>}
 			{problem && <p className={s.error}>{problem}</p>}
 			<p className={s.pickNote}>
 				Changes here reach Reminders usually within a minute, when iOS allows. Changes in Reminders come when Sprig is
@@ -242,8 +279,18 @@ function Linked({ link, onClose }: { link: ReminderLink; onClose: () => void }) 
 				</Button>
 				<span className={sheet.spacer} />
 				{mine && (
-					<Button variant="primary" disabled={busy} onClick={() => void run(syncPhoneReminders)}>
-						{busy ? 'Syncing…' : 'Sync now'}
+					<Button
+						variant="primary"
+						disabled={busy || going}
+						onClick={() =>
+							void run(async () => {
+								syncing([link.listId], true);
+								// What went wrong is said by the status.
+								await syncPhoneReminders().catch((e: Error) => failed([link.listId], e.message));
+							})
+						}
+					>
+						{going ? 'Syncing…' : 'Sync now'}
 					</Button>
 				)}
 			</div>
