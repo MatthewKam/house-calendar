@@ -440,7 +440,7 @@ export default function CaptureSheet({ photo, listenNow, members, onClose, onAdd
 						{canListen() && (
 							<button
 								type="button"
-								className={`${s.mic} ${listening ? s.listening : ''}`}
+								className={`${s.mic} ${mic === 'on' ? s.listening : ''}`}
 								onClick={talk}
 								aria-label={listening ? 'Stop listening' : 'Tap to talk'}
 								aria-pressed={listening}

@@ -78,7 +78,7 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    private func listen(_ id: Int, _ language: String) {
+    private func listen(_ id: Int, _ language: String, onDevice: Bool = true) {
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)) ?? SFSpeechRecognizer() else {
             return end("unavailable")
         }
@@ -86,7 +86,8 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.taskHint = .dictation
-        request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+        let here = onDevice && recognizer.supportsOnDeviceRecognition
+        request.requiresOnDeviceRecognition = here
         if #available(iOS 16, *) { request.addsPunctuation = true }
 
         let engine = AVAudioEngine()
@@ -110,10 +111,12 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         self.recognizer = recognizer
         self.request = request
+        var heard = false
         task = recognizer.recognitionTask(with: request) { result, error in
             DispatchQueue.main.async {
                 guard self.id == id else { return }
                 if let result {
+                    heard = true
                     // After a pause, on-device recognition starts its text again from nothing; the page joins them.
                     self.notifyListeners("heard", data: [
                         "id": id,
@@ -122,7 +125,17 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
                     ])
                     if result.isFinal { return self.end("stopped") }
                 }
-                if let error { self.end(self.stopping ? "stopped" : Self.why(error as NSError)) }
+                guard let error = error as NSError? else { return }
+                if self.stopping { return self.end("stopped") }
+                let why = Self.why(error)
+                NSLog("Sprig's listening ended: %@ %ld", error.domain, error.code)
+                // The device can do the language but doesn't have it yet (not downloaded, say): Apple's own, once.
+                if why == "unavailable", here, !heard {
+                    self.quiet()
+                    self.task = nil
+                    return self.listen(id, language, onDevice: false)
+                }
+                self.end(why)
             }
         }
         notifyListeners("listening", data: ["id": id])
