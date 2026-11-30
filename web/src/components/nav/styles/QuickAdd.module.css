@@ -119,8 +119,6 @@
 		bottom: 0;
 		display: grid;
 		grid-template-columns: repeat(2, auto);
-		/* From the bottom, so More actions adds rows above and the ones there stay put. */
-		align-content: end;
-		padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+		align-content: center;
 	}
 }
