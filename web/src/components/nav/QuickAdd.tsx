@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { quickMenu, type QuickKind } from '../../lib/quickMenu';
 import s from './styles/QuickAdd.module.css';
 
-type QuickKind = 'event' | 'list' | 'good' | 'task' | 'recipe' | 'photo' | 'snap' | 'say';
 /** The ones that open the phone's picker (Snap: the camera) and get what was picked. */
 type Picking = 'photo' | 'snap';
 
@@ -79,10 +79,17 @@ const LOOK: Record<QuickKind, { label: string; icon: ReactNode; tint: string; in
 
 /**
  * Phones: the round + in the middle of the bottom bar. Tapped, it turns into an ✕ and the actions rise
- * above it as a stack, the first at the top.
+ * above it as a stack: the page's own action (`first`) nearest the thumb, Say it and Snap over it, and
+ * More actions, which shows the others in its place. With no `first`, all of them, the first at the top.
  */
-export default function QuickAdd({ actions }: { actions: QuickAction[] }) {
+export default function QuickAdd({ actions, first }: { actions: QuickAction[]; first?: QuickKind }) {
 	const [open, setOpen] = useState(false);
+	const [more, setMore] = useState(false);
+	const byKeyboard = useRef(false);
+	const lastOfRest = useRef<HTMLButtonElement>(null);
+	const { rest, short } = quickMenu(actions, first);
+	const shown = more ? [...rest, ...short] : short;
+	const hasMore = rest.length > 0 && !more;
 	const pickers = { photo: useRef<HTMLInputElement>(null), snap: useRef<HTMLInputElement>(null) };
 
 	useEffect(() => {
@@ -91,6 +98,16 @@ export default function QuickAdd({ actions }: { actions: QuickAction[] }) {
 		window.addEventListener('keydown', onKey);
 		return () => window.removeEventListener('keydown', onKey);
 	}, [open]);
+
+	// Closed, it goes back to the short menu.
+	useEffect(() => {
+		if (!open) setMore(false);
+	}, [open]);
+
+	// More actions goes as it's picked: from a keyboard, the action that takes its place gets the focus.
+	useEffect(() => {
+		if (more && byKeyboard.current) lastOfRest.current?.focus({ preventScroll: true });
+	}, [more]);
 
 	function pick(a: QuickAction) {
 		setOpen(false);
@@ -134,16 +151,35 @@ export default function QuickAdd({ actions }: { actions: QuickAction[] }) {
 				<>
 					<div className={s.scrim} onClick={() => setOpen(false)} role="presentation" />
 					<div className={s.stack} role="menu" aria-label="Add">
-						{actions.map((a, i) => {
+						{hasMore && (
+							<button
+								role="menuitem"
+								className={s.action}
+								onClick={(e) => {
+									byKeyboard.current = e.detail === 0;
+									setMore(true);
+								}}
+								style={{ animationDelay: `${short.length * 25}ms` }}
+							>
+								<span className={s.icon} style={{ '--tint': '#eef0f3', '--ink': '#3c4450' } as CSSProperties}>
+									<svg viewBox="0 0 24 24" aria-hidden="true">
+										<path d="M6 14.5l6-6 6 6" />
+									</svg>
+								</span>
+								More actions
+							</button>
+						)}
+						{shown.map((a, i) => {
 							const look = LOOK[a.kind];
 							return (
 								<button
 									key={a.kind}
+									ref={more && i === rest.length - 1 ? lastOfRest : undefined}
 									role="menuitem"
 									className={s.action}
 									onClick={() => pick(a)}
 									// From the bottom up, nearest the + first.
-									style={{ animationDelay: `${(actions.length - 1 - i) * 25}ms` }}
+									style={{ animationDelay: `${(shown.length - 1 - i) * 25}ms` }}
 								>
 									<span
 										className={`${s.icon} ${look.ink === 'var(--on-accent)' ? s.solid : ''}`}
