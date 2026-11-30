@@ -152,7 +152,9 @@ time.
   date, the family's names and the list names, never anything from the calendar. A flyer's events get its other
   details (what to bring, cost, how to RSVP) as notes, and the photo is kept with them: open the event to see it
   (it stays out of the album, and goes once its events are deleted). Talking uses
-  the browser's speech recognition where there is one; elsewhere, type or use the keyboard's 🎤.
+  Apple's speech recognition in the iPhone app (`ios/App/App/Speech.swift`, on the device when it can; from the icon's
+  Say it, it starts listening as it opens), or the browser's where there is one (`web/src/lib/speech.ts`); elsewhere,
+  type or use the keyboard's 🎤. Sprig gets only the words.
 - **Add:** the round **+** at the bottom right of the calendar (it starts on the day open in the day panel, else today),
   or tap a day, then **+ Add event** in the day panel.
 - **Notes:** events kept in Sprig have a Notes box (iCloud and Google events don't, yet).
@@ -527,6 +529,9 @@ rather than a cookie (`web/src/lib/native.ts`); pictures carry a media key that 
   Face ID (or Touch ID), tied to the faces enrolled now and kept on this device only. Leaving kid mode, stars in jars
   and unlocking then ask for Face ID and send that PIN; the server still checks it, and a PIN it turns down is
   forgotten. Never offered on a kid's device or the wall.
+- **Hot actions** (`ios/App/App/HotActions.swift`, `web/src/lib/useHotAction.ts`): pressing and holding Sprig's icon
+  offers Say it, Snap a flyer, Add a task and Add to Groceries (listed in `Info.plist`). What's picked waits in the app
+  until the page has loaded. A locked device asks for the PIN first (not for Groceries); a kid's screen does nothing.
 - The icon and launch screen come from `web/public/icon.svg` and `wordmark.svg`; the camera, microphone, speech and
   location messages iPhone shows are in `ios/App/App/Info.plist`.
 

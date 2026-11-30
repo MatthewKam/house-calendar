@@ -6,6 +6,8 @@ import { textOn, UNASSIGNED } from '../../lib/color';
 import { addDays, dayKey, fromDayKey, hhmm, toInstant } from '../../lib/dates';
 import { isDay } from '../../lib/lists';
 import { flyerImage, uploadFlyer } from '../../lib/photos';
+import { isApp } from '../../lib/native';
+import { canListen, endedText, listen, listensByItself, type Listening } from '../../lib/speech';
 import { useAuthStatus, useLists } from '../../lib/queries';
 import { HOUSEHOLD, TIMES, type TaskKind } from '../../lib/tasks';
 import { Chip } from '../ui/Chip';
@@ -192,22 +194,8 @@ async function addCard(
 	}
 }
 
-/** The browser's speech recognition, where there is one (Chrome, Safari). */
-type Recognition = {
-	continuous: boolean;
-	interimResults: boolean;
-	lang: string;
-	onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
-	onend: (() => void) | null;
-	onerror: (() => void) | null;
-	start(): void;
-	stop(): void;
-	abort(): void;
-};
-const Speech =
-	(window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition })
-		.SpeechRecognition ??
-	(window as unknown as { webkitSpeechRecognition?: new () => Recognition }).webkitSpeechRecognition;
+/** The most Say it takes (shared/capture.ts). */
+const MOST = 2000;
 
 const MicIcon = () => (
 	<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -234,6 +222,8 @@ type Person = Pick<Member, 'id' | 'name' | 'color'>;
 interface Props {
 	/** A flyer's photo to read; without it, Say it. */
 	photo?: File;
+	/** Say it: start listening as it opens, where that's allowed (the iPhone app). */
+	listenNow?: boolean;
 	members: Member[];
 	onClose: () => void;
 	/** After adding: what to tell them. */
@@ -244,7 +234,7 @@ interface Props {
  * Say it (talk, or type) or Snap a flyer: Sprig works out what to add, then shows each as a card to
  * change or leave out. Nothing is added until Add.
  */
-export default function CaptureSheet({ photo, members, onClose, onAdded }: Props) {
+export default function CaptureSheet({ photo, listenNow, members, onClose, onAdded }: Props) {
 	const qc = useQueryClient();
 	const lists = useLists().data ?? [];
 	const kids = members.filter(isKid);
@@ -275,13 +265,16 @@ export default function CaptureSheet({ photo, members, onClose, onAdded }: Props
 		});
 	}
 	const [text, setText] = useState('');
-	const [listening, setListening] = useState(false);
+	const [mic, setMic] = useState<'off' | 'starting' | 'on'>('off');
+	const listening = mic !== 'off';
+	// Why it stopped listening, when that's worth saying.
+	const [said, setSaid] = useState<string | null>(null);
 	const [working, setWorking] = useState(!!photo);
 	const [error, setError] = useState<string | null>(null);
 	const online = useOnline();
 	const [cards, setCards] = useState<Card[] | null>(null);
 	const [adding, setAdding] = useState(false);
-	const rec = useRef<Recognition | null>(null);
+	const rec = useRef<Listening | null>(null);
 	// The flyer's photo, uploaded once for all its events (and kept if one fails, for trying again).
 	const flyerId = useRef<Promise<string> | null>(null);
 	// Made here rather than in a memo, so a remount (React's dev mode) never keeps a revoked one.
@@ -334,26 +327,36 @@ export default function CaptureSheet({ photo, members, onClose, onAdded }: Props
 		};
 	}, [photo]);
 
-	useEffect(() => () => rec.current?.abort(), []);
-
-	function listen() {
-		if (!Speech) return;
-		if (listening) {
-			rec.current?.stop();
-			return;
-		}
-		const r = new Speech();
-		r.continuous = true;
-		r.interimResults = true;
-		r.lang = navigator.language;
+	function talk() {
+		if (rec.current) return rec.current.stop();
 		const before = text ? `${text.trim()} ` : '';
-		r.onresult = (e) => setText(before + Array.from(e.results, (x) => x[0].transcript).join(''));
-		r.onend = () => setListening(false);
-		r.onerror = () => setListening(false);
-		rec.current = r;
-		r.start();
-		setListening(true);
+		let heard = false;
+		setMic('starting');
+		setSaid(null);
+		rec.current = listen({
+			onListening: () => setMic('on'),
+			onText: (words) => {
+				heard ||= !!words.trim();
+				setText(before + words);
+			},
+			onEnd: (why) => {
+				rec.current = null;
+				setMic('off');
+				setSaid(endedText(why, heard, isApp));
+			},
+		});
 	}
+	function hush() {
+		rec.current?.cancel();
+		rec.current = null;
+		setMic('off');
+	}
+	// Opened by a hot action (the icon): straight to listening, and let go of the microphone on closing.
+	useEffect(() => {
+		if (listenNow && listensByItself()) talk();
+		return hush;
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
 
 	const set = (id: number, patch: Partial<Card>) =>
 		setCards((cs) => cs?.map((c) => (c.id === id ? { ...c, ...patch } : c)) ?? null);
@@ -430,15 +433,15 @@ export default function CaptureSheet({ photo, members, onClose, onAdded }: Props
 						className={s.say}
 						onSubmit={(e) => {
 							e.preventDefault();
-							rec.current?.stop();
+							hush();
 							if (text.trim()) void understand({ text, tasks: true });
 						}}
 					>
-						{Speech && (
+						{canListen() && (
 							<button
 								type="button"
-								className={`${s.mic} ${listening ? s.listening : ''}`}
-								onClick={listen}
+								className={`${s.mic} ${mic === 'on' ? s.listening : ''}`}
+								onClick={talk}
 								aria-label={listening ? 'Stop listening' : 'Tap to talk'}
 								aria-pressed={listening}
 							>
@@ -446,26 +449,40 @@ export default function CaptureSheet({ photo, members, onClose, onAdded }: Props
 							</button>
 						)}
 						<p className={s.hint}>
-							{listening
-								? "Listening… tap again when you're done."
-								: Speech
-									? 'Tap to talk, or type.'
-									: 'Type, or use the 🎤 on your keyboard.'}
+							{mic === 'starting'
+								? 'Getting ready to listen…'
+								: listening
+									? "Listening… tap again when you're done."
+									: canListen()
+										? 'Tap to talk, or type.'
+										: 'Type, or use the 🎤 on your keyboard.'}
 						</p>
+						{said && (
+							<p className={s.error} role="status">
+								{said}
+							</p>
+						)}
 						<TextArea
 							className={s.text}
 							value={text}
 							onChange={(e) => setText(e.target.value)}
 							rows={3}
-							maxLength={2000}
+							maxLength={MOST}
 							placeholder={
 								'"Remind me to call the dentist Friday at 10"\n"Add milk and eggs to Groceries"\n"I need to fix the gate"'
 							}
 							aria-label="What to add"
 						/>
+						{text.length > MOST && (
+							<p className={s.error}>That's more than Sprig can take at once. Shorten it, or say it in two goes.</p>
+						)}
 						<div className={sheet.actions}>
 							<span className={sheet.spacer} />
-							<Button variant="primary" type="submit" disabled={!text.trim() || working || !online}>
+							<Button
+								variant="primary"
+								type="submit"
+								disabled={!text.trim() || text.length > MOST || working || !online}
+							>
 								{working ? 'Working it out…' : 'Go'}
 							</Button>
 						</div>

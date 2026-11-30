@@ -43,7 +43,7 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Sprig uses the microphone when you tell it something with Say it, or record an animal noise for the learning games.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Sprig turns what you say into text for Say it.</string>
+	<string>Sprig turns what you say into text for Say it, on your device when it can. Sprig never gets the sound.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -63,6 +63,41 @@
 			</array>
 		</dict>
 	</dict>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.sprigfamily.app.say</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Say it</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>mic</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.sprigfamily.app.snap</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Snap a flyer</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>camera</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.sprigfamily.app.task</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Add a task</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>checklist</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.sprigfamily.app.groceries</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Add to Groceries</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>cart</string>
+		</dict>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

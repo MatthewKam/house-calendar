@@ -250,3 +250,67 @@ export function keepAppAwake(heard: (status: AppWakeStatus) => void, failed: (wh
 }
 // The page loaded again (the app itself still running) starts without the hold the last one had.
 if (appKeepsAwake()) KeepAwake.set({ on: false }).catch(() => {});
+
+// Straight into one thing from outside the app: pressing and holding Sprig's icon (ios/App/App/HotActions.swift,
+// useHotAction.ts). Nothing in an app built before this, or on the website.
+const HotActions = registerPlugin<{
+	take(): Promise<{ action?: string } | undefined>;
+	camera(): Promise<{ jpeg?: string } | undefined>;
+	addListener(event: 'picked', heard: () => void): Promise<{ remove(): Promise<void> }>;
+}>('HotActions');
+const hasHotActions = () => isApp && Capacitor.isPluginAvailable('HotActions');
+/** Hears each action picked, from one that started the app on. Returns how to stop listening. */
+export function onHotAction(heard: (action: string) => void) {
+	if (!hasHotActions()) return () => {};
+	let stopped = false;
+	const take = () =>
+		void HotActions.take().then(
+			(r) => r?.action && !stopped && heard(r.action),
+			() => {},
+		);
+	const listening = HotActions.addListener('picked', take);
+	// Listening first, so one picked meanwhile isn't missed.
+	void listening.then(() => !stopped && take()).catch(() => {});
+	return () => {
+		stopped = true;
+		listening.then((l) => l.remove()).catch(() => {});
+	};
+}
+/** A picture from the app's camera, or null when it's closed. Throws with code 'denied' or 'unavailable'. */
+export async function takePicture(): Promise<File | null> {
+	const jpeg = (await HotActions.camera())?.jpeg;
+	if (!jpeg) return null;
+	return new File([Uint8Array.from(atob(jpeg), (c) => c.charCodeAt(0))], 'flyer.jpg', { type: 'image/jpeg' });
+}
+
+// Listening with Apple's speech recognition (ios/App/App/Speech.swift, used by lib/speech.ts). Nothing in an
+// app built before this, or on the website.
+interface SpeechEvents {
+	listening: { id: number };
+	heard: { id: number; text: string; pause: boolean };
+	ended: { id: number; why: string };
+}
+const Speech = registerPlugin<{
+	start(o: { id: number; language: string }): Promise<void>;
+	stop(o: { id: number }): Promise<void>;
+	cancel(o: { id: number }): Promise<void>;
+	addListener<E extends keyof SpeechEvents>(
+		event: E,
+		heard: (e: SpeechEvents[E]) => void,
+	): Promise<{ remove(): Promise<void> }>;
+}>('Speech');
+export const appHasSpeech = () => isApp && Capacitor.isPluginAvailable('Speech');
+export const appSpeech = {
+	start: (id: number, language: string) => Speech.start({ id, language }),
+	stop: (id: number) => void Speech.stop({ id }).catch(() => {}),
+	cancel: (id: number) => void Speech.cancel({ id }).catch(() => {}),
+	/** Returns how to stop hearing. */
+	hear(on: { [E in keyof SpeechEvents]: (e: SpeechEvents[E]) => void }) {
+		const all = [
+			Speech.addListener('listening', on.listening),
+			Speech.addListener('heard', on.heard),
+			Speech.addListener('ended', on.ended),
+		];
+		return () => all.forEach((l) => void l.then((x) => x.remove()).catch(() => {}));
+	},
+};
