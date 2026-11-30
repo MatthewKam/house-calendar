@@ -14,6 +14,8 @@ export const CaptureRequest = z.strictObject({
 	text: z.string().min(1).max(2000).optional(),
 	image: Image.optional(),
 	timeZone: z.string().max(64),
+	/** This app knows 'todo' cards (words only). Apps from before it don't send this, and don't get any. */
+	tasks: z.boolean().optional(),
 });
 
 /** A card the app shows: what to add, with names already matched to people. */
@@ -34,6 +36,21 @@ export const Proposal = z.discriminatedUnion('kind', [
 		memberIds: z.array(z.string()),
 		location: z.string().nullable(),
 		notes: z.string().nullable(),
+	}),
+	// On a task list (Tasks): a grown-up's or the household's, or (daily only) a kid's.
+	z.object({
+		kind: z.literal('todo'),
+		type: z.enum(['daily', 'reminder', 'task']),
+		title: z.string(),
+		/** A member's id, or HOUSEHOLD_LIST; null: not known, the card asks. */
+		owner: z.string().nullable(),
+		/** Reminder: its day. Task: the day it's due by. */
+		day: z.string().nullable(),
+		/** HH:MM. Reminder: its time. Daily: when it alerts. */
+		time: z.string().nullable(),
+		/** Daily: its weekdays, 0 = Sunday. */
+		days: z.array(z.int()),
+		part: z.enum(['morning', 'evening']).nullable(),
 	}),
 	z.object({ kind: z.literal('task'), title: z.string(), memberId: z.string(), day: z.string() }),
 ]);

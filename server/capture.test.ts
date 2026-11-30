@@ -111,6 +111,88 @@ describe('capture', () => {
 		expect(asked[0].ctx.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 	});
 
+	describe('with task lists', () => {
+		const say = async (found: Found, text = 'Something', extra: object = { tasks: true }) => {
+			const { call, asked } = setup(found);
+			const res = await call('POST', '/api/capture', { text, timeZone: tz, ...extra });
+			return { cards: res.body.proposals, asked };
+		};
+		const EVERY = [0, 1, 2, 3, 4, 5, 6];
+		const FAR = '2099-11-13';
+
+		it('makes reminders, tasks and daily ones, checked', async () => {
+			const { cards, asked } = await say([
+				item({ kind: 'reminder', title: 'Call the dentist', date: FAR, time: '9:30', people: ['alex'] }),
+				item({ kind: 'reminder', title: 'Return package', date: FAR, people: ['Alex'] }),
+				item({ kind: 'reminder', title: 'Call Mom', time: '25:00' }),
+				item({ kind: 'reminder', title: 'Book hotel', date: FAR, time: '10:00', household: true }),
+				item({ kind: 'todo', title: 'Fix the gate', people: ['Alex'] }),
+				item({ kind: 'todo', title: 'Passport', date: FAR, people: ['Alex'] }),
+				item({ kind: 'daily', title: 'Bins', days: [1, 1, 9], time: '19:00', household: true }),
+				item({ kind: 'daily', title: 'Brush teeth', people: ['Sam'], part: 'evening' }),
+			]);
+			const todo = { kind: 'todo', days: EVERY, part: null };
+			expect(cards).toEqual([
+				{ ...todo, type: 'reminder', title: 'Call the dentist', owner: 'alex', day: FAR, time: '09:30' },
+				{ ...todo, type: 'reminder', title: 'Return package', owner: 'alex', day: FAR, time: '08:00' },
+				{ ...todo, type: 'reminder', title: 'Call Mom', owner: null, day: null, time: null },
+				{ ...todo, type: 'reminder', title: 'Book hotel', owner: 'household', day: FAR, time: '10:00' },
+				{ ...todo, type: 'task', title: 'Fix the gate', owner: 'alex', day: null, time: null },
+				{ ...todo, type: 'task', title: 'Passport', owner: 'alex', day: FAR, time: null },
+				{ ...todo, type: 'daily', title: 'Bins', owner: 'household', day: null, time: '19:00', days: [1] },
+				{ ...todo, type: 'daily', title: 'Brush teeth', owner: 'sam', day: null, time: null, part: 'evening' },
+			]);
+			expect(asked[0].input).toEqual({ text: 'Something', tasks: true });
+		});
+
+		it("puts a kid's one-time thing on their list, and a reminder about them on a grown-up's", async () => {
+			const { cards } = await say([
+				item({ kind: 'todo', title: 'Return book', date: FAR, people: ['Sam'] }),
+				item({ kind: 'reminder', title: 'Return book', date: FAR, people: ['Sam'] }),
+			]);
+			expect(cards[0]).toEqual({ kind: 'task', title: 'Return book', memberId: 'sam', day: FAR });
+			expect(cards[1]).toMatchObject({ type: 'reminder', title: 'Return book (Sam)', owner: null });
+		});
+
+		it('gives a time alone its next one', async () => {
+			const { cards } = await say([item({ kind: 'reminder', title: 'Call', time: '00:00' })]);
+			// Midnight is always past: tomorrow.
+			const today = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
+			expect(cards[0].time).toBe('00:00');
+			expect(cards[0].day > today).toBe(true);
+		});
+
+		it('is a reminder when they said "remind" and all it found was one thing for To do', async () => {
+			const one = (p = {}) => [item({ title: 'Call Mom', list: 'To do', date: FAR, time: '10:00', ...p })];
+			const type = async (found: Found, text: string) => {
+				const [c] = (await say(found, text)).cards;
+				return c.kind === 'todo' ? [c.type, c.owner] : [c.kind];
+			};
+			expect(await type(one(), 'Please remind me to call Mom')).toEqual(['reminder', null]);
+			expect(await type(one(), 'Remind us to call')).toEqual(['reminder', 'household']);
+			expect(await type(one(), 'remind Alex to call')).toEqual(['reminder', 'alex']);
+			expect(await type(one({ list: null }), 'remind Alex Kim to call')).toEqual(['reminder', 'alex']);
+			expect(await type(one(), 'Call Mom')).toEqual(['item']);
+			expect(await type(one(), 'remind Alexander to call')).toEqual(['item']);
+			expect(await type(one({ list: 'Groceries' }), 'Remind me to get milk')).toEqual(['item']);
+			expect(await type([...one(), ...one()], 'Remind me to do both')).toEqual(['item']);
+		});
+
+		it("leaves apps from before as they were, and photos, even if it's found", async () => {
+			const found = [item({ kind: 'reminder', title: 'Call' }), item({ title: 'Milk' })];
+			const old = await say(found, 'Remind me to call', {});
+			expect(old.cards.map((c: { kind: string }) => c.kind)).toEqual(['item']);
+			expect(old.asked[0].input).toEqual({ text: 'Remind me to call' });
+			const { call, asked } = setup([]);
+			await call('POST', '/api/capture', {
+				image: { mediaType: 'image/jpeg', data: 'aGk=' },
+				timeZone: tz,
+				tasks: true,
+			});
+			expect(asked[0].input).not.toHaveProperty('tasks');
+		});
+	});
+
 	it('reads a photo, and says so kindly when it fails', async () => {
 		const { call, asked } = setup([]);
 		const image = { mediaType: 'image/jpeg', data: 'aGk=' };
