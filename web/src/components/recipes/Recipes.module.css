@@ -1613,32 +1613,26 @@ input.searchBox:focus-visible {
 .pagerPages {
 	display: flex;
 	align-items: center;
-	gap: var(--space-1);
 }
+/* Just the number or arrow, close together; as tall to press as ever. */
 .pagerButton {
-	/* A very narrow phone: a little narrower rather than off the side. */
-	flex: 0 1 auto;
-	min-width: min(2.5rem, 11vw);
+	min-width: 1.75rem;
 	min-height: 2.5rem;
-	padding: 0 var(--space-2);
-	border: 1px solid var(--line);
-	border-radius: var(--radius-round);
-	background: var(--surface);
-	color: var(--text);
+	padding: 0 var(--space-1);
+	border: none;
+	background: none;
+	color: var(--muted);
 	font: inherit;
 	font-weight: var(--weight-semibold);
 }
 .pagerButton[aria-current='page'] {
-	background: var(--accent);
-	border-color: var(--accent);
-	color: var(--on-accent);
+	color: var(--accent);
+	font-weight: var(--weight-bold);
+	text-decoration: underline 2px;
+	text-underline-offset: 0.3em;
 }
 .pagerButton:disabled {
 	opacity: 0.35;
-}
-.pagerGap {
-	padding: 0 var(--space-1);
-	color: var(--muted);
 }
 /* Cooking together: the others cooking along, a line each (CookingWith.tsx). */
 .cookingWith {

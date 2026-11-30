@@ -1,13 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { cardsPerPage, pageNumbers } from '../../lib/pages';
-import { PHONE, useMediaQuery } from '../../lib/useMediaQuery';
 import s from './Recipes.module.css';
 
 /** How many recipes are a page: of the cards, by how many fit across; more of the rows and the list. */
 export const PAGE_SIZE = { cards: cardsPerPage, rows: 20, list: 30 } as const;
 
 /**
- * The recipes a page at a time: only one page shows, and the page menu (‹ 1 2 3 ›, staying at the top while
+ * The recipes a page at a time: only one page shows, and the page menu (« ‹ 1 2 3 › », staying at the top while
  * scrolling) changes it. Given a fresh `key` when the filters or the view change, so it starts again at page 1.
  */
 export default function RecipePages<T extends { id: string }>({
@@ -27,7 +26,6 @@ export default function RecipePages<T extends { id: string }>({
 }) {
 	// How many cards fit across: what the styles (.grid) come to here, so it follows the screen, the window and
 	// the text size. Known before the first paint.
-	const phone = useMediaQuery(PHONE);
 	const list = useRef<HTMLUListElement>(null);
 	const [columns, setColumns] = useState(1);
 	useLayoutEffect(() => {
@@ -91,38 +89,54 @@ export default function RecipePages<T extends { id: string }>({
 						<button
 							type="button"
 							className={s.pagerButton}
+							aria-label="First page"
+							title="First page"
+							disabled={current === 0}
+							onClick={() => go(0)}
+						>
+							«
+						</button>
+						<button
+							type="button"
+							className={s.pagerButton}
 							aria-label="Page before"
+							title="Page before"
 							disabled={current === 0}
 							onClick={() => go(current - 1)}
 						>
 							‹
 						</button>
-						{pageNumbers(count, current, phone).map((p, i) =>
-							p === null ? (
-								<span key={`gap${i}`} className={s.pagerGap} aria-hidden="true">
-									…
-								</span>
-							) : (
-								<button
-									key={p}
-									type="button"
-									className={s.pagerButton}
-									aria-label={`Page ${p + 1}`}
-									aria-current={p === current ? 'page' : undefined}
-									onClick={() => go(p)}
-								>
-									{p + 1}
-								</button>
-							),
-						)}
+						{pageNumbers(count, current).map((p) => (
+							<button
+								key={p}
+								type="button"
+								className={s.pagerButton}
+								aria-label={`Page ${p + 1}`}
+								aria-current={p === current ? 'page' : undefined}
+								onClick={() => go(p)}
+							>
+								{p + 1}
+							</button>
+						))}
 						<button
 							type="button"
 							className={s.pagerButton}
 							aria-label="Next page"
+							title="Next page"
 							disabled={current >= count - 1}
 							onClick={() => go(current + 1)}
 						>
 							›
+						</button>
+						<button
+							type="button"
+							className={s.pagerButton}
+							aria-label="Last page"
+							title="Last page"
+							disabled={current >= count - 1}
+							onClick={() => go(count - 1)}
+						>
+							»
 						</button>
 					</span>
 				</nav>
