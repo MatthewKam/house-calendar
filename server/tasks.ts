@@ -38,6 +38,8 @@ interface TaskRow {
 	once: number;
 	keep: number;
 	household: number;
+	alert: string | null;
+	alert_set: string | null;
 }
 /** Tasks are always required; goals never are, and only goals carry points. */
 function rules(category: TaskCategory, points: number) {
@@ -62,6 +64,7 @@ const toTask = (r: TaskRow, doneOn: Record<string, string> = {}): Task => ({
 	once: r.once === 1,
 	keep: r.keep === 1,
 	household: r.household === 1,
+	alert: r.alert,
 	doneOn,
 });
 /** A one-time task is on the list every day until it's done, so its weekdays are all of them. */
@@ -75,6 +78,7 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 	const NO_GOAL = "A household task can't be a goal.";
 	const ONE_OWNER = "A household task isn't one person's.";
 	const NEEDS_DAY = 'Pick the day it has to be done by.';
+	const ALERT_DAY = 'Pick the day for the reminder.';
 	/** Whose one-time tasks stay until they're done: the household's, and a grown-up's. */
 	const stays = (memberId: string | null, household: boolean) => household || (!!memberId && !kidIds(db).has(memberId));
 	const GOALS_FULL = `That's ${MAX_GOALS} goals already. Remove one to add another.`;
@@ -132,13 +136,16 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 			if (household && category === 'bonus') return reply.code(400).send({ error: NO_GOAL });
 			const keep = once && stays(memberId, household);
 			if (once && !keep && !dueBy) return reply.code(400).send({ error: NEEDS_DAY });
+			// Goals are for any day they do them: no alert.
+			const alert = category === 'bonus' ? null : req.body.alert;
+			if (alert && once && !dueBy) return reply.code(400).send({ error: ALERT_DAY });
 			const r = rules(category, req.body.points);
 			if (!r.required && !goalFor(req.body.memberId)) return reply.code(400).send({ error: KIDS_ONLY });
 			if (!r.required && tooManyGoals(req.body.memberId)) return reply.code(409).send({ error: GOALS_FULL });
 			db.prepare(
 				`INSERT INTO tasks (id, title, member_id, days, sort_order, time, category, required, points, icon, due_by,
-                once, keep, household)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                once, keep, household, alert, alert_set)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			).run(
 				id,
 				req.body.title.trim(),
@@ -154,6 +161,8 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 				once ? 1 : 0,
 				keep ? 1 : 0,
 				household ? 1 : 0,
+				alert,
+				alert && new Date().toISOString(),
 			);
 			if (household || memberId) ensureList(db, household ? HOUSEHOLD_LIST : memberId!);
 			reply.code(201);
@@ -197,9 +206,14 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 			const newlyTheirs = row.category !== 'bonus' || memberId !== row.member_id;
 			if (!r.required && newlyTheirs && !goalFor(memberId)) return reply.code(400).send({ error: KIDS_ONLY });
 			if (!r.required && tooManyGoals(memberId, row.id)) return reply.code(409).send({ error: GOALS_FULL });
+			const alert = r.required ? (req.body.alert === undefined ? row.alert : req.body.alert) : null;
+			if (alert && once && !dueBy) return reply.code(400).send({ error: ALERT_DAY });
+			// When it goes off changed: from now on.
+			const moved = alert !== row.alert || days !== row.days || dueBy !== row.due_by || once !== (row.once === 1);
+			const alertSet = alert && (moved ? new Date().toISOString() : row.alert_set);
 			db.transaction(() => {
 				db.prepare(
-					'UPDATE tasks SET title = ?, member_id = ?, days = ?, time = ?, category = ?, required = ?, points = ?, icon = ?, due_by = ?, once = ?, keep = ?, household = ? WHERE id = ?',
+					'UPDATE tasks SET title = ?, member_id = ?, days = ?, time = ?, category = ?, required = ?, points = ?, icon = ?, due_by = ?, once = ?, keep = ?, household = ?, alert = ?, alert_set = ? WHERE id = ?',
 				).run(
 					title.trim(),
 					memberId,
@@ -213,6 +227,8 @@ export function registerTasks(app: FastifyInstance, db: DB) {
 					once ? 1 : 0,
 					keep ? 1 : 0,
 					household ? 1 : 0,
+					alert,
+					alertSet,
 					row.id,
 				);
 				// Given to someone (or the household): it's on their list.

@@ -154,6 +154,7 @@ export default function TaskDialog({
 				dueBy: once ? dueBy : null,
 				once,
 				household: memberId === HOUSEHOLD,
+				alert: task?.alert ?? null,
 			});
 		}
 	}

@@ -36,6 +36,7 @@ const task = (p: Partial<Task>): Task => ({
 	once: !!p.dueBy,
 	keep: false,
 	household: false,
+	alert: null,
 	doneOn: {},
 	...p,
 });

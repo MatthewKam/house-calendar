@@ -1162,6 +1162,12 @@ const migrations: Migration[] = [
       OR EXISTS (SELECT 1 FROM tasks t WHERE t.member_id = m.id);
   INSERT INTO task_lists (owner) SELECT 'household' WHERE EXISTS (SELECT 1 FROM tasks WHERE household = 1);
   `,
+	// Alerts on tasks (taskAlerts.ts): the time (HH:MM), and when it was last set (a time already past then waits for
+	// its next day).
+	`
+  ALTER TABLE tasks ADD COLUMN alert TEXT;
+  ALTER TABLE tasks ADD COLUMN alert_set TEXT;
+  `,
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */

@@ -1,4 +1,4 @@
--- A household's database (server/db.ts), at version 80. Written by server/schema.test.ts; don't edit by hand.
+-- A household's database (server/db.ts), at version 81. Written by server/schema.test.ts; don't edit by hand.
 
 CREATE TABLE auth (
     id        INTEGER PRIMARY KEY CHECK (id = 1),
@@ -627,4 +627,4 @@ CREATE TABLE "tasks" (
     sort_order  INTEGER NOT NULL DEFAULT 0,
     created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
   , time TEXT CHECK (time IN ('morning', 'evening')), category TEXT NOT NULL DEFAULT 'everyday'
-    CHECK (category IN ('non_negotiable', 'chores', 'everyday', 'bonus')), required INTEGER NOT NULL DEFAULT 1, points INTEGER NOT NULL DEFAULT 0, icon TEXT, due_by TEXT, once INTEGER NOT NULL DEFAULT 0, keep INTEGER NOT NULL DEFAULT 0, household INTEGER NOT NULL DEFAULT 0);
+    CHECK (category IN ('non_negotiable', 'chores', 'everyday', 'bonus')), required INTEGER NOT NULL DEFAULT 1, points INTEGER NOT NULL DEFAULT 0, icon TEXT, due_by TEXT, once INTEGER NOT NULL DEFAULT 0, keep INTEGER NOT NULL DEFAULT 0, household INTEGER NOT NULL DEFAULT 0, alert TEXT, alert_set TEXT);

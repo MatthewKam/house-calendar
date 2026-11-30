@@ -37,6 +37,11 @@ const taskFields = {
 	once: z.boolean(),
 	/** The household's (no memberId): a grown-up's tick finishes it for everyone. Kids don't have it. */
 	household: z.boolean(),
+	/** HH:MM: alerts whoever does it, on its days (a one-time one's due day), by each phone's clock. Null: none. */
+	alert: z
+		.string()
+		.regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+		.nullable(),
 };
 
 /** A new task (POST /api/tasks). Left out, the rest are filled in: a Daily task, any time, no points. */
@@ -51,6 +56,7 @@ export const TaskInput = z.strictObject({
 	// No default: an app from before it sends just a due day.
 	once: taskFields.once.optional(),
 	household: taskFields.household.default(false),
+	alert: taskFields.alert.default(null),
 });
 /** A change to a task (PATCH /api/tasks/:id): any of its fields, at least one. */
 export const TaskPatch = z.strictObject(taskFields).partial();

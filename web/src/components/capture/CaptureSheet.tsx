@@ -140,6 +140,7 @@ async function addCard(
 			icon: null,
 			dueBy: c.day,
 			household: false,
+			alert: null,
 		});
 	}
 }

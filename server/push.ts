@@ -6,6 +6,7 @@ import webpush from 'web-push';
 import type { DB } from './db.ts';
 import { kidIds } from './privacy.ts';
 import { alertsDue } from './eventAlerts.ts';
+import { taskAlertsDue } from './taskAlerts.ts';
 import { specialRemindersAround } from './specialReminders.ts';
 import { dateOfKey } from '../shared/dayPlans.ts';
 import { alertWhen } from '../shared/eventAlerts.ts';
@@ -24,7 +25,7 @@ import {
 import type { ApplePusher } from './apns.ts';
 import type { z } from 'zod';
 
-// Alerts on people's phones (web push): reminders on Sprig's lists as they come due, time to leave,
+// Alerts on people's phones (web push): reminders on Sprig's lists and tasks as they come due, time to leave,
 // and reminders on special days. A grown-up turns them on per device; the browser gives a subscription (the
 // iPhone app its Apple device token), kept here with whose device it is and its time zone. Kid and wall devices don't get them. Sending is replaced in tests.
 
@@ -212,6 +213,20 @@ export async function sendDue(db: DB, pusher: Pusher, now = new Date(), log?: Fa
 					url: '/#today',
 					tag: `alert:${a.eventId}`,
 				},
+				log,
+			);
+		}
+	}
+	// Alerts on tasks (taskAlerts.ts).
+	const kids = kidIds(db);
+	for (const d of grownUpDevices(db)) {
+		for (const a of taskAlertsDue(db, d, now, kids)) {
+			await sendOnce(
+				db,
+				pusher,
+				[d],
+				a.key,
+				{ title: `⏰ ${a.title}`, body: a.body, url: '/#tasks', tag: `task:${a.taskId}` },
 				log,
 			);
 		}

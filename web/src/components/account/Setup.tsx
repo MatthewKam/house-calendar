@@ -262,6 +262,7 @@ const taskFor = (memberId: string, t: StarterTask) => ({
 	points: 0,
 	dueBy: null,
 	household: false,
+	alert: null,
 });
 
 /**
