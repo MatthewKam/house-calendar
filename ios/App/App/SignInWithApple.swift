@@ -13,6 +13,7 @@ class AppViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(PhoneCalendarsPlugin())
         bridge?.registerPluginInstance(FaceIdPinPlugin())
         bridge?.registerPluginInstance(KeepAwakePlugin())
+        bridge?.registerPluginInstance(PhoneRemindersPlugin())
         bridge?.registerPluginInstance(HotActionsPlugin())
         bridge?.registerPluginInstance(SpeechPlugin())
         // Swipe from the left edge to go back, as in Safari: back through the steps the pages keep in

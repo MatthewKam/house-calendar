@@ -42,6 +42,10 @@
 	<string>Sprig uses your rough location to show the weather where you are. It isn't saved.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Sprig uses the microphone when you tell it something with Say it, or record an animal noise for the learning games.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Sprig keeps the lists you link the same as your lists in Reminders, so your family can add to them and tick them off.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>Sprig keeps the lists you link the same as your lists in Reminders, so your family can add to them and tick them off.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Sprig turns what you say into text for Say it, on your device when it can. Sprig never gets the sound.</string>
 	<key>UIApplicationSceneManifest</key>

@@ -41,13 +41,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications, object: deviceToken)
     }
 
-    // A silent push from Sprig (server/phoneWake.ts): changes made there wait for this phone's calendars.
+    // A silent push from Sprig (server/phoneWake.ts): changes made there wait for this phone's calendars or Reminders.
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
                      fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
         guard userInfo["sprig"] as? String == "calendars" else { return completionHandler(.noData) }
         Task {
+            // Each only if it's set up here. Reminders even if the calendars fail.
             let sent = try? await PhoneCalendarSync.send()
-            completionHandler(sent == nil ? .failed : .newData)
+            let reminders: Void? = try? await PhoneReminderSync.send()
+            completionHandler(sent == nil && reminders == nil ? .failed : .newData)
         }
     }
 
