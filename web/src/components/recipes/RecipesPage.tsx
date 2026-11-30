@@ -9,9 +9,18 @@ import { mealLabel, plannedOn, takeWanted } from '../../lib/meals';
 import { dayKey } from '../../lib/dates';
 import { useNow } from '../../lib/useNow';
 import { flags } from '../../lib/allergies';
-import { coverOf, longestPrep, mealPicture, minutesText, OVERNIGHT, prepBadge, tagEmoji } from '../../lib/recipes';
+import {
+	coverOf,
+	longestPrep,
+	mealPicture,
+	matchesSearch,
+	minutesText,
+	OVERNIGHT,
+	prepBadge,
+	tagEmoji,
+} from '../../lib/recipes';
 import type { Recipe } from '../../lib/types';
-import { CardsIcon, ListIcon, RowsIcon } from '../ui/icons';
+import { CardsIcon, ListIcon, RowsIcon, SearchIcon } from '../ui/icons';
 import { Loading, Skeleton } from '../ui/Skeleton';
 import Problem, { loadProblem } from '../ui/Problem';
 import AddRecipe from './AddRecipe';
@@ -21,7 +30,7 @@ import RecipeView from './RecipeView';
 import { feel, tapArea } from '../../lib/haptics';
 import s from './Recipes.module.css';
 import { Segmented } from '../ui/Segmented';
-import { Select } from '../ui/Field';
+import { Input, Select } from '../ui/Field';
 import { Button } from '../ui/Button';
 
 /**
@@ -95,6 +104,14 @@ export default function RecipesPage({
 	const [familyTag, setFamilyTag] = useState<string | null>(null);
 	// Ready tonight (no prep the night before or earlier), or only the ones that need it.
 	const [prep, setPrep] = useState<Prep>('');
+	// The search box, folded away until its icon is tapped; folding it away again clears it.
+	const [searching, setSearching] = useState(false);
+	const [search, setSearch] = useState('');
+	const closeSearch = () => {
+		setSearching(false);
+		setSearch('');
+	};
+	const searchButton = useRef<HTMLButtonElement>(null);
 	// The tab, remembered on this device.
 	const [tab, setTab] = useState<'recipes' | 'plan'>(() => {
 		try {
@@ -122,6 +139,7 @@ export default function RecipesPage({
 	};
 	const pickTab = (next: 'recipes' | 'plan') => {
 		setTab(next);
+		closeSearch();
 		try {
 			localStorage.setItem(TAB, next);
 		} catch {
@@ -136,6 +154,7 @@ export default function RecipesPage({
 			(time === null || (!!r.totalMinutes && TIMES[time].fits(r.totalMinutes))) &&
 			(tag === null || r.meal === tag || r.proteins.includes(tag) || r.types.includes(tag)) &&
 			(familyTag === null || r.tags.includes(familyTag)) &&
+			matchesSearch(r, search) &&
 			(prep === '' || (prep === 'tonight') === longestPrep(r) < OVERNIGHT),
 	);
 	const opened = recipes.find((r) => r.id === open) ?? null;
@@ -164,17 +183,33 @@ export default function RecipesPage({
 		<section className={s.page} aria-label="Recipes" {...tapArea}>
 			<header className={s.pageHead}>
 				<h1 className={s.pageTitle}>Recipes</h1>
-				{parent && (
-					<span className={s.headButtons}>
-						{/* Out of ideas: dishes to try (with Claude on the server). */}
-						{reading?.on && <Button onClick={() => setIdeas({ kind: '' })}>✨ Dish ideas</Button>}
-						{!plusInBar && (
-							<Button variant="primary" onClick={() => setAdding(true)}>
-								＋ Recipe
-							</Button>
-						)}
-					</span>
-				)}
+				<span className={s.headButtons}>
+					{/* Here and not in the list: in reach however far down the list is. */}
+					{tab === 'recipes' && recipes.length > 0 && (
+						<button
+							ref={searchButton}
+							type="button"
+							className={s.searchButton}
+							aria-label="Search recipes"
+							title="Search recipes"
+							aria-expanded={searching}
+							onClick={() => {
+								feel('select');
+								if (searching) closeSearch();
+								else setSearching(true);
+							}}
+						>
+							<SearchIcon />
+						</button>
+					)}
+					{/* Out of ideas: dishes to try (with Claude on the server). */}
+					{parent && reading?.on && <Button onClick={() => setIdeas({ kind: '' })}>✨ Dish ideas</Button>}
+					{parent && !plusInBar && (
+						<Button variant="primary" onClick={() => setAdding(true)}>
+							＋ Recipe
+						</Button>
+					)}
+				</span>
 			</header>
 
 			{/* Two tabs: the recipes saved over time, and the days ahead to put them on. */}
@@ -189,6 +224,30 @@ export default function RecipesPage({
 					{ id: 'plan', label: 'Plan ahead' },
 				]}
 			/>
+			{searching && tab === 'recipes' && (
+				<Input
+					type="search"
+					className={s.searchBox}
+					aria-label="Search recipes"
+					placeholder="Search by name, ingredient or tag"
+					value={search}
+					autoFocus
+					enterKeyHint="search"
+					onChange={(e) => {
+						setSearch(e.target.value);
+						// What's found, from the top.
+						scroller.current?.scrollTo({ top: 0 });
+					}}
+					onKeyDown={(e) => {
+						// Enter (the phone keyboard's Search): the keyboard goes, the recipes found stay.
+						if (e.key === 'Enter') e.currentTarget.blur();
+						if (e.key === 'Escape') {
+							closeSearch();
+							searchButton.current?.focus();
+						}
+					}}
+				/>
+			)}
 			{tab === 'plan' ? (
 				<div className={s.scroll}>
 					<PlanAhead
@@ -343,12 +402,17 @@ export default function RecipesPage({
 								? 'Tap ＋ Recipe to add one from a screenshot, a photo of a cookbook page, a link, or text you paste.'
 								: 'A grown-up adds them.'}
 						</p>
+					) : shown.length === 0 && search.trim() ? (
+						<p className={s.none}>
+							No recipes match “{search.trim()}”
+							{time !== null || tag !== null || familyTag !== null || prep !== '' ? ' with those filters.' : '.'}
+						</p>
 					) : shown.length === 0 ? (
 						<p className={s.none}>Nothing fits those. Pick Any time, Any kind, Any prep or Any tag to see more.</p>
 					) : (
-						// A page at a time; back to page 1 when the filters or the view change.
+						// A page at a time; back to page 1 when the search, the filters or the view change.
 						<RecipePages
-							key={[view, time, tag, familyTag, prep].join('|')}
+							key={[view, time, tag, familyTag, prep, search.trim()].join('|')}
 							items={shown}
 							size={PAGE_SIZE[view]}
 							scroller={scroller}

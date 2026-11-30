@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { amountText, ingredientLine, ingredientsText, minutesText, parseIngredients, pasted } from './recipes';
+import {
+	amountText,
+	ingredientLine,
+	ingredientsText,
+	matchesSearch,
+	minutesText,
+	parseIngredients,
+	pasted,
+} from './recipes';
 
 describe('recipe amounts', () => {
 	it('writes amounts as a cook would, scaled', () => {
@@ -45,5 +53,22 @@ describe('pasting a recipe', () => {
 		expect(pasted('https://food.example/bulgogi use less sugar')).toEqual({
 			text: 'https://food.example/bulgogi use less sugar',
 		});
+	});
+});
+
+describe('searching recipes', () => {
+	const stew = {
+		title: 'Kimchi Stew',
+		ingredients: [{ group: null, amount: 1, unit: null, item: 'jalapeño' }],
+		meal: 'dinner' as const,
+		proteins: ['pork'],
+		vegetables: ['cabbage'],
+		types: ['korean'],
+		tags: ['Kid approved'],
+	};
+	it('finds by name, ingredient, kind or tag, every word, in any order', () => {
+		for (const found of ['', '  ', 'kim', 'STEW kimchi', 'jalapeno', 'Korean pork', ' kid ', 'cabbage'])
+			expect(matchesSearch(stew, found), found).toBe(true);
+		for (const not of ['beef', 'kimchi beef']) expect(matchesSearch(stew, not), not).toBe(false);
 	});
 });
