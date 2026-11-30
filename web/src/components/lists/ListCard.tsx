@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useMutationState } from '@tanstack/react-query';
-import { LISTS, useChangeReminders, useListActions } from '../../lib/queries';
+import { LISTS, useChangeReminders, useListActions, useReminderLinks } from '../../lib/queries';
 import type { Member, ReminderList } from '../../lib/types';
 import { ago } from '../../lib/dates';
 import { dueLabel, isLate, LIST_COLORS } from '../../lib/lists';
@@ -18,6 +18,7 @@ import { Input } from '../ui/Field';
 import sheet from '../ui/styles/Sheet.module.css';
 import { iconChoices, ItemSheet, ListSheet, REMINDERS_ICON_NOTE } from './ListSheets';
 import { feel } from '../../lib/haptics';
+import { linkProblem } from './RemindersSheet';
 import s from './ListView.module.css';
 
 /** An item's place in the saved order: its name without the icon, ignoring case. */
@@ -104,6 +105,9 @@ export default function ListCard({ list, members, me, onShopping, color, onColor
 	const reminders = useChangeReminders();
 	const own = useListActions();
 	const sprig = list.source === 'sprig';
+	// Linked to a list in someone's Reminders, and something's wrong with it: said under the name.
+	const link = useReminderLinks().data?.find((l) => sprig && l.listId === list.id);
+	const linkTrouble = link ? linkProblem(link) : null;
 	// The same three changes either way: to Sprig's list, or queued for Reminders.
 	const add = {
 		mutate: (v: { title: string }) =>
@@ -360,7 +364,7 @@ export default function ListCard({ list, members, me, onShopping, color, onColor
 						<IconButton
 							icon="⋯"
 							label={`Change ${list.title}`}
-							title="Rename or delete"
+							title="Rename, sync or delete"
 							onClick={() => setSettingUp(true)}
 						/>
 					)}
@@ -373,6 +377,11 @@ export default function ListCard({ list, members, me, onShopping, color, onColor
 			</header>
 			{!listFolded && (
 				<>
+					{linkTrouble && parent && (
+						<p className={s.pickNote} role="status">
+							⚠️ Not syncing with Reminders. {linkTrouble}
+						</p>
+					)}
 					{/* Under the name, and folded away with the list. */}
 					{sprig && (
 						<div className={s.shopping}>

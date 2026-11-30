@@ -13,6 +13,7 @@ import { Button, IconButton } from '../ui/Button';
 import { Field, Fieldset, Input } from '../ui/Field';
 import { List, ListRow } from '../ui/ListRow';
 import sheet from '../ui/styles/Sheet.module.css';
+import RemindersSheet, { RemindersRow } from './RemindersSheet';
 import type { CardItem, CardList } from './ListCard';
 import s from './ListView.module.css';
 
@@ -27,9 +28,12 @@ export const REMINDERS_ICON_NOTE =
 /** A list of Sprig's own: rename it, or delete it with everything on it. */
 export function ListSheet({ list, onUnsort, onClose }: { list: CardList; onUnsort: () => void; onClose: () => void }) {
 	const { changeList, deleteList } = useListActions();
+	// Its sync with Reminders: this sheet steps aside for it, and comes back with what was being changed.
+	const [syncing, setSyncing] = useState(false);
 	const [title, setTitle] = useState(list.title);
 	const [sort, setSort] = useState(!!list.sortUnchecked);
 	const [deleting, setDeleting] = useState(false);
+	if (syncing) return <RemindersSheet list={list} onClose={() => setSyncing(false)} />;
 	return (
 		<>
 			<Sheet
@@ -58,6 +62,7 @@ export function ListSheet({ list, onUnsort, onClose }: { list: CardList; onUnsor
 						detail="Ticked items move to the bottom. Off, they stay in place."
 						trailing={<Switch on={sort} onChange={setSort} label="Sort unchecked first" />}
 					/>
+					<RemindersRow listId={list.id} onOpen={() => setSyncing(true)} />
 				</List>
 				{(changeList.error ?? deleteList.error) && (
 					<p className={s.error}>{(changeList.error ?? deleteList.error)!.message}</p>

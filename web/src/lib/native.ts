@@ -199,11 +199,46 @@ export const stopPhoneCalendars = () => PhoneCalendars.stop();
 
 // Sprig lists linked to lists in the phone's Reminders (ios/App/App/PhoneReminders.swift, which sends them
 // itself, as with the calendars).
+export interface RemindersChoice {
+	id: string;
+	name: string;
+	/** The account it's in: "iCloud". */
+	account: string;
+}
 const PhoneReminders = registerPlugin<{
+	requestAccess(): Promise<{ granted: boolean }>;
+	lists(): Promise<{ lists: RemindersChoice[] }>;
+	makeList(o: { name: string }): Promise<{ id: string; name: string }>;
 	linked(): Promise<{ phone?: string; links?: Record<string, string> }>;
+	link(o: { server: string; phone: string; token: string; listId: string; calendarId: string }): Promise<void>;
+	unlink(o: { listId: string }): Promise<void>;
+	addListener(event: 'synced', then: () => void): Promise<{ remove(): Promise<void> }>;
 	syncNow(o: { token?: string }): Promise<void>;
 	stop(): Promise<void>;
 }>('PhoneReminders');
+
+/** Asks (the first time, the iPhone's "Allow access to your reminders?"); true when allowed. */
+export const askReminders = async () => (await PhoneReminders.requestAccess()).granted;
+/** The phone's Reminders lists, to pick which to link. */
+export const remindersLists = async () => (await PhoneReminders.lists()).lists;
+/** Makes a list in Reminders. */
+export const makeRemindersList = async (name: string): Promise<RemindersChoice> => ({
+	...(await PhoneReminders.makeList({ name })),
+	account: '',
+});
+/** What this phone is called with Sprig for its Reminders: kept once something's linked. */
+export const remindersHere = async () => (await PhoneReminders.linked()).phone ?? crypto.randomUUID();
+/** Starts syncing a list the server has linked, and sends it now. */
+export const linkReminders = (phone: string, listId: string, calendarId: string) =>
+	PhoneReminders.link({ server: SERVER, phone, token: session?.token ?? '', listId, calendarId });
+/** Stops syncing one on this phone; nothing on the web. */
+export const unlinkReminders = async (listId: string) => {
+	if (isApp) await PhoneReminders.unlink({ listId });
+};
+/** After each sync, so what came shows. */
+export function onRemindersSynced(then: () => void) {
+	if (isApp) void PhoneReminders.addListener('synced', then).catch(() => {});
+}
 
 /** Sends the linked lists and takes Sprig's changes (Sprig opened); nothing when none are linked. */
 export async function syncPhoneReminders() {

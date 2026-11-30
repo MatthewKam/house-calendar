@@ -416,7 +416,16 @@ your pick on the event, then the calendar's person, then the family names in the
 and titles go nowhere.
 If syncing fails (wrong password, no internet), a banner says so and the last synced copy stays on screen.
 
-### Connect Reminders
+### Sync a list with Reminders
+
+In the iPhone app, a grown-up opens a list's **⋯ → Sync with Reminders** and picks one of their Reminders lists (or a
+new one). From then on the two are the same: adding, ticking, renaming, dating and deleting on either changes both.
+Who an item is for and recipe headings stay in Sprig. One phone sets it up; sharing the list in Reminders brings it to
+other phones. Changes made in Sprig usually reach Reminders within a minute (Sprig wakes the phone); changes in
+Reminders come when Sprig is opened there or iOS lets it refresh. An alert set in Reminders rings from Reminders on
+that phone, and one set in Sprig from Sprig. **Stop syncing** (same place, any guardian) deletes nothing.
+
+### Connect Reminders (the older way: a Shortcut)
 
 iCloud Reminders have no API a server can use (Apple moved them off CalDAV in iOS 13), so each iPhone syncs them with a Shortcut. Each phone sends its lists to the wall; items added or ticked off on the wall wait (marked ↻) until a phone that has that list runs the Shortcut and applies them. Lists shared between you show up from either phone; private lists come from their owner's phone only.
 
