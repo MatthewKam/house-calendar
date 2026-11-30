@@ -49,6 +49,7 @@ import { SAY_AGAIN, hotStep, useHotAction, type HotAction } from './lib/useHotAc
 import { takePicture } from './lib/native';
 import { useCheer } from './lib/useCheer';
 import TaskDialog from './components/tasks/TaskDialog';
+import { PAGE_ACTION } from './lib/quickMenu';
 import { taskProgress } from './lib/tasks';
 import Celebration from './components/ui/Celebration';
 import Toast, { type ToastMessage } from './components/ui/Toast';
@@ -405,7 +406,7 @@ export default function App() {
 		);
 	}
 
-	// The phone's +, top of the stack first. Adding events, tasks and moments needs a parent; anyone
+	// The phone's +, top of the stack first (a page with its own action opens a shorter one: quickMenu). Adding events, tasks and moments needs a parent; anyone
 	// adds to a list or a photo.
 	const quickActions: QuickAction[] = [
 		...(parentLock.parent
@@ -452,7 +453,7 @@ export default function App() {
 			<div className={s.app}>
 				<NavBar
 					phone={phoneBar}
-					center={<QuickAdd actions={quickActions} />}
+					center={<QuickAdd actions={quickActions} first={PAGE_ACTION[page]} />}
 					capture={
 						parentLock.parent && captureOn
 							? { onSay: () => setOpen({ kind: 'capture' }), onSnap: (photo) => setOpen({ kind: 'capture', photo }) }
