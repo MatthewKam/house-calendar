@@ -1,14 +1,64 @@
-/* "Time to leave" alerts: large, at the top of the wall, above everything but other pop-ups. */
+/* "Time to leave" alerts: large, above everything but other pop-ups (Floats.tsx places them). */
 .stack {
-	position: fixed;
-	top: 1rem;
-	left: 50%;
-	transform: translateX(-50%);
-	z-index: var(--layer-alert);
-	width: min(40rem, 94vw);
+	width: 100%;
+	align-items: inherit; /* Floats: to the right, or centered on a phone */
 	display: flex;
 	flex-direction: column;
 	gap: 0.6rem;
+}
+.full {
+	width: 40rem;
+}
+/* Swiped away: it flies back like a boomerang, in a spinning arc from the side it left. */
+.fromLeft {
+	--side: -1;
+}
+.fromRight {
+	--side: 1;
+}
+.fromLeft,
+.fromRight {
+	animation: boomerang 1.1s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.fromLeft .alert,
+.fromRight .alert {
+	animation: shake 3s ease-in-out 1.1s infinite;
+}
+@keyframes boomerang {
+	from {
+		translate: calc(var(--side) * 110vw) -10rem;
+		rotate: calc(var(--side) * 720deg);
+		scale: 0.4;
+	}
+	60% {
+		translate: calc(var(--side) * 12vw) -9rem;
+		rotate: calc(var(--side) * 180deg);
+		scale: 0.8;
+	}
+	to {
+		translate: 0 0;
+		rotate: 0deg;
+		scale: 1;
+	}
+}
+/* Made small (–): its car and how long, a tap away from the rest. */
+.small {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	padding: 0 var(--space-5);
+	border-radius: var(--radius-round);
+	background: var(--float);
+	color: #fff; /* own: on the dark --float */
+	font-weight: var(--weight-bold);
+	box-shadow: var(--shadow-lg);
+}
+.fold {
+	flex: none;
+	min-width: var(--tap);
+	padding: 0;
+	color: #fff; /* own: on the dark --float */
+	font-weight: var(--weight-bold);
 }
 .alert {
 	display: flex;
@@ -19,28 +69,28 @@
 	background: var(--float);
 	color: #fff;
 	box-shadow: var(--shadow-xl);
-	/* Bounces in, then shakes every few seconds until someone taps Got it. */
+	/* Bounces in, then shakes every few seconds until someone taps I've left already. */
 	animation:
 		bounce 0.8s ease-out,
 		shake 3s ease-in-out 0.8s infinite;
 }
 @keyframes bounce {
 	0% {
-		transform: translateY(-6rem);
+		transform: translateY(6rem);
 		opacity: 0;
 	}
 	45% {
-		transform: translateY(0.6rem);
+		transform: translateY(-0.6rem);
 		opacity: 1;
 	}
 	65% {
-		transform: translateY(-0.9rem);
+		transform: translateY(0.9rem);
 	}
 	80% {
-		transform: translateY(0.2rem);
+		transform: translateY(-0.2rem);
 	}
 	90% {
-		transform: translateY(-0.25rem);
+		transform: translateY(0.25rem);
 	}
 	100% {
 		transform: none;
@@ -72,7 +122,7 @@
 	/* Roughly centred top to bottom. */
 	top: calc(50vh - 9rem);
 	left: 0;
-	z-index: calc(var(--layer-alert) + 1);
+	z-index: 1;
 	display: flex;
 	align-items: center;
 	font-size: 15rem;
@@ -94,6 +144,10 @@
 	}
 }
 @media (prefers-reduced-motion: reduce) {
+	.fromLeft,
+	.fromRight,
+	.fromLeft .alert,
+	.fromRight .alert,
 	.alert {
 		animation: none;
 	}
@@ -121,4 +175,13 @@
 	color: #1d1f23;
 	font-weight: 700;
 	flex: none;
+}
+/* Phones: the button under the words, as there's no room beside them. */
+@media (max-width: 700px) {
+	.alert {
+		flex-wrap: wrap;
+	}
+	.ok {
+		flex: 1 0 100%;
+	}
 }

@@ -1,21 +1,41 @@
-/* Offline (OfflineBar.tsx): a small note under the phone's clock, over the page, out of the way. */
-.bar {
+/* Offline (OfflineBar.tsx): a small note under the phone's clock, over the page, out of the way. Centered
+   by its box, not a transform: a pressed button's own (app.css) would replace it. */
+.place {
 	position: fixed;
 	top: calc(env(safe-area-inset-top, 0px) + 0.3rem);
-	left: 50%;
-	transform: translateX(-50%);
+	inset-inline: 1rem;
 	z-index: var(--layer-toast);
+	display: flex;
+	justify-content: center;
+	/* Taps beside the note go through to what's under it. */
+	pointer-events: none;
+}
+.bar {
+	pointer-events: auto;
 	display: flex;
 	align-items: center;
 	gap: var(--space-2);
-	max-width: calc(100vw - 2rem);
+	min-width: 0;
+	min-height: var(--tap-sm);
 	padding: var(--space-2) var(--space-4);
 	border-radius: var(--radius-round);
 	border: 1px solid var(--warn-line);
 	background: var(--warn-bg);
 	color: var(--text);
 	font-size: var(--text-sm);
+	text-align: left;
 	box-shadow: var(--shadow-sm);
-	/* Taps go through to what's under it. */
-	pointer-events: none;
+}
+/* Shrunk to its icon. */
+.small {
+	justify-content: center;
+	min-width: var(--tap-sm);
+	padding: var(--space-1) var(--space-2);
+}
+/* The – that says it folds away. */
+.fold {
+	flex: none;
+	padding-left: var(--space-2);
+	font-weight: var(--weight-bold);
+	color: var(--muted);
 }

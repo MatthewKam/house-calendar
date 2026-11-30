@@ -19,6 +19,10 @@
 .fab:active {
 	transform: scale(0.94);
 }
+/* While there's one, what floats at the bottom right (ui/Floats.tsx) sits above it. */
+:root:has(.fab) {
+	--fab-room: 4.6rem;
+}
 /* Phones: above the bottom bar. */
 @media (max-width: 700px) {
 	.fab {

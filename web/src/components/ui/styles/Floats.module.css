@@ -1,0 +1,40 @@
+/* Toasts and time-to-leave alerts (Floats.tsx): a stack at the bottom right, the last
+   one lowest. Taps between them go through to the page. No transform here: the alerts' car is fixed to the
+   screen. --fab-room and --demo-room are set by the round + (Fab.module.css) and the demo's note
+   (DemoBar.module.css) while they show. */
+.floats {
+	--nav-room: 0rem;
+	position: fixed;
+	right: calc(1.5rem + var(--inset-right));
+	bottom: calc(1.5rem + max(var(--nav-room), var(--fab-room, 0rem)) + env(safe-area-inset-bottom, 0px));
+	z-index: var(--layer-toast);
+	max-width: calc(100vw - 3rem - var(--inset-left) - var(--inset-right));
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: var(--space-3);
+	pointer-events: none;
+}
+/* Phones: across the bottom, above the bar (and the demo's note, when it's there). */
+@media (max-width: 700px) {
+	.floats {
+		--nav-room: 4rem;
+		left: calc(1rem + var(--inset-left));
+		right: calc(1rem + var(--inset-right));
+		bottom: calc(1.5rem + var(--nav-room) + var(--demo-room, 0rem) + env(safe-area-inset-bottom, 0px));
+		max-width: none;
+		align-items: center;
+	}
+	.kid {
+		--nav-room: 4.75rem; /* own: kid mode's tabs are taller */
+	}
+}
+/* A phone on its side: the bar's down the left, so the corner, with no bar to clear. */
+@media (orientation: landscape) and (max-height: 500px) {
+	.floats {
+		--nav-room: 0rem;
+		left: auto;
+		max-width: calc(100vw - 7rem - var(--inset-left) - var(--inset-right)); /* own: clear of the left bar */
+		align-items: flex-end;
+	}
+}

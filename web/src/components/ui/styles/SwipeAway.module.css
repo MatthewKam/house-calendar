@@ -1,0 +1,12 @@
+/* A swipe sideways sends it off the screen (SwipeAway.tsx); up and down still scrolls the page. */
+.swipe {
+	max-width: 100%;
+	pointer-events: auto;
+	touch-action: pan-y;
+	-webkit-user-select: none;
+	user-select: none;
+	transition:
+		translate 0.2s ease-out,
+		rotate 0.2s ease-out,
+		opacity 0.2s ease-out;
+}

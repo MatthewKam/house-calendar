@@ -31,7 +31,9 @@ Before styling a button, card, field, chip or row of your own, use the shared on
 | `Segmented` (`Segmented.tsx`) | two to four choices in one bar, one picked (Task \| Goal, Week \| Month, Today \| Tomorrow \| Rest of the week, On the day \| Before, Home \| Here \| Other); `tabs` when it switches what's shown under it. Every choice like these is one, never pills or tabs of a screen's own (kid mode's big day buttons aside) |
 | `List`, `ListRow` (`ListRow.tsx`) | rows with something on the left (`leading`), a `title` and `detail`, and something on the right (`trailing`: a Switch, a button). `onClick` makes the row tappable; `divided` lines them up with rules between. |
 | `Notice` (`Notice.tsx`) | a one-line note across the top of a page (sync failed, changes waiting) in a `tone` (`info`, `warn`, `danger`), small; `details` opens on a tap with the reason and what to do |
-| `Sheet`, `ConfirmDialog`, `Switch`, `Toast` | dialogs, a question before something can't be undone, on/off, a short note at the bottom |
+| `Sheet`, `ConfirmDialog`, `Switch`, `Toast` | dialogs, a question before something can't be undone, on/off, a short note at the bottom right (on a phone, above the bar) |
+| `Floats` (`Floats.tsx`) | where what floats over every page is stacked: toasts and time-to-leave alerts (the offline note is at the top). Put a new one inside it, never `position: fixed` of its own |
+| `SwipeAway` (`SwipeAway.tsx`) | round something in `Floats`: a swipe left or right sends it away (`onAway`) |
 
 **See them all:** while developing (`npm run dev`), open `/design`: every shared name and component, live in light or dark and each accent. It reads the names from `app.css` itself, so it never falls behind. The built app doesn't have it.
 
@@ -150,7 +152,7 @@ How big a thing you press is, at least: its height, and its width when it's squa
 
 ## Layers
 
-What sits over what is named by role, bottom to top: `--layer-fab`, `--layer-nav`, `--layer-panel`, `--layer-menu`, `--layer-sheet`, `--layer-saver`, `--layer-alert`, `--layer-toast`, `--layer-celebration`, `--layer-photo`. Use the role, not a number. Inside one component, small numbers (0 to 5) order its own parts.
+What sits over what is named by role, bottom to top: `--layer-fab`, `--layer-nav`, `--layer-panel`, `--layer-menu`, `--layer-sheet`, `--layer-saver`, `--layer-toast`, `--layer-celebration`, `--layer-photo`. Use the role, not a number. Inside one component, small numbers (0 to 5) order its own parts.
 
 ## Screen sizes
 
