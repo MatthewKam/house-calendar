@@ -80,9 +80,8 @@
 /* A pop-up that broke: its message floats over the page, with Close. */
 .popupProblem {
 	position: fixed;
-	left: 50%;
-	bottom: calc(5rem + env(safe-area-inset-bottom));
-	translate: -50% 0;
+	right: calc(1rem + var(--inset-right));
+	bottom: calc(5.5rem + env(safe-area-inset-bottom));
 	z-index: var(--layer-toast);
 	width: min(26rem, calc(100% - 2rem));
 	box-shadow: var(--shadow-lg);

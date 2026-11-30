@@ -52,6 +52,7 @@ import TaskDialog from './components/tasks/TaskDialog';
 import { taskProgress } from './lib/tasks';
 import Celebration from './components/ui/Celebration';
 import Toast, { type ToastMessage } from './components/ui/Toast';
+import Floats from './components/ui/Floats';
 import OfflineBar from './components/ui/OfflineBar';
 import { PHONE, PHONE_SIDEWAYS, SHORT_DESKTOP, useMediaQuery } from './lib/useMediaQuery';
 import { useFlyerDrop } from './lib/useFlyerDrop';
@@ -400,7 +401,7 @@ export default function App() {
 					</Suspense>
 				)}
 				{cheer.cheer && <Celebration cheer={cheer.cheer} onDone={cheer.done} />}
-				{toast && <Toast message={toast} onDone={closeToast} />}
+				<Floats kid>{toast && <Toast message={toast} onDone={closeToast} />}</Floats>
 			</>
 		);
 	}
@@ -661,14 +662,16 @@ export default function App() {
 				</Suspense>
 			)}
 			{cheer.cheer && <Celebration cheer={cheer.cheer} onDone={cheer.done} />}
-			{/* "Time to leave" alerts, on whichever page is showing (above the screen saver too). */}
-			<LeaveAlerts />
 			{/* No connection: said at the top of every page (not in kid mode: nothing for them to do about it). */}
 			<OfflineBar />
 			{/* Just signed in on the website: offer a passkey for next time. */}
 			<PasskeyOffer />
 
-			{toast && <Toast message={toast} onDone={closeToast} />}
+			<Floats>
+				{/* "Time to leave" alerts, on whichever page is showing (above the screen saver too). */}
+				<LeaveAlerts />
+				{toast && <Toast message={toast} onDone={closeToast} />}
+			</Floats>
 		</>
 	);
 }
