@@ -220,6 +220,12 @@
 .none {
 	color: var(--muted);
 }
+/* On a card, where there's nothing: No reminders, Nothing due today. */
+.kid .none {
+	margin: 0;
+	font-style: italic;
+	font-size: var(--text-sm);
+}
 
 /* ---- Times of day, categories and points ---- */
 .timeGroup {
@@ -228,7 +234,7 @@
 	gap: var(--space-2);
 }
 .timeHead {
-	margin: var(--space-2) 0 0;
+	margin: 0;
 	font-size: var(--text-xs);
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
@@ -241,6 +247,8 @@
 	gap: var(--space-2);
 	width: 100%;
 	min-height: 2.75rem;
+	/* As tall to tap, but its words sit closer to what's above and below. */
+	margin-block: calc(-1 * var(--space-3));
 	padding: 0;
 	letter-spacing: inherit;
 	text-transform: inherit;

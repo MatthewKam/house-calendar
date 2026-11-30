@@ -18,9 +18,11 @@ export function useScreenSaver() {
 	// The photos and videos picked for it (on the Photos page), once ready.
 	const photos = (usePhotos().data ?? []).filter((p) => p.inSlideshow && p.ready);
 	const [on, setOn] = useState(false);
+	/** It will start by itself here once the screen is idle. */
+	const ready = settings.enabled && !phone && photos.length > 0;
 
 	useEffect(() => {
-		if (!settings.enabled || phone || photos.length === 0) return;
+		if (!ready) return;
 		let timer: ReturnType<typeof setTimeout>;
 		const fire = () => {
 			if (document.querySelector('[class*="_scrim_"], [role="dialog"]')) {
@@ -40,7 +42,7 @@ export function useScreenSaver() {
 			clearTimeout(timer);
 			events.forEach((e) => window.removeEventListener(e, arm));
 		};
-	}, [settings.enabled, settings.idleMinutes, phone, photos.length]);
+	}, [ready, settings.idleMinutes]);
 
-	return { on: on && photos.length > 0, photos, settings, show: () => setOn(true), hide: () => setOn(false) };
+	return { on: on && photos.length > 0, ready, photos, settings, show: () => setOn(true), hide: () => setOn(false) };
 }

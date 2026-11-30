@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { percent, type Progress } from '../../lib/tasks';
 import { momentKind } from '../../lib/moments';
 import type { Member, Moment } from '../../lib/types';
@@ -14,6 +15,8 @@ interface Props {
 	progress?: Progress;
 	/** Stars in their bucket, still to put in jars (on the Rewards page); none shown for a grown-up. */
 	stars?: number;
+	/** Under the stars (or the name): the card's one add button. */
+	add?: ReactNode;
 	showHistory: boolean;
 	onHistory: () => void;
 	/** Today's moments for this kid, shown as stickers. */
@@ -31,6 +34,7 @@ export default function KidHeader({
 	grownUp,
 	progress: p,
 	stars,
+	add,
 	showHistory,
 	onHistory,
 	moments,
@@ -90,6 +94,12 @@ export default function KidHeader({
 					<span>
 						<b>{stars}</b> {stars === 1 ? 'star' : 'stars'} to spend
 					</span>
+				</div>
+			)}
+			{/* A tap here adds, rather than folding the card. */}
+			{add && (
+				<div className={s.addRow} onClick={(e) => e.stopPropagation()}>
+					{add}
 				</div>
 			)}
 			{moments.length > 0 && (

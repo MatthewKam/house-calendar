@@ -226,3 +226,27 @@ export const forgetFacePin = (memberId: string) => FaceIdPin.remove({ account: p
 /** The saved PIN after Face ID; throws (code "canceled" or "missing") when there's none to give. */
 export const readFacePin = async (memberId: string, reason: string) =>
 	(await FaceIdPin.read({ account: pinAccount(memberId), reason })).pin;
+
+// Keeping the screen on in the app (ios/App/App/KeepAwake.swift), which knows the battery and Low Power
+// Mode (useWakeLock.ts). An app built before this, and the website, keep the browser's way.
+export type AppWakeStatus = 'on' | 'off' | 'low-battery' | 'low-power';
+const KeepAwake = registerPlugin<{
+	set(o: { on: boolean }): Promise<{ status: AppWakeStatus }>;
+	addListener(event: 'status', heard: (e: { status: AppWakeStatus }) => void): Promise<{ remove(): Promise<void> }>;
+}>('KeepAwake');
+export const appKeepsAwake = () => isApp && Capacitor.isPluginAvailable('KeepAwake');
+/** Keeps the app's screen on, saying how it's going, until the function it returns is called. */
+export function keepAppAwake(heard: (status: AppWakeStatus) => void, failed: (why: string) => void) {
+	let stopped = false;
+	const fail = (err: unknown) => !stopped && failed(err instanceof Error ? err.message : String(err));
+	const listening = KeepAwake.addListener('status', (e) => !stopped && heard(e.status));
+	listening.catch(fail);
+	KeepAwake.set({ on: true }).then((e) => !stopped && heard(e.status), fail);
+	return () => {
+		stopped = true;
+		listening.then((l) => l.remove()).catch(() => {});
+		KeepAwake.set({ on: false }).catch(() => {});
+	};
+}
+// The page loaded again (the app itself still running) starts without the hold the last one had.
+if (appKeepsAwake()) KeepAwake.set({ on: false }).catch(() => {});
