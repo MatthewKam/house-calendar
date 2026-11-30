@@ -53,7 +53,7 @@ public class HotActionsPlugin: CAPPlugin, CAPBridgedPlugin, UIImagePickerControl
     /// The action waiting, if any; it's only given once.
     @objc func take(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            if let action = HotActions.take() { call.resolve(["action": action]) } else { call.resolve() }
+            if let action = HotActions.take() { call.resolve(["action": action]) } else { call.resolve([:]) }
         }
     }
 
@@ -93,7 +93,7 @@ public class HotActionsPlugin: CAPPlugin, CAPBridgedPlugin, UIImagePickerControl
 
     public func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
         picker.dismiss(animated: true)
-        call?.resolve()
+        call?.resolve([:])
         call = nil
     }
 }

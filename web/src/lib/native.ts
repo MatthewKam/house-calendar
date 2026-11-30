@@ -254,8 +254,8 @@ if (appKeepsAwake()) KeepAwake.set({ on: false }).catch(() => {});
 // Straight into one thing from outside the app: pressing and holding Sprig's icon (ios/App/App/HotActions.swift,
 // useHotAction.ts). Nothing in an app built before this, or on the website.
 const HotActions = registerPlugin<{
-	take(): Promise<{ action?: string }>;
-	camera(): Promise<{ jpeg?: string }>;
+	take(): Promise<{ action?: string } | undefined>;
+	camera(): Promise<{ jpeg?: string } | undefined>;
 	addListener(event: 'picked', heard: () => void): Promise<{ remove(): Promise<void> }>;
 }>('HotActions');
 const hasHotActions = () => isApp && Capacitor.isPluginAvailable('HotActions');
@@ -265,7 +265,7 @@ export function onHotAction(heard: (action: string) => void) {
 	let stopped = false;
 	const take = () =>
 		void HotActions.take().then(
-			({ action }) => action && !stopped && heard(action),
+			(r) => r?.action && !stopped && heard(r.action),
 			() => {},
 		);
 	const listening = HotActions.addListener('picked', take);
@@ -278,7 +278,7 @@ export function onHotAction(heard: (action: string) => void) {
 }
 /** A picture from the app's camera, or null when it's closed. Throws with code 'denied' or 'unavailable'. */
 export async function takePicture(): Promise<File | null> {
-	const { jpeg } = await HotActions.camera();
+	const jpeg = (await HotActions.camera())?.jpeg;
 	if (!jpeg) return null;
 	return new File([Uint8Array.from(atob(jpeg), (c) => c.charCodeAt(0))], 'flyer.jpg', { type: 'image/jpeg' });
 }

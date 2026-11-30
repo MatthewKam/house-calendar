@@ -43,7 +43,7 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Sprig uses the microphone when you tell it something with Say it, or record an animal noise for the learning games.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Sprig turns what you say into text for Say it.</string>
+	<string>Sprig turns what you say into text for Say it, on your device when it can. Sprig never gets the sound.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
