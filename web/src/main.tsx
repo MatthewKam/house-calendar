@@ -4,6 +4,7 @@ import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react
 import App from './App';
 import AuthGate from './components/account/AuthGate';
 import ErrorBoundary from './components/ui/ErrorBoundary';
+import { lazyPage } from './lib/lazyPage';
 import './styles/app.css';
 import { guardTouch } from './lib/touchGuard';
 import { keys } from './lib/queries';
@@ -74,7 +75,7 @@ const recipePage = /^\/recipe\/([0-9a-f-]{36})\/([A-Za-z0-9_-]{32})\/?$/.exec(lo
 // The admin page (components/admin), at /admin: its own page, loaded only there. The server answers it only
 // for the admin; anyone else sees "Nothing here".
 const adminPage = location.pathname === '/admin';
-const AdminPage = lazy(() => import('./components/admin/AdminPage'));
+const AdminPage = lazyPage(() => import('./components/admin/AdminPage'));
 
 // Google and iCloud are read again each time Sprig opens or comes back into view, so a change made in
 // their own apps shows straight away rather than at the next 5-minute pass (the server keeps it to one

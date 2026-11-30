@@ -1406,9 +1406,10 @@ button.ideaSearch {
 	background: var(--accent);
 	color: var(--on-accent);
 }
-/* Search: an icon beside the page's title; tapped, a box under the tabs. */
+/* Search: an icon first among the filters; tapped, a box across the row under them. */
 .searchButton {
 	display: grid;
+	align-self: center;
 	place-items: center;
 	width: var(--tap);
 	min-height: var(--tap);
@@ -1432,8 +1433,11 @@ button.ideaSearch {
 	color: var(--on-accent);
 }
 .searchBox {
-	composes: pageColumn from global;
-	flex: none;
+	flex: 1 0 100%;
+}
+/* Inside the box: the list's edge would cut it off on a phone. */
+input.searchBox:focus-visible {
+	outline-offset: -2px;
 }
 /* A list and rows: one column, a recipe a row. */
 .rows {

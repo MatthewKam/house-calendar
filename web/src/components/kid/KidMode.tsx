@@ -1,7 +1,6 @@
 import KidColors from '../account/KidColors';
 import { isOlderKid } from '../../lib/people';
 import {
-	lazy,
 	Suspense,
 	useEffect,
 	useLayoutEffect,
@@ -39,9 +38,10 @@ import s from './styles/KidMode.module.css';
 import { firstName } from '../../lib/people';
 import GrownUpPin from '../account/GrownUpPin';
 import { LEARN_ON } from '../../lib/features';
+import { lazyPage } from '../../lib/lazyPage';
 
 /** Learn's games load when the tab is first opened, so Today shows without waiting for them. */
-const LearnTab = lazy(() => import('../learn/LearnTab'));
+const LearnTab = lazyPage(() => import('../learn/LearnTab'));
 
 interface Props {
 	today: string;
