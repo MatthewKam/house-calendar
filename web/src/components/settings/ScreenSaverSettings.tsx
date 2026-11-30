@@ -15,6 +15,7 @@ const WAKE: Record<WakeStatus, string> = {
 	on: 'This screen stays on, so the screen saver takes over instead of it sleeping. If it still sleeps, set its Auto-Lock to Never.',
 	off: 'This screen may sleep (the screen saver is off, or no photos are picked for it).',
 	'low-battery': 'The battery is low, so this screen may sleep.',
+	'low-power': 'Low Power Mode is on, so this screen may sleep.',
 	'needs-https': "Keeping this screen on with a hidden video (the wall's https:// address would do it better).",
 	unsupported: 'Keeping this screen on with a hidden video (this browser has no wake lock).',
 	refused: 'Keeping this screen on with a hidden video: the wake lock was refused',

@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { appKeepsAwake, keepAppAwake } from './native';
 
 /** Below this (and not charging), the screen is left to sleep as usual. */
 const LOW_BATTERY = 0.2;
@@ -55,7 +56,7 @@ if (typeof document !== 'undefined') {
 }
 
 /** How keeping the screen on is going, for Settings. */
-export type WakeStatus = 'on' | 'off' | 'low-battery' | 'needs-https' | 'unsupported' | 'refused';
+export type WakeStatus = 'on' | 'off' | 'low-battery' | 'low-power' | 'needs-https' | 'unsupported' | 'refused';
 let status: WakeStatus = 'off';
 let reason = '';
 const listeners = new Set<() => void>();
@@ -65,7 +66,9 @@ function setStatus(next: WakeStatus, why = '') {
 	// Not held (refused, no support, no https): the video keeps it awake instead. On an iPad or
 	// iPhone always, even when the lock says yes: in a home-screen app (before iPadOS 18.4) it agrees
 	// but doesn't keep the screen on. Not when the battery's low or it isn't wanted.
-	keepAwakeVideo(next !== 'off' && next !== 'low-battery' && (next !== 'on' || APPLE_TOUCH));
+	// The app does without the video: its own hold is enough, and a video would outlast the low battery.
+	const sleeps = next === 'off' || next === 'low-battery' || next === 'low-power';
+	keepAwakeVideo(!sleeps && !appKeepsAwake() && (next !== 'on' || APPLE_TOUCH));
 	listeners.forEach((l) => l());
 }
 /** Whether the screen is being kept on (and if not, why), updating as it changes. */
@@ -151,6 +154,15 @@ function keepAwakeInBrowser() {
 	};
 }
 
+/** The app's way (its own plugin). Returns how to stop. */
+function keepAwakeInApp() {
+	const letGo = keepAppAwake(setStatus, (why) => setStatus('refused', why));
+	return () => {
+		letGo();
+		setStatus('off');
+	};
+}
+
 // Several parts of the page can want the screen on at once (a recipe open on the wall): it's kept on
 // from the first until the last lets go.
 let holders = 0;
@@ -158,7 +170,7 @@ let stop: (() => void) | null = null;
 /** Keeps the screen on until the function it returns is called. */
 export function holdAwake() {
 	holders++;
-	stop ??= keepAwakeInBrowser();
+	stop ??= appKeepsAwake() ? keepAwakeInApp() : keepAwakeInBrowser();
 	let held = true;
 	return () => {
 		if (!held) return;
@@ -175,7 +187,7 @@ export function holdAwake() {
  * which needs an HTTPS page. Safari may refuse a request no one tapped for, so it's asked for again on
  * any tap whenever it isn't held; the browser also lets it go while the page is hidden. Not when the
  * battery is low: Chrome says how full it is (let go at 20% unless charging); on an iPad, iPadOS
- * refuses it in Low Power Mode.
+ * refuses it in Low Power Mode. The app uses its own plugin instead, which checks both.
  */
 export function useWakeLock(active: boolean) {
 	useEffect(() => (active ? holdAwake() : undefined), [active]);

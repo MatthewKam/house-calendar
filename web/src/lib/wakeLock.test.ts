@@ -6,6 +6,16 @@ let battery: EventTarget & { level: number; charging: boolean };
 let request: ReturnType<typeof vi.fn>;
 let held = 0;
 
+// The app's plugin, when a test is in the app.
+const app = vi.hoisted(() => ({ on: false, tell: (_: string) => {}, stop: vi.fn() }));
+vi.mock('./native', () => ({
+	appKeepsAwake: () => app.on,
+	keepAppAwake: (heard: (s: string) => void) => {
+		app.tell = heard;
+		return app.stop;
+	},
+}));
+
 function newLock() {
 	held++;
 	return Object.assign(new EventTarget(), {
@@ -21,6 +31,8 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 beforeEach(() => {
 	vi.resetModules();
 	held = 0;
+	app.on = false;
+	app.stop.mockClear();
 	page = Object.assign(new EventTarget(), { visibilityState: 'visible' });
 	battery = Object.assign(new EventTarget(), { level: 1, charging: false });
 	request = vi.fn(async () => newLock());
@@ -75,6 +87,17 @@ describe('keeping the screen on', () => {
 		page.dispatchEvent(new Event('visibilitychange'));
 		await settle();
 		expect(held).toBe(1);
+	});
+
+	it("leaves it to the app's plugin in the app, with no video", async () => {
+		app.on = true;
+		const letGo = await hold();
+		// Would throw (there's no createElement here) if the video were started.
+		app.tell('on');
+		app.tell('low-power');
+		expect(request).not.toHaveBeenCalled();
+		letGo();
+		expect(app.stop).toHaveBeenCalledOnce();
 	});
 
 	it('gives back a lock that arrives after it was let go', async () => {
