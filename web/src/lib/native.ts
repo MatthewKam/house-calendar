@@ -250,3 +250,35 @@ export function keepAppAwake(heard: (status: AppWakeStatus) => void, failed: (wh
 }
 // The page loaded again (the app itself still running) starts without the hold the last one had.
 if (appKeepsAwake()) KeepAwake.set({ on: false }).catch(() => {});
+
+// Straight into one thing from outside the app: pressing and holding Sprig's icon (ios/App/App/HotActions.swift,
+// useHotAction.ts). Nothing in an app built before this, or on the website.
+const HotActions = registerPlugin<{
+	take(): Promise<{ action?: string }>;
+	camera(): Promise<{ jpeg?: string }>;
+	addListener(event: 'picked', heard: () => void): Promise<{ remove(): Promise<void> }>;
+}>('HotActions');
+const hasHotActions = () => isApp && Capacitor.isPluginAvailable('HotActions');
+/** Hears each action picked, from one that started the app on. Returns how to stop listening. */
+export function onHotAction(heard: (action: string) => void) {
+	if (!hasHotActions()) return () => {};
+	let stopped = false;
+	const take = () =>
+		void HotActions.take().then(
+			({ action }) => action && !stopped && heard(action),
+			() => {},
+		);
+	const listening = HotActions.addListener('picked', take);
+	// Listening first, so one picked meanwhile isn't missed.
+	void listening.then(() => !stopped && take()).catch(() => {});
+	return () => {
+		stopped = true;
+		listening.then((l) => l.remove()).catch(() => {});
+	};
+}
+/** A picture from the app's camera, or null when it's closed. Throws with code 'denied' or 'unavailable'. */
+export async function takePicture(): Promise<File | null> {
+	const { jpeg } = await HotActions.camera();
+	if (!jpeg) return null;
+	return new File([Uint8Array.from(atob(jpeg), (c) => c.charCodeAt(0))], 'flyer.jpg', { type: 'image/jpeg' });
+}

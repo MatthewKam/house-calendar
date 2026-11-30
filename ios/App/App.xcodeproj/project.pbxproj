@@ -22,6 +22,7 @@
 		9582B6A32FE993B00072D4E8 /* PhoneCalendars.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6A22FE993B00072D4E8 /* PhoneCalendars.swift */; };
 		9582B6A52FE993B00072D4E8 /* FaceIdPin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6A42FE993B00072D4E8 /* FaceIdPin.swift */; };
 		9582B6A72FE993B00072D4E8 /* KeepAwake.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6A62FE993B00072D4E8 /* KeepAwake.swift */; };
+		9582B6B72FE993B00072D4E8 /* HotActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6B62FE993B00072D4E8 /* HotActions.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -42,6 +43,7 @@
 		9582B6A22FE993B00072D4E8 /* PhoneCalendars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneCalendars.swift; sourceTree = "<group>"; };
 		9582B6A42FE993B00072D4E8 /* FaceIdPin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceIdPin.swift; sourceTree = "<group>"; };
 		9582B6A62FE993B00072D4E8 /* KeepAwake.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepAwake.swift; sourceTree = "<group>"; };
+		9582B6B62FE993B00072D4E8 /* HotActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotActions.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
@@ -83,6 +85,7 @@
 				9582B6A22FE993B00072D4E8 /* PhoneCalendars.swift */,
 				9582B6A42FE993B00072D4E8 /* FaceIdPin.swift */,
 				9582B6A62FE993B00072D4E8 /* KeepAwake.swift */,
+				9582B6B62FE993B00072D4E8 /* HotActions.swift */,
 				9582B6922FE993B00072D4E8 /* App.entitlements */,
 				9582B6932FE993B00072D4E8 /* PrivacyInfo.xcprivacy */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
@@ -187,6 +190,7 @@
 				9582B6A32FE993B00072D4E8 /* PhoneCalendars.swift in Sources */,
 				9582B6A52FE993B00072D4E8 /* FaceIdPin.swift in Sources */,
 				9582B6A72FE993B00072D4E8 /* KeepAwake.swift in Sources */,
+				9582B6B72FE993B00072D4E8 /* HotActions.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

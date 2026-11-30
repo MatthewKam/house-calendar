@@ -45,6 +45,8 @@ import GrownUpPin from './components/account/GrownUpPin';
 import { useKidMode } from './lib/useKidMode';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './lib/api';
+import { hotStep, useHotAction, type HotAction } from './lib/useHotAction';
+import { takePicture } from './lib/native';
 import { useCheer } from './lib/useCheer';
 import TaskDialog from './components/tasks/TaskDialog';
 import { taskProgress } from './lib/tasks';
@@ -81,7 +83,7 @@ type Open =
 	| { kind: 'kidModeStart' }
 	| { kind: 'kidModeLeave' }
 	/** The phone's +: Add to a list, Caught being good. */
-	| { kind: 'list' }
+	| { kind: 'list'; groceries?: boolean }
 	| { kind: 'good' }
 	/** Say it, or Snap a flyer (with its photo). */
 	| { kind: 'capture'; photo?: File };
@@ -179,7 +181,8 @@ export default function App() {
 	// Add a recipe from the phone's +, for the Recipes page to open.
 	const [addingRecipe, setAddingRecipe] = useState(false);
 	// Say it, or Snap a flyer: on when the server has Claude.
-	const captureOn = useQuery({ queryKey: ['capture'], queryFn: api.captureOn, staleTime: Infinity }).data?.on ?? false;
+	const capture = useQuery({ queryKey: ['capture'], queryFn: api.captureOn, staleTime: Infinity });
+	const captureOn = capture.data?.on ?? false;
 	const kidDevice =
 		signedIn?.kind === 'device' && signedIn.role === 'kid' && !parentLock.parent ? signedIn.memberId : null;
 	// A flyer's photo dragged onto the page is read like Snap a flyer (on Photos, a drop adds to the album).
@@ -230,6 +233,46 @@ export default function App() {
 					: `Google Calendar: ${result}`,
 		});
 	}, []);
+
+	// Picked by pressing and holding Sprig's icon (the iPhone app).
+	const [hot, hotDone] = useHotAction();
+	function runHot(action: HotAction) {
+		if (action === 'say') setOpen({ kind: 'capture' });
+		else if (action === 'task') setOpen({ kind: 'task', blank: true });
+		else if (action === 'groceries') setOpen({ kind: 'list', groceries: true });
+		else
+			takePicture().then(
+				(photo) => photo && setOpen({ kind: 'capture', photo }),
+				(e: { code?: string }) =>
+					setToast({
+						text:
+							e.code === 'denied'
+								? "Sprig can't use the camera. Turn it on in the iPhone's Settings, under Sprig."
+								: "The camera can't open right now.",
+					}),
+			);
+	}
+	// Runs after each render while one waits, as any of what it waits for may be what changed.
+	// eslint-disable-next-line react-hooks/exhaustive-deps
+	useEffect(() => {
+		if (!hot) return;
+		const step = hotStep(hot, {
+			ready: !!auth && members.length > 0,
+			kid: !!kidView,
+			parent: parentLock.parent,
+			captureOn:
+				capture.data?.on ??
+				(capture.isError || capture.fetchStatus === 'paused' ? ('offline' as const) : ('loading' as const)),
+			busy: !!open && open.kind !== 'unlock',
+		});
+		if (step.do === 'wait') return;
+		hotDone();
+		if (step.do === 'drop') return;
+		saver.hide();
+		if (step.do === 'say') setToast({ text: step.text });
+		else if (step.do === 'unlock') setOpen({ kind: 'unlock', then: () => runHot(hot) });
+		else runHot(hot);
+	});
 
 	// Any edit that couldn't be saved (it was shown straight away, and has been put back).
 	useEffect(() => {
@@ -564,6 +607,7 @@ export default function App() {
 				)}
 				{open?.kind === 'list' && (
 					<AddToListSheet
+						groceries={open.groceries}
 						onClose={close}
 						onNewList={() => {
 							close();

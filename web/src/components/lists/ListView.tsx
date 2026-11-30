@@ -228,8 +228,11 @@ function NewListSheet({ onClose, onMade }: { onClose: () => void; onMade?: (id: 
 export function AddToListSheet({
 	onClose,
 	onNewList,
+	groceries,
 }: {
 	onClose: () => void;
+	/** Starts on Groceries, when there is one. */
+	groceries?: boolean;
 	/** No lists yet, and no grown-up here to make one: off to the Lists page. */ onNewList: () => void;
 }) {
 	const lists = useLists().data;
@@ -239,7 +242,10 @@ export function AddToListSheet({
 	const [title, setTitle] = useState('');
 	const [listId, setListId] = useState<string | null>(null);
 	const [added, setAdded] = useState<string | null>(null);
-	const chosen = lists?.find((l) => l.id === listId) ?? lists?.[0];
+	const chosen =
+		lists?.find((l) => l.id === listId) ??
+		(groceries ? lists?.find((l) => l.title.trim().toLowerCase() === 'groceries') : undefined) ??
+		lists?.[0];
 	return (
 		<>
 			{/* Making a new list: this one steps aside for it, and comes back with the new list picked. */}

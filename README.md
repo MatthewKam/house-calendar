@@ -527,6 +527,9 @@ rather than a cookie (`web/src/lib/native.ts`); pictures carry a media key that 
   Face ID (or Touch ID), tied to the faces enrolled now and kept on this device only. Leaving kid mode, stars in jars
   and unlocking then ask for Face ID and send that PIN; the server still checks it, and a PIN it turns down is
   forgotten. Never offered on a kid's device or the wall.
+- **Hot actions** (`ios/App/App/HotActions.swift`, `web/src/lib/useHotAction.ts`): pressing and holding Sprig's icon
+  offers Say it, Snap a flyer, Add a task and Add to Groceries (listed in `Info.plist`). What's picked waits in the app
+  until the page has loaded. A locked device asks for the PIN first (not for Groceries); a kid's screen does nothing.
 - The icon and launch screen come from `web/public/icon.svg` and `wordmark.svg`; the camera, microphone, speech and
   location messages iPhone shows are in `ios/App/App/Info.plist`.
 
