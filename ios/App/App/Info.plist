@@ -35,7 +35,7 @@
 	<key>NSCalendarsUsageDescription</key>
 	<string>Sprig shows the calendars you pick to your family, so everyone's events are in one place.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Sprig uses the camera when you snap a flyer or add a family photo.</string>
+	<string>Sprig uses the camera when you snap a flyer or a recipe, or add a family photo.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Sprig uses Face ID instead of your guardian PIN, when you turn it on in Settings.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
@@ -81,7 +81,7 @@
 			<key>UIApplicationShortcutItemType</key>
 			<string>com.sprigfamily.app.snap</string>
 			<key>UIApplicationShortcutItemTitle</key>
-			<string>Snap a flyer</string>
+			<string>Snap it</string>
 			<key>UIApplicationShortcutItemIconSymbolName</key>
 			<string>camera</string>
 		</dict>

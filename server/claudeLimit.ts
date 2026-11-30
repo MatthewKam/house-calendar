@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 
-// Asking Claude costs money: Snap a flyer and Say it, reading a recipe, Dish ideas and Surprise me. Anyone
+// Asking Claude costs money: Snap it and Say it, reading a recipe, Dish ideas and Surprise me. Anyone
 // can make a free account, so each household gets a fair amount and no more: plenty for a family, and a
 // stop for anyone hammering it. Counted per household, in memory (a restart forgets, which is fine).
 

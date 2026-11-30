@@ -21,7 +21,7 @@ interface Props {
 	phone?: boolean;
 	/** The quick-add button in the middle of the phone bar. */
 	center?: ReactNode;
-	/** Say it and Snap a flyer (grown-ups, with Claude on the server); phones have them in the +. */
+	/** Say it and Snap it (grown-ups, with Claude on the server); phones have them in the +. */
 	capture?: { onSay: () => void; onSnap: (photo: File) => void };
 }
 
@@ -137,7 +137,7 @@ export default function NavBar({ page, onPage, onSettings, lock, phone, center, 
 						<span className={s.label}>Say it</span>
 					</button>
 					{/* A tablet asks: take a photo, or pick one; a computer opens its files. */}
-					<button className={s.item} onClick={() => snap.current?.click()} aria-label="Snap a flyer">
+					<button className={s.item} onClick={() => snap.current?.click()} aria-label="Snap it">
 						<SnapIcon />
 						<span className={s.label}>Snap</span>
 					</button>

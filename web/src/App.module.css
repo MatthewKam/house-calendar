@@ -57,7 +57,7 @@
 	}
 }
 
-/* A flyer's photo being dragged over the page (Snap a flyer by dropping it). */
+/* A flyer's photo being dragged over the page (Snap it by dropping it). */
 .flyerDrop {
 	position: fixed;
 	inset: 0;

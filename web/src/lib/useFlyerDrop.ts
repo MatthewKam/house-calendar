@@ -7,7 +7,7 @@ const isImage = (f: File) => f.type.startsWith('image/') || /\.(heic|heif|jpe?g|
  * Pictures dragged onto the page (computers, and tablets side by side with Files or Photos). While
  * `enabled`, a file dragged over the window shows the drop area (`dragging`); dropped images (in the
  * order dropped) go to `onImages`, anything else to `onOther` (to say it wasn't a picture). One page at a
- * time takes them: Recipes for a recipe's pictures, otherwise Snap a flyer (useFlyerDrop).
+ * time takes them: Recipes for a recipe's pictures, otherwise a flyer (useFlyerDrop).
  */
 export function useImageDrop(enabled: boolean, onImages: (images: File[]) => void, onOther: () => void) {
 	const [dragging, setDragging] = useState(false);
@@ -57,7 +57,7 @@ export function useImageDrop(enabled: boolean, onImages: (images: File[]) => voi
 	return dragging;
 }
 
-/** Snap a flyer by dropping its photo: the first picture dropped. */
+/** A flyer read by dropping its photo: the first picture dropped. */
 export function useFlyerDrop(enabled: boolean, onFlyer: (photo: File) => void, onOther: () => void) {
 	const onImages = useCallback((images: File[]) => onFlyer(images[0]), [onFlyer]);
 	return useImageDrop(enabled, onImages, onOther);

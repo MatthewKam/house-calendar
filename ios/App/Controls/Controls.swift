@@ -34,10 +34,10 @@ struct SayItControl: ControlWidget {
 struct SnapControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.sprigfamily.app.control.snap") {
-            ControlWidgetButton(action: SnapIntent()) { Label("Snap a flyer", systemImage: "camera.fill") }
+            ControlWidgetButton(action: SnapIntent()) { Label("Snap it", systemImage: "camera.fill") }
         }
-        .displayName("Snap a flyer")
-        .description("Photograph a flyer to add what's on it.")
+        .displayName("Snap it")
+        .description("Photograph a flyer or a recipe to add what's on it.")
     }
 }
 

@@ -55,7 +55,7 @@ struct SayItIntent: AppIntent {
 
 @available(iOS 18, *)
 struct SnapIntent: AppIntent {
-    static let title: LocalizedStringResource = "Snap a flyer"
+    static let title: LocalizedStringResource = "Snap it"
     static let description = IntentDescription("Opens Sprig's camera.")
     static let openAppWhenRun = true
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication

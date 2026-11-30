@@ -121,7 +121,7 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string) {
 		).map(toPhoto),
 	);
 
-	// A flyer (from Snap a flyer) is kept for the events read from it; once none are left, it goes.
+	// A flyer (from Snap it) is kept for the events read from it; once none are left, it goes.
 	function sweepFlyers() {
 		const gone = db
 			.prepare(

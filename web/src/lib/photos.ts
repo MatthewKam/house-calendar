@@ -100,7 +100,7 @@ export async function uploadPhoto(p: Prepared, inSlideshow: boolean, onProgress:
 	return photo;
 }
 
-/** A flyer's photo (Snap a flyer), kept with the events read from it rather than in the album. */
+/** A flyer's photo (Snap it), kept with the events read from it rather than in the album. */
 export async function uploadFlyer(file: File): Promise<Photo> {
 	const p = await preparePhoto(file);
 	const query = new URLSearchParams({

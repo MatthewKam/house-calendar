@@ -35,6 +35,7 @@ import ListView, { AddToListSheet } from './components/lists/ListView';
 import QuickAdd, { type QuickAction } from './components/nav/QuickAdd';
 import MomentDialog from './components/tasks/MomentDialog';
 import CaptureSheet from './components/capture/CaptureSheet';
+import SnapSheet from './components/capture/SnapSheet';
 import RewardsPage from './components/rewards/RewardsPage';
 import { useScreenSaver } from './lib/useScreenSaver';
 import { useWakeLock } from './lib/useWakeLock';
@@ -87,8 +88,10 @@ type Open =
 	/** The phone's +: Add to a list, Caught being good. */
 	| { kind: 'list' }
 	| { kind: 'good' }
-	/** Say it, or Snap a flyer (with its photo). */
-	| { kind: 'capture'; photo?: File; listenNow?: boolean };
+	/** Snap it: its photos, for picking what they are. */
+	| { kind: 'snap'; photos: File[] }
+	/** Say it, or a flyer (with its photo; `snapped`: from Snap it, which it can go back to). */
+	| { kind: 'capture'; photo?: File; snapped?: boolean; listenNow?: boolean };
 
 /** Each page, as a message names it ("Something went wrong with Tasks"). */
 const PAGE_NAMES: Record<Page, string> = {
@@ -182,12 +185,14 @@ export default function App() {
 	const [pickedPhotos, setPickedPhotos] = useState<File[] | null>(null);
 	// Add a recipe from the phone's +, for the Recipes page to open.
 	const [addingRecipe, setAddingRecipe] = useState(false);
-	// Say it, or Snap a flyer: on when the server has Claude.
+	// A recipe's pictures from Snap it, on their way to the Recipes page.
+	const [snappedRecipe, setSnappedRecipe] = useState<File[] | null>(null);
+	// Say it, or Snap it: on when the server has Claude.
 	const capture = useQuery({ queryKey: ['capture'], queryFn: api.captureOn, staleTime: Infinity });
 	const captureOn = capture.data?.on ?? false;
 	const kidDevice =
 		signedIn?.kind === 'device' && signedIn.role === 'kid' && !parentLock.parent ? signedIn.memberId : null;
-	// A flyer's photo dragged onto the page is read like Snap a flyer (on Photos, a drop adds to the album).
+	// A flyer's photo dragged onto the page is read straight away (on Photos, a drop adds to the album).
 	const takeFlyer = useCallback((photo: File) => setOpen({ kind: 'capture', photo }), []);
 	const notAPhoto = useCallback(() => setToast({ text: 'Drop a photo of the flyer (a JPEG, PNG or HEIC)' }), []);
 	const draggingFlyer = useFlyerDrop(
@@ -198,7 +203,8 @@ export default function App() {
 			!kidDevice &&
 			page !== 'photos' &&
 			page !== 'recipes' &&
-			open?.kind !== 'capture',
+			open?.kind !== 'capture' &&
+			open?.kind !== 'snap',
 		takeFlyer,
 		notAPhoto,
 	);
@@ -244,7 +250,7 @@ export default function App() {
 		else if (action === 'list') setOpen({ kind: 'list' });
 		else
 			takePicture().then(
-				(photo) => photo && setOpen({ kind: 'capture', photo }),
+				(photo) => photo && setOpen({ kind: 'snap', photos: [photo] }),
 				(e: { code?: string }) =>
 					setToast({
 						text:
@@ -443,7 +449,7 @@ export default function App() {
 		// Nearest the thumb.
 		...(parentLock.parent && captureOn
 			? [
-					{ kind: 'snap' as const, files: (files: File[]) => setOpen({ kind: 'capture', photo: files[0] }) },
+					{ kind: 'snap' as const, files: (files: File[]) => setOpen({ kind: 'snap', photos: [files[0]] }) },
 					{ kind: 'say' as const, onPick: () => setOpen({ kind: 'capture' }) },
 				]
 			: []),
@@ -457,7 +463,10 @@ export default function App() {
 					center={<QuickAdd actions={quickActions} first={PAGE_ACTION[page]} />}
 					capture={
 						parentLock.parent && captureOn
-							? { onSay: () => setOpen({ kind: 'capture' }), onSnap: (photo) => setOpen({ kind: 'capture', photo }) }
+							? {
+									onSay: () => setOpen({ kind: 'capture' }),
+									onSnap: (photo) => setOpen({ kind: 'snap', photos: [photo] }),
+								}
 							: undefined
 					}
 					page={page}
@@ -527,6 +536,9 @@ export default function App() {
 									plusInBar={phoneBar}
 									addNow={addingRecipe}
 									onAdding={() => setAddingRecipe(false)}
+									snapped={snappedRecipe}
+									onSnapped={() => setSnappedRecipe(null)}
+									onSnapBack={(photos) => setOpen({ kind: 'snap', photos })}
 								/>
 							</Suspense>
 						) : page === 'photos' ? (
@@ -628,9 +640,23 @@ export default function App() {
 						<span className={s.flyerDropBox}>Drop the flyer to read it</span>
 					</div>
 				)}
+				{open?.kind === 'snap' && (
+					<SnapSheet
+						photos={open.photos}
+						onPhotos={(photos) => setOpen({ kind: 'snap', photos })}
+						onFlyer={() => setOpen({ kind: 'capture', photo: open.photos[0], snapped: true })}
+						onRecipe={() => {
+							setSnappedRecipe(open.photos);
+							close();
+							follow('recipes');
+						}}
+						onClose={close}
+					/>
+				)}
 				{open?.kind === 'capture' && (
 					<CaptureSheet
 						photo={open.photo}
+						onBack={open.snapped && open.photo ? () => setOpen({ kind: 'snap', photos: [open.photo!] }) : undefined}
 						listenNow={open.listenNow}
 						members={members}
 						onClose={close}

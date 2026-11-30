@@ -1,4 +1,4 @@
-// Quick capture (server/capture.ts): what Say it and Snap a flyer send, and the cards that come back,
+// Quick capture (server/capture.ts): what Say it and Snap it send, and the cards that come back,
 // written once. The server checks requests against these and the web app imports their types (types
 // only, so zod stays out of its bundle).
 
@@ -56,7 +56,7 @@ export const Proposal = z.discriminatedUnion('kind', [
 ]);
 /** What was found (POST /api/capture): the cards, for a grown-up to check. Nothing is saved yet. */
 export const Captured = z.object({ proposals: z.array(Proposal) });
-/** Whether Say it and Snap a flyer are on (GET /api/capture). */
+/** Whether Say it and Snap it are on (GET /api/capture). */
 export const CaptureOn = z.object({ on: z.boolean() });
 
 export type CaptureRequest = z.infer<typeof CaptureRequest>;

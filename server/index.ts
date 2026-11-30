@@ -59,7 +59,7 @@ const list = (s?: string) =>
 		.map((x) => x.trim())
 		.filter(Boolean);
 
-// With an Anthropic key, Say it and Snap a flyer read what's said or photographed (sent to the Anthropic API).
+// With an Anthropic key, Say it and Snap it read what's said or photographed (sent to the Anthropic API).
 // Who calendar events are for is sorted in plain code (people.ts), never by AI.
 const understand = env.ANTHROPIC_API_KEY ? claudeUnderstand() : undefined;
 const readRecipe = env.ANTHROPIC_API_KEY ? claudeReadRecipe() : undefined;

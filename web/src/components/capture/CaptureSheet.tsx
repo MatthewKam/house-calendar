@@ -226,16 +226,18 @@ interface Props {
 	/** Say it: start listening as it opens, where that's allowed (the iPhone app). */
 	listenNow?: boolean;
 	members: Member[];
+	/** A flyer from Snap it: back to its photo, to pick recipe instead or retake it. */
+	onBack?: () => void;
 	onClose: () => void;
 	/** After adding: what to tell them. */
 	onAdded: (text: string) => void;
 }
 
 /**
- * Say it (talk, or type) or Snap a flyer: Sprig works out what to add, then shows each as a card to
+ * Say it (talk, or type) or a flyer (from Snap it, or dropped): Sprig works out what to add, then shows each as a card to
  * change or leave out. Nothing is added until Add.
  */
-export default function CaptureSheet({ photo, listenNow, members, onClose, onAdded }: Props) {
+export default function CaptureSheet({ photo, listenNow, members, onBack, onClose, onAdded }: Props) {
 	const qc = useQueryClient();
 	const lists = useLists().data ?? [];
 	const kids = members.filter(isKid);
@@ -275,6 +277,8 @@ export default function CaptureSheet({ photo, listenNow, members, onClose, onAdd
 	const online = useOnline();
 	const [cards, setCards] = useState<Card[] | null>(null);
 	const [adding, setAdding] = useState(false);
+	// Some were added (and some couldn't be): going back would add those again.
+	const [someAdded, setSomeAdded] = useState(false);
 	const rec = useRef<Listening | null>(null);
 	// The flyer's photo, uploaded once for all its events (and kept if one fails, for trying again).
 	const flyerId = useRef<Promise<string> | null>(null);
@@ -390,6 +394,7 @@ export default function CaptureSheet({ photo, listenNow, members, onClose, onAdd
 		}
 		await qc.invalidateQueries();
 		setAdding(false);
+		if (added) setSomeAdded(true);
 		if (left.length) setCards(left);
 		else {
 			onAdded(added === 1 ? 'Added 1 thing' : `Added ${added} things`);
@@ -430,9 +435,9 @@ export default function CaptureSheet({ photo, listenNow, members, onClose, onAdd
 
 	return (
 		<>
-			<Sheet label={photo ? 'Snap a flyer' : 'Say it'} onClose={onClose} className={s.capture}>
+			<Sheet label={photo ? 'Add a flyer' : 'Say it'} onClose={onClose} className={s.capture}>
 				<header className={sheet.head}>
-					<h2 className={sheet.heading}>{cards ? 'Add these?' : photo ? 'Snap a flyer' : 'Say it'}</h2>
+					<h2 className={sheet.heading}>{cards ? 'Add these?' : photo ? 'Add a flyer' : 'Say it'}</h2>
 					<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
 				</header>
 
@@ -500,6 +505,11 @@ export default function CaptureSheet({ photo, listenNow, members, onClose, onAdd
 				{!cards && photo && working && <p className={s.hint}>Reading the flyer…</p>}
 				{!online && !cards && <p className={s.error}>{NEEDS_INTERNET}</p>}
 				{error && <p className={s.error}>{error}</p>}
+				{onBack && !adding && !someAdded && (
+					<Button variant="link" size="sm" onClick={onBack}>
+						‹ Back to the photo
+					</Button>
+				)}
 
 				{cards && cards.length === 0 && (
 					<p className={s.hint}>
@@ -665,15 +675,16 @@ export default function CaptureSheet({ photo, listenNow, members, onClose, onAdd
 				{cards?.some((c) => c.kind === 'event') && <CalendarPick target={target} className={s.calendarPick} />}
 				{cards && (
 					<div className={sheet.actions}>
-						<Button
-							onClick={() => {
-								setCards(null);
-								setError(null);
-							}}
-							hidden={!!photo}
-						>
-							Back
-						</Button>
+						{!photo && (
+							<Button
+								onClick={() => {
+									setCards(null);
+									setError(null);
+								}}
+							>
+								Back
+							</Button>
+						)}
 						<span className={sheet.spacer} />
 						<Button onClick={onClose}>Cancel</Button>
 						<Button
