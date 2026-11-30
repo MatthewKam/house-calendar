@@ -220,9 +220,11 @@
 .none {
 	color: var(--muted);
 }
-/* In a section with nothing in it. */
-.timeGroup .none {
+/* On a card, where there's nothing: No reminders, Nothing due today. */
+.kid .none {
 	margin: 0;
+	font-style: italic;
+	font-size: var(--text-sm);
 }
 
 /* ---- Times of day, categories and points ---- */
