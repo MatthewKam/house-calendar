@@ -9,6 +9,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         // Started by a press and hold on the icon (HotActions.swift): the page takes it once it has loaded.
         if let shortcut = connectionOptions.shortcutItem { HotActions.pick(shortcut.type) }
+        // Or by its Home Screen widget.
+        for context in connectionOptions.urlContexts { _ = HotActions.open(context.url) }
 
         window = UIWindow(windowScene: windowScene)
         window?.rootViewController = AppViewController()
@@ -24,7 +26,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-        SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
+        let others = URLContexts.filter { !HotActions.open($0.url) }
+        if !others.isEmpty { SceneDelegateProxy.shared.scene(scene, openURLContexts: others) }
     }
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {

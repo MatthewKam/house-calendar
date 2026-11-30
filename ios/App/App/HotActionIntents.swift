@@ -1,7 +1,7 @@
 import AppIntents
 import Foundation
 
-// In both the app and its Control Center buttons (ios/App/Controls): a button there runs one of these, which
+// In both the app and its widget extension (ios/App/Controls): a Control Center button runs one of these, which
 // opens Sprig and, in the app, leaves what was picked for the page.
 
 /// What was picked, waiting for the page.
@@ -18,6 +18,17 @@ enum HotActions {
         waiting = (String(action), Date())
         NotificationCenter.default.post(name: picked, object: nil)
         return true
+    }
+
+    /// The Home Screen widget's links. No other app can open them: the scheme isn't registered, so only the
+    /// app's own widget reaches it.
+    private static let scheme = "sprig-hot"
+    static func link(_ action: String) -> URL { URL(string: "\(scheme)://\(action)")! }
+
+    /// True when it's one of those links (and so dealt with).
+    static func open(_ url: URL) -> Bool {
+        guard url.scheme == scheme, let action = url.host else { return false }
+        return pick(action)
     }
 
     static func take() -> String? {

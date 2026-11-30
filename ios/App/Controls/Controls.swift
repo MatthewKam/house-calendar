@@ -3,18 +3,23 @@ import SwiftUI
 import WidgetKit
 
 // Sprig's buttons for Control Center, the Lock Screen and the Action button (iOS 18): the same four as
-// pressing and holding the icon (Info.plist). What they do is in App/HotActionIntents.swift.
+// pressing and holding the icon (Info.plist). What they do is in App/HotActionIntents.swift. The Home Screen
+// widget, for iOS 17 too, is in HomeWidget.swift.
 
 @main
 struct SprigControls: WidgetBundle {
     var body: some Widget {
-        SayItControl()
-        SnapControl()
-        AddTaskControl()
-        AddToListControl()
+        HomeWidget()
+        if #available(iOS 18, *) {
+            SayItControl()
+            SnapControl()
+            AddTaskControl()
+            AddToListControl()
+        }
     }
 }
 
+@available(iOS 18, *)
 struct SayItControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.sprigfamily.app.control.say") {
@@ -25,6 +30,7 @@ struct SayItControl: ControlWidget {
     }
 }
 
+@available(iOS 18, *)
 struct SnapControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.sprigfamily.app.control.snap") {
@@ -35,6 +41,7 @@ struct SnapControl: ControlWidget {
     }
 }
 
+@available(iOS 18, *)
 struct AddTaskControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.sprigfamily.app.control.task") {
@@ -45,6 +52,7 @@ struct AddTaskControl: ControlWidget {
     }
 }
 
+@available(iOS 18, *)
 struct AddToListControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.sprigfamily.app.control.list") {

@@ -27,6 +27,7 @@
 		9582C0022FE993B00072D4E8 /* HotActionIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582C0012FE993B00072D4E8 /* HotActionIntents.swift */; };
 		9582C0032FE993B00072D4E8 /* HotActionIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582C0012FE993B00072D4E8 /* HotActionIntents.swift */; };
 		9582C0052FE993B00072D4E8 /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582C0042FE993B00072D4E8 /* Controls.swift */; };
+		9582C0202FE993B00072D4E8 /* HomeWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582C0192FE993B00072D4E8 /* HomeWidget.swift */; };
 		9582C0082FE993B00072D4E8 /* Controls.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9582C0072FE993B00072D4E8 /* Controls.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -77,6 +78,7 @@
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		9582C0012FE993B00072D4E8 /* HotActionIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotActionIntents.swift; sourceTree = "<group>"; };
 		9582C0042FE993B00072D4E8 /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
+		9582C0192FE993B00072D4E8 /* HomeWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeWidget.swift; sourceTree = "<group>"; };
 		9582C0062FE993B00072D4E8 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		9582C0072FE993B00072D4E8 /* Controls.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Controls.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -149,6 +151,7 @@
 			isa = PBXGroup;
 			children = (
 				9582C0042FE993B00072D4E8 /* Controls.swift */,
+				9582C0192FE993B00072D4E8 /* HomeWidget.swift */,
 				9582C0062FE993B00072D4E8 /* Info.plist */,
 			);
 			path = Controls;
@@ -278,6 +281,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9582C0052FE993B00072D4E8 /* Controls.swift in Sources */,
+				9582C0202FE993B00072D4E8 /* HomeWidget.swift in Sources */,
 				9582C0032FE993B00072D4E8 /* HotActionIntents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -486,7 +490,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = Controls/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -509,7 +513,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = Controls/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

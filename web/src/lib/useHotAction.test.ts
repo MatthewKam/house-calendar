@@ -5,6 +5,7 @@ import { hotStep, type HotAction, type HotState } from './useHotAction';
 import plist from '../../../ios/App/App/Info.plist?raw';
 import intents from '../../../ios/App/App/HotActionIntents.swift?raw';
 import controls from '../../../ios/App/Controls/Controls.swift?raw';
+import widget from '../../../ios/App/Controls/HomeWidget.swift?raw';
 import project from '../../../ios/App/App.xcodeproj/project.pbxproj?raw';
 
 const ok: HotState = { ready: true, kid: false, parent: true, captureOn: true, busy: false };
@@ -48,6 +49,9 @@ describe('hot actions', () => {
 		expect([...controls.matchAll(/kind: "com\.sprigfamily\.app\.control\.(\w+)"/g)].map((m) => m[1])).toEqual(all);
 		const runs = [...controls.matchAll(/action: (\w+)\(\)/g)].map((m) => m[1]);
 		expect(runs).toEqual([...intents.matchAll(/struct (\w+): AppIntent/g)].map((m) => m[1]));
+	});
+	it('match the Home Screen widget', () => {
+		expect([...widget.matchAll(/Action\(name: "(\w+)"/g)].map((m) => m[1])).toEqual(all);
 	});
 	// App Store Connect wants the app and what's inside it to be the same version.
 	it('are the same version as the app', () => {
