@@ -40,7 +40,7 @@ export default function PackLists({
 	if (open === 'use')
 		return (
 			<div className={s.panel}>
-				<List label="Saved pack lists">
+				<List label="Saved lists">
 					{saved.map((l) => (
 						<ListRow
 							key={l.id}

@@ -86,7 +86,7 @@ describe('a reminder with the pack list', () => {
 		await send(THURSDAY);
 		await send('2026-11-20T03:01:30Z');
 		expect(sent.map(([to, a]) => [to, a.title, a.body])).toEqual([
-			['bob', '🎒 Pack for Jiu jitsu', 'Gi, Snack · Blue bag · Tomorrow · Friday, November 20, 5:30 PM'],
+			['bob', '☑️ Jiu jitsu', 'Gi, Snack · Blue bag · Tomorrow · Friday, November 20, 5:30 PM'],
 		]);
 	});
 

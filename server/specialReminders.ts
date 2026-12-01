@@ -129,7 +129,7 @@ const length = (b: Before | null) => (b ? b.amount * HOURS[b.unit] : 0);
 /** Why a reminder can't be that long before; null when it can. `timed`: hours before are fine. */
 export function reminderProblem({ before, time, pack, forId }: ReminderInput, timed: boolean, event = true) {
 	if (before?.unit === 'hour' && time) return 'Hours before have no time of their own';
-	if (!event && (pack || forId)) return "A pack list, or someone else's reminder, is for events";
+	if (!event && (pack || forId)) return "A list, or someone else's reminder, is for events";
 	if (before?.unit === 'hour' && !timed) return 'Hours before are for events';
 	if (before && before.amount > MOST[before.unit]) return `At most ${MOST[before.unit]} ${before.unit}s before`;
 	return null;

@@ -8,6 +8,8 @@ import PackLists from './PackLists';
 /** Pictures to start from: what goes in a bag for a class, a game or a trip. */
 const BRING_ICONS = [
 	'🎒',
+	'🎁',
+	'💌',
 	'🥋',
 	'👕',
 	'👖',
@@ -29,14 +31,14 @@ const BRING_ICONS = [
 	'💊',
 ];
 
-/** "3 of 4 packed", or "All packed". */
-export const packed = (list: ChecklistItem[]) => {
+/** "3 of 4 done", or "All done". */
+export const listDone = (list: ChecklistItem[]) => {
 	const done = list.filter((x) => x.done).length;
-	return done === list.length ? 'All packed' : `${done} of ${list.length} packed`;
+	return done === list.length ? 'All done' : `${done} of ${list.length} done`;
 };
 
 /**
- * An event's pack list: tick things off for this time (anyone can), or (not locked) change the
+ * An event's list (what to bring, a gift to buy): tick things off for this time (anyone can), or (not locked) change the
  * list, which is the same every time it repeats. Saves straight away, apart from the event's own Save.
  */
 export default function EventChecklist({ event, locked }: { event: CalEvent; locked?: boolean }) {
@@ -54,16 +56,17 @@ export default function EventChecklist({ event, locked }: { event: CalEvent; loc
 	};
 	return (
 		<Checklist
-			label="🎒 Pack list"
-			name="Pack list"
+			label="☑️ List"
+			name="List"
+			addLabel="Add list item"
 			items={list}
-			count={packed}
+			count={listDone}
 			editHint="Every time it repeats"
 			footnote={`Ticks start fresh each time${event.repeats || event.calendarId !== 'local' ? ' it repeats' : ''}.`}
 			locked={locked}
 			busy={save.isPending}
-			placeholder="Add a thing, e.g. belt or snack"
-			itemLabel="Thing to bring"
+			placeholder="Add an item, e.g. snack or gift"
+			itemLabel="List item"
 			icons={BRING_ICONS}
 			onTick={(x, done) => {
 				setList(list.map((y) => (y.id === x.id ? { ...y, done } : y)));

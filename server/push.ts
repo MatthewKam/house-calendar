@@ -284,7 +284,7 @@ export async function sendDue(db: DB, pusher: Pusher, now = new Date(), log?: Fa
 					// With the pack list, by what's still to pack.
 					...(pack?.any
 						? {
-								title: `🎒 Pack for ${r.name}`,
+								title: `☑️ ${r.name}`,
 								body: [inWords(pack.left), r.note, `${when[0].toUpperCase()}${when.slice(1)}`, date]
 									.filter(Boolean)
 									.join(' · '),

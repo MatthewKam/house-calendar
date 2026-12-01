@@ -166,7 +166,7 @@ function ReminderForm(props: FormProps) {
 						<li key={r.id}>
 							<span className={s.what}>
 								<span className={s.title}>
-									{r.pack ? `🎒 Pack list${r.note ? `: ${r.note}` : ''}` : (r.note ?? 'Reminder')}
+									{r.pack ? `☑️ The list${r.note ? `: ${r.note}` : ''}` : (r.note ?? 'Reminder')}
 								</span>
 								<span className={s.when}>
 									{beforeLabel(r.before)}
@@ -259,9 +259,9 @@ function ReminderForm(props: FormProps) {
 			{event && (
 				<List>
 					<ListRow
-						title="🎒 With the pack list"
-						detail="Says what's left to pack. Nothing's sent once it's all in."
-						trailing={<Switch label="With the pack list" on={pack} onChange={setPack} disabled={over} />}
+						title="With the list"
+						detail="Says what's left on it, and stays on Today. Nothing's sent once it's all done."
+						trailing={<Switch label="With the list" on={pack} onChange={setPack} disabled={over} />}
 					/>
 				</List>
 			)}

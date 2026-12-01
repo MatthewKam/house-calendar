@@ -3,7 +3,7 @@ import { addDays, dayKey, fromDayKey, longDate, timeLabel } from '../../lib/date
 import { useMembers, usePlansAccess, useSpecialReminders, useTickChecklist, useToPack } from '../../lib/queries';
 import { firstName } from '../../lib/people';
 import type { CalEvent } from '../../lib/types';
-import { packed } from '../calendar/EventChecklist';
+import { listDone } from '../calendar/EventChecklist';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import Checklist from '../ui/Checklist';
@@ -55,7 +55,7 @@ export default function ToPack({
 				return (
 					<Card
 						key={e.id}
-						title={`Pack for ${whenFrom(e, today)}`}
+						title={`For ${whenFrom(e, today)}`}
 						action={
 							<Button size="sm" aria-label={`Open ${e.title}`} onClick={() => onOpenEvent(e)}>
 								Open
@@ -63,10 +63,10 @@ export default function ToPack({
 						}
 					>
 						<Checklist
-							label={`🎒 ${e.title}`}
-							name={`Pack list for ${e.title}`}
+							label={e.title}
+							name={`List for ${e.title}`}
 							items={e.checklist}
-							count={packed}
+							count={listDone}
 							editHint=""
 							footnote={[...new Set(notes)].join(' · ') || undefined}
 							locked

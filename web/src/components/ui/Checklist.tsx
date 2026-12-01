@@ -13,6 +13,8 @@ interface Props {
 	label: ReactNode;
 	name: string;
 	items: ChecklistItem[];
+	/** While it's empty, just this button, without the heading ("Add list item"). Left out: "+ Add a list" beside it. */
+	addLabel?: string;
 	/** How much is ticked ("3 of 4 packed"). */
 	count: (items: ChecklistItem[]) => string;
 	/** Beside the heading while changing it ("Every time it repeats"). */
@@ -54,6 +56,7 @@ export default function Checklist({
 	onTick,
 	onSave,
 	extra,
+	addLabel,
 }: Props) {
 	const [draft, setDraft] = useState<ChecklistItem[] | null>(null);
 	const [typed, setTyped] = useState('');
@@ -65,16 +68,16 @@ export default function Checklist({
 		return (
 			<section className={s.box} aria-label={name}>
 				<div className={s.head}>
-					<span className={s.label}>{label}</span>
+					{(items.length > 0 || !addLabel) && <span className={s.label}>{label}</span>}
 					{items.length > 0 && <span className={s.count}>{count(items)}</span>}
 					{!locked && (
-						<Button size="sm" onClick={() => setDraft(items)}>
+						<Button size="sm" icon={!items.length && addLabel ? '+' : undefined} onClick={() => setDraft(items)}>
 							{items.length ? (
 								<>
 									<PencilIcon /> Edit
 								</>
 							) : (
-								'+ Add a list'
+								(addLabel ?? '+ Add a list')
 							)}
 						</Button>
 					)}
