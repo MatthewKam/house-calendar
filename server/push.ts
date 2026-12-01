@@ -225,7 +225,8 @@ export async function sendDue(db: DB, pusher: Pusher, now = new Date(), log?: Fa
 					title: `📅 ${a.title}`,
 					body: [alertWhen(a.minutes, a.allDay), when, a.location].filter(Boolean).join(' · '),
 					url: '/#today',
-					tag: `alert:${a.eventId}`,
+					// Its own, so a later one doesn't quietly take the place of one still showing.
+					tag: `alert:${a.minutes}:${a.eventId}`,
 				},
 				log,
 			);

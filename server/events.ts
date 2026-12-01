@@ -365,7 +365,8 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 		const reminders = ev.reminders ?? [];
 		const viewer = req.raw.viewer;
 		const remindOf = (ev.checklist ?? []).flatMap((x) => x.remind ?? []);
-		if ((reminders.length || remindOf.length || ev.alert !== undefined) && viewer && viewer.role !== 'guardian')
+		const alerts = ev.alerts ?? (ev.alert === undefined ? [] : [ev.alert]);
+		if ((reminders.length || remindOf.length || alerts.length) && viewer && viewer.role !== 'guardian')
 			return reply.code(403).send({ error: 'Reminders and alerts are for grown-ups' });
 		for (const r of [...reminders, ...remindOf]) {
 			const problem = reminderProblem(r, !ev.allDay) ?? forProblem(viewer, r.forId, newEventSees(db, ev));
@@ -380,7 +381,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 					for (const r of item.remind ?? [])
 						addReminder(db, viewer?.memberId ?? null, key, ev.title.trim(), { ...r, itemId, pack: true });
 			if (key) for (const r of reminders) addReminder(db, viewer?.memberId ?? null, key, ev.title.trim(), r);
-			if (ev.alert !== undefined) setEventAlert(db, viewer?.memberId ?? null, id, ev.alert);
+			for (const minutes of alerts) setEventAlert(db, viewer?.memberId ?? null, id, { was: null, minutes });
 		};
 		if (req.body.calendarId && req.body.calendarId !== 'local') {
 			const cal = db
