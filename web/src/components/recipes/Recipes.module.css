@@ -673,7 +673,7 @@
 	aspect-ratio: 4 / 3;
 	width: 100%;
 	border-radius: var(--radius-sm);
-	background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+	background: color-mix(in srgb, var(--accent) 12%, var(--surface)) var(--item-texture, none) repeat;
 	font-size: 4rem; /* own: a big picture */
 	line-height: 1;
 }
