@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { problemText } from '../../lib/api';
 import { feel } from '../../lib/haptics';
 import s from './styles/Problem.module.css';
@@ -15,6 +15,7 @@ export default function Problem({
 	kind = 'card',
 	className,
 	onLeave,
+	action,
 }: {
 	message: string;
 	onRetry?: () => void;
@@ -23,6 +24,8 @@ export default function Problem({
 	className?: string;
 	/** Kid mode broke as a whole: the grown-ups' way out (it asks for a PIN, as Exit does). */
 	onLeave?: () => void;
+	/** Something else to press (See plans), instead of or beside Try again. */
+	action?: ReactNode;
 }) {
 	// A warning buzz as it shows (lib/haptics); never for the kids, where nothing should feel like failing.
 	useEffect(() => {
@@ -55,6 +58,7 @@ export default function Problem({
 					{retryLabel}
 				</Button>
 			)}
+			{action}
 		</div>
 	);
 }

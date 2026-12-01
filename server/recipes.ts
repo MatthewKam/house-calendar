@@ -421,7 +421,7 @@ export function registerRecipes(
 			const refused = pictures.length
 				? (uploads.enough('picture', pictures.length) ?? uploads.noRoom(bytesOf(pictures)))
 				: null;
-			if (refused) return reply.code(refused.status).send({ error: refused.error });
+			if (refused) return reply.code(refused.status).send({ error: refused.error, premium: refused.premium });
 			const id = randomUUID();
 			const ids = pictures.map(() => randomUUID());
 			// The folder is made with the first picture (not before: the album's folder stays as it was).
@@ -478,7 +478,7 @@ export function registerRecipes(
 					.code(413)
 					.send({ error: `A recipe can have ${most} pictures at most. Take some out to add more.` });
 			const refused = uploads.enough('picture', req.body.images.length) ?? uploads.noRoom(bytesOf(req.body.images));
-			if (refused) return reply.code(refused.status).send({ error: refused.error });
+			if (refused) return reply.code(refused.status).send({ error: refused.error, premium: refused.premium });
 			mkdirSync(dir, { recursive: true });
 			const next = (
 				db

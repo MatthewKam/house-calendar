@@ -1,3 +1,5 @@
+import SeePlans from '../settings/SeePlans';
+import { needsPremium } from '../../lib/api';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { usePhotoActions, usePhotos } from '../../lib/queries';
 import { isVideo, preparePhoto, uploadPhoto, uploadVideo } from '../../lib/photos';
@@ -27,6 +29,8 @@ interface Props {
 }
 
 interface Upload {
+	/** Refused by a Free plan's limit (with `error`). */
+	premium?: boolean;
 	key: string;
 	name: string;
 	/** 0 to 1; done at 1. */
@@ -219,7 +223,7 @@ export default function PhotosPage({ onPreview, incoming, onTaken, plusInBar }: 
 					set(b.key, { progress: 1 });
 				}
 			} catch (e) {
-				set(b.key, { error: e instanceof Error ? e.message : String(e) });
+				set(b.key, { error: e instanceof Error ? e.message : String(e), premium: needsPremium(e) });
 			}
 		}
 		await refresh();
@@ -337,6 +341,8 @@ export default function PhotosPage({ onPreview, incoming, onTaken, plusInBar }: 
 							{u.error ? (
 								<>
 									<span className={s.uploadError}>{u.error}</span>
+									{/* Once, however many were refused. */}
+									{u === uploads.find((x) => x.error && x.premium) && <SeePlans />}
 									<button
 										className={s.dismiss}
 										onClick={() => setUploads((x) => x.filter((y) => y.key !== u.key))}

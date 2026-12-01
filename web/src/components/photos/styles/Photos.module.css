@@ -115,6 +115,22 @@
 	color: var(--danger);
 	font-size: var(--text-sm);
 }
+/* A phone: the name with its ×, then what's wrong (and See plans) under it, the full width. */
+@media (max-width: 700px) {
+	.uploads .failed {
+		flex-wrap: wrap;
+	}
+	.failed .uploadName {
+		flex: 1;
+	}
+	.failed .uploadError {
+		order: 1;
+		flex: 1 1 100%;
+	}
+	.failed .uploadError + button:not(.dismiss) {
+		order: 2;
+	}
+}
 .dismiss {
 	min-height: 0;
 	padding: 0 var(--space-2);

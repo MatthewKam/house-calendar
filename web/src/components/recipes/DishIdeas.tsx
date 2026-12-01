@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { api, problemText } from '../../lib/api';
+import SeePlans from '../settings/SeePlans';
+import { api, needsPremium, problemText } from '../../lib/api';
 import { useStop } from '../../lib/useStop';
 import { NEEDS_INTERNET, useOnline } from '../../lib/useOnline';
 import { useWeather } from '../../lib/queries';
@@ -65,7 +66,7 @@ export default function DishIdeas({
 	const [picked, setPicked] = useState<string[]>([]);
 	const [busy, setBusy] = useState<'ideas' | 'surprise' | null>(null);
 	const online = useOnline();
-	const [problem, setProblem] = useState<{ text: string; retry: () => void } | null>(null);
+	const [problem, setProblem] = useState<{ text: string; retry: () => void; limit: boolean } | null>(null);
 	const choices = [...new Set([...kinds, ...MORE_KINDS, ...(firstKind ? [firstKind] : [])])].sort();
 	const weather = useWeather().data;
 	const [unit] = useTempUnit();
@@ -90,7 +91,11 @@ export default function DishIdeas({
 			setPicked([...picked, next.name]);
 		} catch (err) {
 			if (signal.aborted) return;
-			setProblem({ text: problemText(err, "Couldn't pick one just now."), retry: () => void surprise() });
+			setProblem({
+				text: problemText(err, "Couldn't pick one just now."),
+				retry: () => void surprise(),
+				limit: needsPremium(err),
+			});
 		} finally {
 			if (!signal.aborted) setBusy(null);
 		}
@@ -116,7 +121,11 @@ export default function DishIdeas({
 			setSeen([...shown, ...next.map((i) => i.name)]);
 		} catch (err) {
 			if (signal.aborted) return;
-			setProblem({ text: problemText(err, "Couldn't think of any just now."), retry: () => void think(false) });
+			setProblem({
+				text: problemText(err, "Couldn't think of any just now."),
+				retry: () => void think(false),
+				limit: needsPremium(err),
+			});
 		} finally {
 			if (!signal.aborted) setBusy(null);
 		}
@@ -188,7 +197,13 @@ export default function DishIdeas({
 			{!online ? (
 				<Problem message={`Ideas: ${NEEDS_INTERNET}`} />
 			) : (
-				problem && <Problem message={problem.text} onRetry={problem.retry} />
+				problem && (
+					<Problem
+						message={problem.text}
+						onRetry={problem.limit ? undefined : problem.retry}
+						action={problem.limit && <SeePlans />}
+					/>
+				)
 			)}
 			{busy === 'surprise' ? (
 				<Loading label="Picking one" className={s.ideas}>

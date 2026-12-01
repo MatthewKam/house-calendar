@@ -19,7 +19,8 @@ import { registerWeather } from './weather.ts';
 import { registerPhotos } from './photos.ts';
 import { registerDaily } from './daily.ts';
 import { registerGuard } from './auth.ts';
-import { registerPlanAi, type HouseholdPlan } from './plans.ts';
+import { canWear } from '../shared/plans.ts';
+import { registerPlan, registerPlanAi, type HouseholdPlan } from './plans.ts';
 import type { Billed } from './aiLog.ts';
 import { asksClaude, registerClaudeLimit } from './claudeLimit.ts';
 import { registerUploads, uploadLimits, type Disk, type UploadLimits } from './uploadLimits.ts';
@@ -151,8 +152,10 @@ export function buildApp(
 		limits: opts.uploadLimits,
 		disk: opts.disk,
 		planBytes: opts.plan?.bytes,
+		free: () => opts.plan?.now()?.plan === 'free',
 	});
 	if (opts.photosDir) registerUploads(app, uploads);
+	registerPlan(app, opts.plan, uploads);
 	if (opts.photosDir) registerPhotos(app, db, opts.photosDir, uploads);
 	registerReminders(app, db, opts.remindersToken, opts.onRemindersChanged);
 	registerLists(app, db, opts.liveLists);
@@ -196,10 +199,10 @@ export function buildApp(
 			}
 			// A texture its plan doesn't have can't be picked; one worn already can stay.
 			const textures = key === 'texture' ? opts.plan?.textures() : null;
-			if (textures && req.body.value !== '' && !textures.includes(String(req.body.value))) {
+			if (textures) {
 				const worn = db.prepare(`SELECT value FROM settings WHERE key = 'texture'`).get() as
 					{ value: string } | undefined;
-				if (worn?.value !== JSON.stringify(req.body.value))
+				if (!canWear(String(req.body.value), textures, worn ? String(JSON.parse(worn.value)) : ''))
 					return reply.code(402).send({ error: 'That texture is part of Premium', premium: true });
 			}
 			db.prepare(

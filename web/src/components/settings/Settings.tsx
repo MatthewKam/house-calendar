@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useSettingsGroup } from '../../lib/usePage';
-import { useAuthStatus, useCalendars, useLearn, useSettings, useUploads } from '../../lib/queries';
+import { useAuthStatus, useCalendars, useLearn, usePlan, useSettings, useUploads } from '../../lib/queries';
 import { dayKey } from '../../lib/dates';
 import { PHONE, PHONE_SIDEWAYS, useMediaQuery } from '../../lib/useMediaQuery';
 import { usePush } from '../../lib/usePush';
@@ -17,6 +17,7 @@ import FamilyMembers from './FamilyMembers';
 import ChildConsent from './ChildConsent';
 import GoogleCalendars from './GoogleCalendars';
 import HomeAddress from './HomeAddress';
+import PlanDetails from './PlanDetails';
 import HouseholdAccess from './HouseholdAccess';
 import ICloudCalendars from './ICloudCalendars';
 import PhoneCalendars, { SharingPhones } from './PhoneCalendars';
@@ -27,6 +28,7 @@ import { Group, Section, SettingsView } from './parts';
 import { InfoButton } from '../ui/InfoButton';
 import { foldArea } from '../../lib/haptics';
 import s from './styles/Settings.module.css';
+import { planName } from '../../../../shared/plans.ts';
 import { usedText } from '../../../../shared/uploads.ts';
 import { LEARN_ON } from '../../lib/features';
 
@@ -64,6 +66,8 @@ export default function Settings({ members, onLeave, onKidMode }: Props) {
 	const connections = useQuery({ queryKey: ['connections'], queryFn: api.connections }).data;
 	// How much the family's photos take.
 	const uploads = useUploads().data;
+	// Free or Premium, and what's left of it (null: plans are off).
+	const plan = usePlan();
 	const push = usePush();
 	// Both asked every time (hooks can't be skipped).
 	const upright = useMediaQuery(PHONE);
@@ -94,6 +98,7 @@ export default function Settings({ members, onLeave, onKidMode }: Props) {
 		...(shows.dailyCards ? ['Daily cards'] : []),
 		...(shows.screen ? ['Screen'] : []),
 		...(shows.notifications ? ['Notifications'] : []),
+		...(plan ? ['Plan'] : []),
 		'Users',
 	];
 
@@ -221,6 +226,15 @@ export default function Settings({ members, onLeave, onKidMode }: Props) {
 					<Section title="Alerts" note={ALERTS_NOTE[push.state]}>
 						<AlertsSetting push={push} />
 					</Section>
+				</Group>
+			)}
+
+			{/* Free or Premium: what's left this month, and what each has. Not while plans are off. */}
+			{plan && (
+				<Group title="Plan" note={planName(plan.plan)}>
+					<div className={s.foldBody}>
+						<PlanDetails now={plan} />
+					</div>
 				</Group>
 			)}
 

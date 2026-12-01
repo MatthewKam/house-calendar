@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { api, problemText, type RecipeImage } from '../../lib/api';
+import SeePlans from '../settings/SeePlans';
+import { api, needsPremium, problemText, type RecipeImage } from '../../lib/api';
 import { useRecipeActions, useRecipeReading, useRecipes } from '../../lib/queries';
 import { fromBase64, pasted, toJpeg } from '../../lib/recipes';
 import { fromLink } from '../../lib/sameLink';
@@ -77,6 +78,8 @@ export default function AddRecipe({
 	// The link pasted is one that's in the book already: this recipe.
 	const [have, setHave] = useState<Recipe | null>(null);
 	const [problem, setProblem] = useState<string | null>(null);
+	// It's a Free plan's limit: See plans goes with it.
+	const [limit, setLimit] = useState(false);
 	useEffect(() => {
 		if (!unfinished) return;
 		unfinished.current = step.kind !== 'source' || !!paste.trim();
@@ -102,6 +105,7 @@ export default function AddRecipe({
 			setStep({ kind: 'check', recipe: draft.recipe, pictures, cover: await cutCover(draft, pictures) });
 		} catch (err) {
 			if (signal.aborted) return;
+			setLimit(needsPremium(err));
 			setProblem(problemText(err, "Couldn't read those pictures."));
 			setStep({ kind: 'source' });
 		}
@@ -140,6 +144,7 @@ export default function AddRecipe({
 			setStep({ kind: 'check', recipe: draft.recipe, pictures: [], cover });
 		} catch (err) {
 			if (signal.aborted) return;
+			setLimit(needsPremium(err));
 			setProblem(problemText(err, 'url' in from ? "Couldn't read that link." : "Couldn't read that recipe."));
 			setStep({ kind: 'source' });
 		}
@@ -210,7 +215,7 @@ export default function AddRecipe({
 				</Loading>
 			) : (
 				<div className={s.sources}>
-					{problem && <Problem message={problem} />}
+					{problem && <Problem message={problem} action={limit && <SeePlans />} />}
 					{!online && reading?.on !== false && (
 						<Problem message={`Reading pictures, links and text: ${NEEDS_INTERNET} You can still type it in.`} />
 					)}

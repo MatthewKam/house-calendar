@@ -18,3 +18,28 @@ export const PLANS = {
 
 /** Why a household has Premium: the admin's own, or given by the admin. (Bought comes with Apple's purchases.) */
 export type PremiumWhy = 'admin' | 'given';
+
+/** A household's plan as it stands: what it's used of each thing, and how much it has. */
+export interface PlanNow {
+	plan: Plan;
+	/** Why it has Premium; null when it's Free. */
+	why: PremiumWhy | null;
+	ai: { used: number; limit: number };
+	space: { used: number; limit: number };
+	textures: readonly string[] | null;
+}
+
+/** GET /api/plan, for grown-ups: null while plans are off. */
+export interface PlanAnswer {
+	plan: PlanNow | null;
+}
+
+export const planName = (p: Plan) => (p === 'premium' ? 'Premium' : 'Free');
+
+/** "3 of 5 AI requests left this month". */
+export const aiLeftText = ({ used, limit }: PlanNow['ai']) =>
+	`${Math.max(0, limit - used)} of ${limit} AI requests left this month`;
+
+/** A texture ('' for none) can be picked on a plan with these, or kept when it's the one worn now. */
+export const canWear = (texture: string, textures: readonly string[] | null | undefined, worn: string) =>
+	!textures || texture === '' || texture === worn || textures.includes(texture);

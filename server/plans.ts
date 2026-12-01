@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AccountsDB } from './accounts.ts';
-import { PLANS, type Plan, type PremiumWhy } from '../shared/plans.ts';
+import { PLANS, type Plan, type PlanAnswer, type PremiumWhy } from '../shared/plans.ts';
 
 // Which plan each household is on, Free or Premium, and what that allows (shared/plans.ts): AI, storage and
 // textures. A household has Premium when a guardian in it is the admin (ADMIN_EMAIL), or the admin gave it one
@@ -9,6 +9,8 @@ import { PLANS, type Plan, type PremiumWhy } from '../shared/plans.ts';
 
 /** What a household's app asks about its own plan; each null while plans are off. */
 export interface HouseholdPlan {
+	/** The plan it's on, and why it has Premium. */
+	now(): { plan: Plan; why: PremiumWhy | null } | null;
 	/** AI answers so far this month, and how many its plan has. */
 	ai(): { used: number; limit: number } | null;
 	/** Bytes its photos, videos and recipe pictures may take. */
@@ -44,6 +46,7 @@ export function plans(
 		household(id: string): HouseholdPlan {
 			const limits = () => (opts.on ? PLANS[planOf(id)] : null);
 			return {
+				now: () => (opts.on ? { plan: planOf(id), why: why(id) } : null),
 				ai() {
 					const l = limits();
 					return l && { used: opts.usesThisMonth(id), limit: l.aiUses };
@@ -74,7 +77,8 @@ export function registerPlanAi(
 		if (!asksClaude(req)) return;
 		const ai = plan.ai();
 		if (!ai) return;
-		if (ai.used >= ai.limit) return reply.code(402).send({ error: monthUsed(ai.limit), premium: true });
+		if (ai.used >= ai.limit)
+			return reply.code(402).send({ error: monthUsed(ai.limit), premium: plan.now()?.plan === 'free' });
 		if (ai.used + asking >= ai.limit)
 			return reply.code(429).send({ error: 'One moment: your last one is still being worked on.' });
 		asking++;
@@ -83,5 +87,21 @@ export function registerPlanAi(
 			if (held) asking--;
 			held = false;
 		});
+	});
+}
+
+/** The plan and what's used of it, for grown-ups: a kid's device, or the wall while it's locked, isn't told. */
+export function registerPlan(
+	app: FastifyInstance,
+	plan: HouseholdPlan | undefined,
+	space: { used(): number; most(): number },
+) {
+	app.get('/api/plan', async (req, reply): Promise<PlanAnswer | undefined> => {
+		if (req.raw.viewer && !req.raw.viewer.parent)
+			return reply.code(403).send({ error: 'Locked: a parent can see this' });
+		const now = plan?.now();
+		const ai = plan?.ai();
+		if (!plan || !now || !ai) return { plan: null };
+		return { plan: { ...now, ai, space: { used: space.used(), limit: space.most() }, textures: plan.textures() } };
 	});
 }
