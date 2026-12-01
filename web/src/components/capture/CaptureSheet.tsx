@@ -8,6 +8,8 @@ import { isDay } from '../../lib/lists';
 import { flyerTask, flyerType, switchFlyer, type FlyerType } from '../../lib/flyerType';
 import { flyerImage, uploadFlyer } from '../../lib/photos';
 import { SAY_AGAIN } from '../../lib/useHotAction';
+import { alreadyRead, keepRead } from '../../lib/readOnce';
+import { useStop } from '../../lib/useStop';
 import { isApp } from '../../lib/native';
 import { canListen, endedText, listen, listensByItself, type Listening } from '../../lib/speech';
 import { useAuthStatus, useLists } from '../../lib/queries';
@@ -272,6 +274,7 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 			time: to === 'reminder' && c.day ? c.time || '08:00' : c.time,
 		});
 	}
+	const stop = useStop();
 	const [text, setText] = useState('');
 	const [mic, setMic] = useState<'off' | 'starting' | 'on'>('off');
 	const listening = mic !== 'off';
@@ -307,21 +310,28 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 	}
 
 	async function understand(input: Parameters<typeof api.capture>[0]) {
+		const signal = stop();
 		setWorking(true);
 		setError(null);
 		try {
-			const { proposals } = await api.capture(input);
+			const { proposals } = await api.capture(input, signal);
+			if (photo && proposals.length) keepRead('flyer', [photo], proposals);
 			setCards(proposals.map(toCard));
 		} catch (e) {
-			setError(e instanceof Error ? e.message : String(e));
+			if (!signal.aborted) setError(e instanceof Error ? e.message : String(e));
 		} finally {
-			setWorking(false);
+			if (!signal.aborted) setWorking(false);
 		}
 	}
 
 	// A flyer: read straight away.
 	useEffect(() => {
 		if (!photo) return;
+		const before = alreadyRead<Proposal[]>('flyer', [photo]);
+		if (before) {
+			setWorking(false);
+			return setCards(before.map(toCard));
+		}
 		let live = true;
 		flyerImage(photo).then(
 			(image) => {

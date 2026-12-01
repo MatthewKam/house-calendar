@@ -433,18 +433,23 @@ export const api = {
 	recipeReading: () => call<{ on: boolean; pictures: boolean }>('GET', '/api/recipes/reading'),
 	recipes: () => call<Recipe[]>('GET', '/api/recipes'),
 	/** Dishes to try (Claude): for the time, a kind, anything else; never one already shown. */
-	dishIdeas: (ask: { time: string | null; kind: string | null; ask: string | null; seen: string[] }) =>
-		call<{ ideas: DishIdea[] }>('POST', '/api/recipes/ideas', ask, { long: true }),
+	dishIdeas: (
+		ask: { time: string | null; kind: string | null; ask: string | null; seen: string[] },
+		signal?: AbortSignal,
+	) => call<{ ideas: DishIdea[] }>('POST', '/api/recipes/ideas', ask, { long: true, signal }),
 	/** Surprise me (Claude): one dish for the weather (in words), from the book or new; never one already picked. */
-	surprise: (ask: {
-		time: string | null;
-		kind: string | null;
-		ask: string | null;
-		weather: string | null;
-		seen: string[];
-	}) => call<{ pick: SurprisePick }>('POST', '/api/recipes/surprise', ask, { long: true }),
-	readRecipe: (from: { images: RecipeImage[] } | { url: string } | { text: string }) =>
-		call<RecipeDraft>('POST', '/api/recipes/read', from, { long: true }),
+	surprise: (
+		ask: {
+			time: string | null;
+			kind: string | null;
+			ask: string | null;
+			weather: string | null;
+			seen: string[];
+		},
+		signal?: AbortSignal,
+	) => call<{ pick: SurprisePick }>('POST', '/api/recipes/surprise', ask, { long: true, signal }),
+	readRecipe: (from: { images: RecipeImage[] } | { url: string } | { text: string }, signal?: AbortSignal) =>
+		call<RecipeDraft>('POST', '/api/recipes/read', from, { long: true, signal }),
 	addRecipe: (recipe: RecipeFields, images: RecipeImage[], cover: number | null) =>
 		call<Recipe>('POST', '/api/recipes', { recipe, images, cover }),
 	updateRecipe: (id: string, recipe: RecipeFields) => call<Recipe>('PUT', `/api/recipes/${id}`, recipe),
@@ -645,12 +650,15 @@ export const api = {
 	deleteListItem: (id: string) => call<SprigList[]>('DELETE', `/api/lists/items/${id}`),
 
 	captureOn: () => call<CaptureOn>('GET', '/api/capture'),
-	capture: (input: { text: string; tasks?: boolean } | { image: { mediaType: string; data: string } }) =>
+	capture: (
+		input: { text: string; tasks?: boolean } | { image: { mediaType: string; data: string } },
+		signal?: AbortSignal,
+	) =>
 		call<Captured>(
 			'POST',
 			'/api/capture',
 			{ ...input, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
-			{ long: true },
+			{ long: true, signal },
 		),
 	pushKey: () => call<PushKey>('GET', '/api/push/key'),
 	/** The browser's own subscription; the server keeps the part shared/push.ts describes. */
