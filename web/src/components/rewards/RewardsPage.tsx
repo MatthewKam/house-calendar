@@ -10,6 +10,7 @@ import { useParent } from '../../lib/useParent';
 import { Loading, Skeleton } from '../ui/Skeleton';
 import Problem, { loadProblem } from '../ui/Problem';
 import { Button } from '../ui/Button';
+import Fab from '../nav/Fab';
 import { SectionHead } from '../ui/Card';
 import { tapArea } from '../../lib/haptics';
 import s from './Rewards.module.css';
@@ -18,6 +19,8 @@ import { useFolded } from '../../lib/useFolded';
 interface Props {
 	today: string;
 	members: Member[];
+	/** Phones: the bar's + is there, and it doesn't make jars, so New jar stays in the page head. */
+	plusInBar?: boolean;
 }
 
 /** Earned's or Redeemed's heading: a tap folds what's under it away (showing how many) or opens it. */
@@ -45,7 +48,7 @@ function FoldHead({
 const monthOf = (d: string) => toDate(d).toLocaleDateString([], { month: 'long', year: 'numeric' });
 
 /** Rewards: each kid's stars and jars, full jars waiting to be redeemed, then everything redeemed (or missed) so far. */
-export default function RewardsPage({ today, members }: Props) {
+export default function RewardsPage({ today, members, plusInBar }: Props) {
 	const jarsQuery = useRewards(today);
 	const jars = jarsQuery.data ?? [];
 	const history = useRewardHistory().data ?? [];
@@ -84,7 +87,7 @@ export default function RewardsPage({ today, members }: Props) {
 				<div>
 					<h1 className={s.pageTitle}>Rewards</h1>
 				</div>
-				{parent && (
+				{parent && plusInBar && (
 					<Button icon="+" onClick={() => setSheet({})}>
 						New jar
 					</Button>
@@ -207,6 +210,7 @@ export default function RewardsPage({ today, members }: Props) {
 				)}
 			</div>
 
+			{parent && !plusInBar && <Fab label="New jar" onClick={() => setSheet({})} />}
 			{takingBack && (
 				<TakeBackDialog
 					jar={{ id: takingBack.rewardId, title: takingBack.title }}

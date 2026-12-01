@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
+import Fab from '../nav/Fab';
 import { useBackStep } from '../../lib/useBackStep';
 import { hideBack, step } from '../../lib/usePage';
 import { useImageDrop } from '../../lib/useFlyerDrop';
@@ -60,7 +61,7 @@ const VIEWS: { view: View; label: string; Icon: () => JSX.Element }[] = [
  * The family's recipes (docs/recipes.md), in two tabs. Recipes: each saved recipe as a card with its picture
  * (and a badge for prep the night before or earlier), narrowed by the time there is, the meal, a protein or
  * a type, prep ahead, or a tag. Plan ahead: the days ahead, to put recipes on. A grown-up adds a recipe from
- * pictures or a link (+ Recipe, or on phones the bar's +).
+ * pictures or a link (the round + at the bottom right, or on phones the bar's +).
  */
 export default function RecipesPage({
 	parent,
@@ -72,7 +73,7 @@ export default function RecipesPage({
 	onSnapBack,
 }: {
 	parent: boolean;
-	/** Phones: the bar's + has Add a recipe, so the page head doesn't. */
+	/** Phones: the bar's + has Add a recipe, so there's no round + at the bottom right. */
 	plusInBar?: boolean;
 	/** Add a recipe asked for elsewhere (the phone's +): opened here, and then `onAdding`. */
 	addNow?: boolean;
@@ -222,13 +223,9 @@ export default function RecipesPage({
 							Dish ideas
 						</Button>
 					)}
-					{parent && !plusInBar && (
-						<Button icon="＋" variant="primary" onClick={() => setAdding(true)}>
-							Recipe
-						</Button>
-					)}
 				</span>
 			</header>
+			{parent && !plusInBar && <Fab label="Add a recipe" onClick={() => setAdding(true)} />}
 
 			{/* Two tabs: the recipes saved over time, and the days ahead to put them on. */}
 			<Segmented

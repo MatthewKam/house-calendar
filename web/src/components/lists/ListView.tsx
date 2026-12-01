@@ -16,6 +16,7 @@ import { Loading, Skeleton } from '../ui/Skeleton';
 import Problem, { loadProblem } from '../ui/Problem';
 import Sheet from '../ui/Sheet';
 import { Button, IconButton } from '../ui/Button';
+import Fab from '../nav/Fab';
 import { Chip } from '../ui/Chip';
 import { Field, Fieldset, Input } from '../ui/Field';
 import sheet from '../ui/styles/Sheet.module.css';
@@ -27,7 +28,7 @@ import s from './ListView.module.css';
 export default function ListView({
 	plusInBar,
 }: {
-	/** Phones: the bar's + (Add to a list) makes new lists too, so the page head has no New list. */
+	/** Phones: the bar's + (Add to a list) makes new lists too, so there's no round + at the bottom right. */
 	plusInBar?: boolean;
 } = {}) {
 	// Choosing which lists show needs a parent.
@@ -53,11 +54,6 @@ export default function ListView({
 			<header className={`${s.pageHead} pageHeadGlobal`}>
 				<h1 className={s.pageTitle}>Lists</h1>
 				<span className={s.spacer} />
-				{parent && !plusInBar && (
-					<Button icon="+" onClick={() => setAdding(true)}>
-						New list
-					</Button>
-				)}
 				{lists.length > 0 && parent && (
 					<Button
 						variant={choosing ? 'primary' : 'secondary'}
@@ -100,6 +96,7 @@ export default function ListView({
 			) : (
 				<Lists hidden={isHidden} onNew={parent ? () => setAdding(true) : undefined} />
 			)}
+			{parent && !plusInBar && <Fab label="New list" onClick={() => setAdding(true)} />}
 			{adding && <NewListSheet onClose={() => setAdding(false)} />}
 		</section>
 	);

@@ -417,7 +417,7 @@ export default function App() {
 		);
 	}
 
-	// The phone's +, top of the stack first (a page with its own action opens a shorter one: quickMenu). Adding events, tasks and moments needs a parent; anyone
+	// The phone's + (and Today's, on anything bigger), top of the stack first (a page with its own action opens a shorter one: quickMenu). Adding events, tasks and moments needs a parent; anyone
 	// adds to a list or a photo.
 	const quickActions: QuickAction[] = [
 		...(parentLock.parent
@@ -518,7 +518,7 @@ export default function App() {
 						) : page === 'lists' ? (
 							<ListView plusInBar={phoneBar} />
 						) : page === 'rewards' ? (
-							<RewardsPage today={today} members={members} />
+							<RewardsPage today={today} members={members} plusInBar={phoneBar} />
 						) : page === 'settings' ? (
 							// For grown-ups only: locked (or it locks itself while open), the app's first page instead.
 							parentLock.parent && (
@@ -670,6 +670,8 @@ export default function App() {
 			</ErrorBoundary>
 
 			{/* The round + at the bottom right: add an event or a task (phones have the bar's + instead). */}
+			{/* Today's opens the same menu as the phone's. */}
+			{!phoneBar && page === 'today' && <QuickAdd corner actions={quickActions} />}
 			{/* Adding needs a parent (the lock in the left bar). */}
 			{!phoneBar && page === 'calendar' && parentLock.parent && (
 				<Fab label="Add event" onClick={() => setOpen({ kind: 'event', day: newEventDay() })} />

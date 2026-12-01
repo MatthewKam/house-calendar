@@ -29,6 +29,7 @@
 }
 .open {
 	background: var(--text);
+	color: var(--bg);
 	transform: rotate(45deg);
 }
 .open:active {
@@ -104,6 +105,27 @@
 	from {
 		opacity: 0;
 	}
+}
+
+/* From the round + at the bottom right of a page (Fab.module.css): over the faded page while it's open, with
+   the actions above it, along the same edge. A short screen scrolls them. */
+.corner.open {
+	z-index: calc(var(--layer-menu) + 1);
+	background: var(--text);
+	color: var(--bg);
+}
+.corner.open:active {
+	transform: rotate(45deg) scale(0.94);
+}
+.cornerStack {
+	left: auto;
+	right: calc(1.5rem + var(--inset-right));
+	bottom: calc(6rem + env(safe-area-inset-bottom)); /* own: just over the + */
+	max-height: calc(100dvh - 7rem - var(--top-room)); /* own: the room above the + */
+	padding: var(--space-3);
+	margin: calc(-1 * var(--space-3));
+	align-items: stretch;
+	overflow-y: auto;
 }
 
 /* A phone on its side: the + sits in the bar on the left, and the actions open beside it in two

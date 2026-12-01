@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { quickMenu, type QuickKind } from '../../lib/quickMenu';
+import fab from './styles/Fab.module.css';
 import s from './styles/QuickAdd.module.css';
 
 /** The ones that open the phone's picker (Snap: the camera) and get what was picked. */
@@ -81,8 +82,17 @@ const LOOK: Record<QuickKind, { label: string; icon: ReactNode; tint: string; in
  * Phones: the round + in the middle of the bottom bar. Tapped, it turns into an ✕ and the actions rise
  * above it as a stack: the page's own action (`first`) nearest the thumb, Say it and Snap over it, and
  * More actions, which shows the others in its place. With no `first`, all of them, the first at the top.
+ * `corner`: the same, from a round + at the bottom right instead (Today, on anything bigger than a phone).
  */
-export default function QuickAdd({ actions, first }: { actions: QuickAction[]; first?: QuickKind }) {
+export default function QuickAdd({
+	actions,
+	first,
+	corner,
+}: {
+	actions: QuickAction[];
+	first?: QuickKind;
+	corner?: boolean;
+}) {
 	const [open, setOpen] = useState(false);
 	const [more, setMore] = useState(false);
 	const byKeyboard = useRef(false);
@@ -119,7 +129,7 @@ export default function QuickAdd({ actions, first }: { actions: QuickAction[]; f
 	return (
 		<>
 			<button
-				className={`${s.plus} ${open ? s.open : ''}`}
+				className={`${corner ? `${fab.fab} ${s.corner}` : s.plus} ${open ? s.open : ''}`}
 				onClick={() => setOpen(!open)}
 				aria-label={open ? 'Close' : 'Add'}
 				aria-expanded={open}
@@ -150,7 +160,7 @@ export default function QuickAdd({ actions, first }: { actions: QuickAction[]; f
 			{open && (
 				<>
 					<div className={s.scrim} onClick={() => setOpen(false)} role="presentation" />
-					<div className={s.stack} role="menu" aria-label="Add">
+					<div className={`${s.stack} ${corner ? s.cornerStack : ''}`} role="menu" aria-label="Add">
 						{hasMore && (
 							<button
 								role="menuitem"

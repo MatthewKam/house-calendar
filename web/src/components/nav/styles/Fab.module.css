@@ -13,7 +13,10 @@
 	place-items: center;
 	background: var(--accent) var(--button-texture, none) repeat;
 	color: var(--on-accent);
-	box-shadow: var(--shadow-lg);
+	/* A solid white ring round it, so it stands clear of whatever's under it, dark mode too. */
+	box-shadow:
+		0 0 0 4px #fff,
+		var(--shadow-lg); /* own: the ring */
 	transition: transform 0.15s;
 }
 .fab:active {
