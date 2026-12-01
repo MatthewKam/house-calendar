@@ -22,6 +22,18 @@ export function useWeather() {
 	});
 }
 
+/** Home's time zone, while `on`; undefined when it isn't known (no home address, or no weather yet). */
+export function useHomeZone(on: boolean) {
+	return useQuery({
+		queryKey: ['weather', 'home'],
+		queryFn: () => api.weather(null),
+		enabled: on,
+		retry: false,
+		staleTime: 10 * 60_000,
+		select: (w) => w.timeZone,
+	}).data;
+}
+
 /** Forecasts for far-away events (by id); nearby ones and ones with no address aren't in it. */
 export function useEventWeather(ids: string[]) {
 	const sorted = [...new Set(ids)].sort();

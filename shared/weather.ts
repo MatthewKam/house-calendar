@@ -45,6 +45,8 @@ export interface Weather {
 	rainChance: number;
 	cloudCover: number;
 	wind: number;
+	/** The place's time zone ("America/Los_Angeles"). */
+	timeZone?: string;
 	/** What to wear today (see wearFor): long pants, a jacket, rain gear (boots, rain jacket, umbrella). */
 	wear: Wear;
 }
