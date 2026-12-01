@@ -102,6 +102,8 @@ export const keys = {
 	auth: ['auth'] as const,
 	members: ['members'] as const,
 	events: ['events'] as const,
+	// Under 'events' too, so a tick or an edit anywhere shows here as well.
+	toPack: ['events', 'toPack'] as const,
 	range: (from: Date, days: number) => ['events', dayKey(from), days] as const,
 	settings: ['settings'] as const,
 	sync: ['sync'] as const,
@@ -125,4 +127,5 @@ export const keys = {
 	specialReminders: ['specialReminders'] as const,
 	eventAlerts: ['eventAlerts'] as const,
 	dayPlans: ['dayPlans'] as const,
+	packLists: ['packLists'] as const,
 };

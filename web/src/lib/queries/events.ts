@@ -4,7 +4,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { addDays, dayKey } from '../dates';
+import { addDays, dayKey, deviceZone } from '../dates';
+import type { PackList } from '../../../../shared/packLists.ts';
 import type { EventAlert } from '../../../../shared/eventAlerts.ts';
 import type { EventInput, CalEvent, LeaveAlert, ChecklistItem, OutboxStatus, Visibility } from '../types';
 import { showNow, putBack, newId, REFRESH_MS, keys, askLive } from './shared';
@@ -212,6 +213,35 @@ export function useTickChecklist() {
 		onError: putBack(qc),
 		onSettled: () => qc.invalidateQueries({ queryKey: keys.events }),
 	});
+}
+
+/** The events you're to pack for now; looked at again every minute, as reminders come and events start. */
+export function useToPack(enabled = true) {
+	return useQuery({
+		queryKey: keys.toPack,
+		queryFn: () => api.toPack(deviceZone()),
+		enabled,
+		refetchInterval: REFRESH_MS,
+	});
+}
+
+/** Saved pack lists (server/packLists.ts). */
+export function usePackLists(enabled = true) {
+	return useQuery({ queryKey: keys.packLists, queryFn: api.packLists, enabled });
+}
+
+/** Saving, changing and deleting them; one with words may have joined some events, so those are fetched again. */
+export function useChangePackLists() {
+	const qc = useQueryClient();
+	const onSuccess = (lists: PackList[]) => {
+		qc.setQueryData(keys.packLists, lists);
+		return qc.invalidateQueries({ queryKey: keys.events });
+	};
+	return {
+		save: useMutation({ mutationFn: api.savePackList, onSuccess }),
+		change: useMutation({ mutationFn: api.changePackList, onSuccess }),
+		remove: useMutation({ mutationFn: api.deletePackList, onSuccess }),
+	};
 }
 
 /** Undo for deleting an iCloud event (before the delete is sent). */

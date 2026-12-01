@@ -26,6 +26,7 @@ import { registerLists } from './lists.ts';
 import { registerReminderLinks } from './reminderLinks.ts';
 import { registerPush, type Pusher } from './push.ts';
 import { registerDayPlans } from './dayPlans.ts';
+import { registerPackLists } from './packLists.ts';
 import { registerEventAlerts } from './eventAlerts.ts';
 import { registerSpecialReminders } from './specialReminders.ts';
 import { registerCapture, type Understand } from './capture.ts';
@@ -139,6 +140,7 @@ export function buildApp(
 	registerSpecialReminders(app, db);
 	registerEventAlerts(app, db);
 	registerDayPlans(app, db);
+	registerPackLists(app, db);
 	registerCapture(app, db, opts.understand);
 	// Recipe pictures sit beside the album's.
 	registerRecipes(app, db, {

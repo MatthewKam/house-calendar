@@ -26,7 +26,7 @@ const countdown = (days: number) => (days === 0 ? 'Today' : days === 1 ? 'Tomorr
 export default function SpecialDays({ today, onAdd }: { today: string; onAdd?: () => void }) {
 	const people = useMembers().data ?? [];
 	const access = usePlansAccess();
-	const reminders = useSpecialReminders(access.reminders).data ?? [];
+	const reminders = (useSpecialReminders(access.reminders).data ?? []).filter((r) => r.mine);
 	const plans = useDayPlans(access.plans).data;
 	const [open, setOpen] = useState<SpecialDay | null>(null);
 	const start = useMemo(() => fromDayKey(today), [today]);

@@ -20,6 +20,9 @@ async function phone(db: ReturnType<typeof setup>['db'], call: ReturnType<typeof
 	db.prepare(`UPDATE push_devices SET created_at = '2026-01-01T00:00:00.000Z'`).run();
 }
 
+/** One of your own at 8, with nothing to pack: what every reminder was before. */
+const plain = { time: null, pack: false, memberId: null, setBy: null, mine: true };
+
 /** How long before: a number of days (or `unit`s); 0, on the day. */
 const before = (amount: number, unit = 'day') => (amount ? { amount, unit } : null);
 
@@ -42,8 +45,14 @@ describe('special day reminders', () => {
 		expect((await add(13, undefined, 'week')).status).toBe(400);
 		expect((await add(2, undefined, 'fortnight')).status).toBe(400);
 		expect((await call('GET', '/api/special-reminders')).body).toEqual([
-			{ id: present, key: 'birthday:alex', before: { amount: 1, unit: 'week' }, note: 'Pick up a present' },
-			{ id: expect.any(String), key: 'birthday:alex', before: { amount: 1, unit: 'day' }, note: 'Get flowers' },
+			{ id: present, key: 'birthday:alex', before: { amount: 1, unit: 'week' }, note: 'Pick up a present', ...plain },
+			{
+				id: expect.any(String),
+				key: 'birthday:alex',
+				before: { amount: 1, unit: 'day' },
+				note: 'Get flowers',
+				...plain,
+			},
 		]);
 		expect((await call('DELETE', `/api/special-reminders/${present}`)).status).toBe(204);
 		expect((await call('DELETE', `/api/special-reminders/${present}`)).status).toBe(404);
@@ -204,8 +213,8 @@ describe('special day reminders', () => {
 		const ev = await make({ reminders: [{ before: before(1), note: 'Get flowers' }, { before: before(2, 'hour') }] });
 		expect(ev.status).toBe(201);
 		expect((await call('GET', '/api/special-reminders')).body).toEqual([
-			{ id: expect.any(String), key: ev.body.planKey, before: before(1), note: 'Get flowers' },
-			{ id: expect.any(String), key: ev.body.planKey, before: before(2, 'hour'), note: null },
+			{ id: expect.any(String), key: ev.body.planKey, before: before(1), note: 'Get flowers', ...plain },
+			{ id: expect.any(String), key: ev.body.planKey, before: before(2, 'hour'), note: null, ...plain },
 		]);
 		await sendDue(db, pusher, new Date('2026-10-08T15:01:00Z'));
 		await sendDue(db, pusher, new Date('2026-10-09T23:01:00Z'));

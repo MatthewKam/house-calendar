@@ -28,6 +28,7 @@ import PhotoCard from '../photos/PhotoCard';
 import KidsToday from './KidsToday';
 import YourTasks from '../tasks/YourTasks';
 import NeedsYou from './NeedsYou';
+import ToPack from './ToPack';
 import SpecialDays from './SpecialDays';
 import { packed } from '../calendar/EventChecklist';
 import { forecastBadge } from '../calendar/EventForecast';
@@ -138,7 +139,7 @@ export default function TodayPage({
 		.filter((d) => d.events.length > 0 || d.meals.length > 0);
 	const drives = useTravelTimes(upNext.map((e) => e.id)).data ?? {};
 	// Your reminders on each event (every repeat of it), to show a bell.
-	const reminders = useSpecialReminders(usePlansAccess().reminders).data ?? [];
+	const reminders = (useSpecialReminders(usePlansAccess().reminders).data ?? []).filter((r) => r.mine);
 
 	const who = (e: CalEvent) => (e.memberIds.length === 0 ? [] : members.filter((m) => e.memberIds.includes(m.id)));
 	const when = (e: CalEvent) =>
@@ -328,6 +329,7 @@ export default function TodayPage({
 	const tasksCard = onAddTask ? (
 		<YourTasks today={today} members={members} onTasks={() => onPage('tasks')} onAdd={onAddTask} />
 	) : null;
+	const packCard = <ToPack today={today} now={now} onOpenEvent={onOpenEvent} />;
 	const needsCard = <NeedsYou me={me} onPage={onPage} />;
 	const quoteCard = (
 		<Card aria-label="Quote of the day">
@@ -396,6 +398,7 @@ export default function TodayPage({
 					<div className={s.threeColumns}>
 						<div className={s.column}>
 							{guard('finishing setting up', <FinishSetup />)}
+							{guard('what to pack', packCard)}
 							{guard('the calendar', calendarCard)}
 							{guard('the quote', quoteCard)}
 							{guard('the encouragement', encouragementCard)}
@@ -415,6 +418,7 @@ export default function TodayPage({
 					<div className={s.columns}>
 						<div className={s.column}>
 							{guard('finishing setting up', <FinishSetup />)}
+							{guard('what to pack', packCard)}
 							{guard('the calendar', calendarCard)}
 							{guard('your tasks', tasksCard)}
 							{guard("the kids' day", kidsCard)}
@@ -431,6 +435,7 @@ export default function TodayPage({
 				) : (
 					<div className={s.cards}>
 						{guard('finishing setting up', <FinishSetup />)}
+						{guard('what to pack', packCard)}
 						{guard('the calendar', calendarCard)}
 						{guard('your tasks', tasksCard)}
 						{/* The smaller cards in columns that each stack on their own (no gaps under a short card). */}

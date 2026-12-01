@@ -1218,6 +1218,29 @@ const migrations: Migration[] = [
 	`
   ALTER TABLE events ADD COLUMN time_zone TEXT;
   `,
+	// Saved pack lists (packLists.ts), and the series whose list is settled: made or taken off by someone,
+	// or added by itself (auto).
+	`
+  CREATE TABLE pack_lists (
+    id    TEXT PRIMARY KEY,
+    name  TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    words TEXT NOT NULL,
+    items TEXT NOT NULL
+  );
+  CREATE TABLE event_packed (
+    calendar_id TEXT NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,
+    series_key  TEXT NOT NULL,
+    auto        INTEGER NOT NULL,
+    PRIMARY KEY (calendar_id, series_key)
+  );
+  INSERT INTO event_packed SELECT DISTINCT calendar_id, series_key, 0 FROM event_checklist;
+  `,
+	// A reminder at a time other than 8 (HH:MM), with the event's pack list, or set for another grown-up.
+	`
+  ALTER TABLE special_reminders ADD COLUMN time TEXT;
+  ALTER TABLE special_reminders ADD COLUMN pack INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE special_reminders ADD COLUMN set_by TEXT REFERENCES members(id) ON DELETE SET NULL;
+  `,
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */

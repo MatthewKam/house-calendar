@@ -73,6 +73,7 @@ import type {
 } from './types';
 import type { EventAlert } from '../../../shared/eventAlerts.ts';
 import type { SpecialReminder, SpecialReminderNew } from '../../../shared/specialReminders.ts';
+import type { PackList, PackListInput, PackListPatch } from '../../../shared/packLists.ts';
 import type { DayPlans, DayTick } from '../../../shared/dayPlans.ts';
 import type { LiveRecipeShopping, RecipeShopping } from '../../../shared/shopping.ts';
 import type { CookAlong, CookMe, CookRoom, CookStatus, LiveCook } from '../../../shared/cook.ts';
@@ -515,6 +516,8 @@ export const api = {
 		call<{ changed: number }>('POST', '/api/photos/slideshow', { ids, inSlideshow }),
 	deletePhotos: (ids: string[]) => call<{ deleted: number }>('POST', '/api/photos/delete', { ids }),
 
+	/** The events you're to pack for now (your reminders with the pack list). */
+	toPack: (timeZone: string) => call<CalEvent[]>('GET', `/api/events/to-pack?${new URLSearchParams({ timeZone })}`),
 	events: (from: Date, to: Date, fromDay: string, toDay: string) =>
 		call<CalEvent[]>(
 			'GET',
@@ -573,6 +576,12 @@ export const api = {
 		call<CalEvent>('PUT', `/api/events/${id}/checklist`, { items }),
 	tickChecklist: (id: string, itemId: string, done: boolean) =>
 		call<CalEvent>('PUT', `/api/events/${id}/checklist/${itemId}`, { done }),
+	/** Saved pack lists (server/packLists.ts); each change answers with them all. */
+	packLists: () => call<PackList[]>('GET', '/api/pack-lists'),
+	savePackList: (list: PackListInput) => call<PackList[]>('POST', '/api/pack-lists', list),
+	changePackList: ({ id, ...list }: PackListPatch & { id: string }) =>
+		call<PackList[]>('PUT', `/api/pack-lists/${id}`, list),
+	deletePackList: (id: string) => call<PackList[]>('DELETE', `/api/pack-lists/${id}`),
 
 	sync: () => call<SyncStatus | null>('GET', '/api/sync'),
 	/** Reads Google and iCloud now (at most every 30 seconds); answers when that's done. */

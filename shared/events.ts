@@ -37,6 +37,9 @@ const eventFields = {
  */
 export const EventRange = z.object({ from: z.string(), to: z.string(), fromDay: day, toDay: day });
 
+/** Whose day it is there, for what's to pack (GET /api/events/to-pack). */
+export const ToPackQuery = z.object({ timeZone: z.string().max(60) });
+
 /** A new event (POST /api/events). Left out: for everyone, no place, notes or flyer. */
 export const EventInput = z.strictObject({
 	...eventFields,

@@ -15,7 +15,11 @@ export function useSpecialReminders(enabled = true) {
 /** Adding and taking off reminders; the list is fetched again after each. */
 export function useChangeSpecialReminders() {
 	const qc = useQueryClient();
-	const refresh = () => qc.invalidateQueries({ queryKey: keys.specialReminders });
+	// One with the pack list can put it on Today, or take it off.
+	const refresh = () => {
+		void qc.invalidateQueries({ queryKey: keys.toPack });
+		return qc.invalidateQueries({ queryKey: keys.specialReminders });
+	};
 	return {
 		add: useMutation({ mutationFn: api.addSpecialReminder, onSuccess: refresh }),
 		remove: useMutation({ mutationFn: api.removeSpecialReminder, onSuccess: refresh }),

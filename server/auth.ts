@@ -145,6 +145,9 @@ const PARENT_ONLY: [method: string, route: string, when?: (req: Req) => boolean]
 	['PUT', '/api/events/:id/special'],
 	// What to bring: changing the list is a parent's; ticking it is anyone's.
 	['PUT', '/api/events/:id/checklist'],
+	['POST', '/api/pack-lists'],
+	['PUT', '/api/pack-lists/:id'],
+	['DELETE', '/api/pack-lists/:id'],
 	// A day's plans: a parent's, ticks too (kids don't see them).
 	['PUT', '/api/day-plans/:key/note'],
 	['PUT', '/api/day-plans/:key/list'],

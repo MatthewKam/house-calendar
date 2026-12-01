@@ -104,6 +104,6 @@ export default function DayPanel({ day, shown, today, members, onAdd, onOpen, on
 /** Whether there's a note, a list or one of your reminders on any of the day's keys. */
 function usePlanned(keys: string[], access: ReturnType<typeof usePlansAccess>) {
 	const plans = useDayPlans(access.plans).data;
-	const reminders = useSpecialReminders(access.reminders).data ?? [];
+	const reminders = (useSpecialReminders(access.reminders).data ?? []).filter((r) => r.mine);
 	return keys.some((k) => plans?.notes[k] || plans?.lists[k]?.length || reminders.some((r) => r.key === k));
 }
