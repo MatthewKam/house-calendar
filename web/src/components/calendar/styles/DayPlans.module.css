@@ -128,6 +128,20 @@
 	margin: 0;
 	color: var(--danger);
 }
+/* Reminders: all of it in one light box, as a list's is (ui/Checklist), what's set on white rows. */
+.box {
+	gap: var(--space-3);
+	padding: var(--space-4) var(--space-5);
+	border-radius: var(--radius);
+	background: var(--bg);
+}
+.box .reminders li {
+	border-radius: var(--radius-sm);
+	background: var(--surface);
+}
+.box .input:disabled {
+	background-color: var(--surface);
+}
 /* When: On the day or Before, and how long before (a number, then hours, days, weeks or months). */
 .whenRow {
 	display: flex;

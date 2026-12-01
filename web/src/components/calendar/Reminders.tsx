@@ -158,7 +158,7 @@ function ReminderForm(props: FormProps) {
 	useEffect(() => onTyped?.(typed && JSON.parse(typed)), [typed]); // eslint-disable-line react-hooks/exhaustive-deps
 
 	return (
-		<section className={s.section} aria-label={event ? 'Reminders' : 'Your reminders'}>
+		<section className={`${s.section} ${s.box}`} aria-label={event ? 'Reminders' : 'Your reminders'}>
 			<h3 className={s.subhead}>{event ? 'Reminders' : 'Your reminders'}</h3>
 			{mine.length > 0 && (
 				<ul className={s.reminders}>
