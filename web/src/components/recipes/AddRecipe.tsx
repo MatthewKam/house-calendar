@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { api, problemText, type RecipeImage } from '../../lib/api';
-import { useRecipeActions, useRecipeReading } from '../../lib/queries';
+import { useRecipeActions, useRecipeReading, useRecipes } from '../../lib/queries';
 import { fromBase64, pasted, toJpeg } from '../../lib/recipes';
+import { fromLink } from '../../lib/sameLink';
+import { alreadyRead, keepRead } from '../../lib/readOnce';
+import { useStop } from '../../lib/useStop';
 import { NEEDS_INTERNET, useOnline } from '../../lib/useOnline';
 import type { Recipe, RecipeDraft, RecipeFields } from '../../lib/types';
 import Sheet from '../ui/Sheet';
@@ -48,6 +51,7 @@ export default function AddRecipe({
 	dropped,
 	onBack,
 	unfinished,
+	haveLabel = 'Open it',
 	onClose,
 	onAdded,
 }: {
@@ -57,6 +61,8 @@ export default function AddRecipe({
 	onBack?: () => void;
 	/** Kept true while there's something to lose: a draft, one being read, or words pasted. */
 	unfinished?: RefObject<boolean>;
+	/** What picking a recipe that's in the book already does (onAdded with it). */
+	haveLabel?: string;
 	onClose: () => void;
 	onAdded: (r: Recipe) => void;
 }) {
@@ -64,8 +70,12 @@ export default function AddRecipe({
 	const reading = readingQuery.data;
 	const online = useOnline();
 	const { add } = useRecipeActions();
+	const stop = useStop();
 	const [step, setStep] = useState<Step>({ kind: 'source' });
 	const [paste, setPaste] = useState('');
+	const recipes = useRecipes().data ?? [];
+	// The link pasted is one that's in the book already: this recipe.
+	const [have, setHave] = useState<Recipe | null>(null);
 	const [problem, setProblem] = useState<string | null>(null);
 	useEffect(() => {
 		if (!unfinished) return;
@@ -79,6 +89,7 @@ export default function AddRecipe({
 
 	/** Pictures (shrunk to JPEG first, so they're quick to send) into a draft. */
 	async function readPictures(files: File[]) {
+		const signal = stop();
 		setProblem(null);
 		setStep({ kind: 'reading' });
 		try {
@@ -86,9 +97,11 @@ export default function AddRecipe({
 			// Off on the server: typed in, with the pictures kept. Not known (it couldn't be asked, offline
 			// say): try anyway, so a problem is said rather than a blank form.
 			if (reading && !reading.on) return setStep({ kind: 'check', recipe: BLANK, pictures, cover: null });
-			const draft = await api.readRecipe({ images: pictures });
+			const draft = alreadyRead<RecipeDraft>('recipe', files) ?? (await api.readRecipe({ images: pictures }, signal));
+			keepRead('recipe', files, draft);
 			setStep({ kind: 'check', recipe: draft.recipe, pictures, cover: await cutCover(draft, pictures) });
 		} catch (err) {
+			if (signal.aborted) return;
 			setProblem(problemText(err, "Couldn't read those pictures."));
 			setStep({ kind: 'source' });
 		}
@@ -96,6 +109,13 @@ export default function AddRecipe({
 
 	// Dropped pictures: read them once it's known whether Claude can, or that it can't be asked (each drop once).
 	const handled = useRef<File[] | null>(null);
+	// Closing stops the reading (useStop): opened again (React's dev mode does), it has to be read after all.
+	useEffect(
+		() => () => {
+			handled.current = null;
+		},
+		[],
+	);
 	useEffect(() => {
 		if (!dropped?.length || readingQuery.isFetching || handled.current === dropped) return;
 		handled.current = dropped;
@@ -104,16 +124,22 @@ export default function AddRecipe({
 	}, [dropped, reading, readingQuery.isFetching]);
 
 	/** What's pasted into a draft. It stays in the box if it can't be read, so it needn't be copied again. */
-	async function readPaste() {
+	async function readPaste(again = false) {
 		const from = pasted(paste);
+		// In the book already: said first, as reading it again costs.
+		const mine = 'url' in from && !again ? fromLink(recipes, from.url) : undefined;
+		setHave(mine ?? null);
+		if (mine) return;
+		const signal = stop();
 		setProblem(null);
 		setStep({ kind: 'reading' });
 		try {
-			const draft = await api.readRecipe(from);
+			const draft = await api.readRecipe(from, signal);
 			// The page's own photo of the dish, as a JPEG like the rest.
 			const cover = draft.image ? await toJpeg(fromBase64(draft.image)).catch(() => null) : null;
 			setStep({ kind: 'check', recipe: draft.recipe, pictures: [], cover });
 		} catch (err) {
+			if (signal.aborted) return;
 			setProblem(problemText(err, 'url' in from ? "Couldn't read that link." : "Couldn't read that recipe."));
 			setStep({ kind: 'source' });
 		}
@@ -227,12 +253,39 @@ export default function AddRecipe({
 								hint="Copy a whole recipe from your notes, one at a time. Photos can be added once it's saved."
 							>
 								{/* No maxLength: it would cut a long paste short without saying. */}
-								<TextArea rows={5} value={paste} onChange={(e) => setPaste(e.target.value)} />
+								<TextArea
+									rows={5}
+									value={paste}
+									onChange={(e) => {
+										setPaste(e.target.value);
+										setHave(null);
+									}}
+								/>
 							</Field>
 							{tooLong && <Problem message="That's too long to read at once. Paste one recipe at a time." />}
-							<Button variant="primary" type="submit" disabled={!paste.trim() || tooLong || !online}>
-								Read
-							</Button>
+							{have ? (
+								<div role="status">
+									<p className={s.hint}>You already have this: {have.title}.</p>
+									<div className={sheet.actions}>
+										<Button disabled={!online} onClick={() => void readPaste(true)}>
+											Read it again
+										</Button>
+										<Button
+											variant="primary"
+											onClick={() => {
+												onClose();
+												onAdded(have);
+											}}
+										>
+											{haveLabel}
+										</Button>
+									</div>
+								</div>
+							) : (
+								<Button variant="primary" type="submit" disabled={!paste.trim() || tooLong || !online}>
+									Read
+								</Button>
+							)}
 						</form>
 					)}
 					<Button

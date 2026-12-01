@@ -227,6 +227,7 @@ export default function PlanAhead({
 			{/* A new recipe for a day: added as with ＋ Recipe, then put on the day. */}
 			{adding && (
 				<AddRecipe
+					haveLabel="Use it"
 					onClose={() => setAdding(null)}
 					onAdded={(r) => setPlanning({ day: adding.day, meal: adding.meal, recipe: r })}
 				/>

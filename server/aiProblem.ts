@@ -18,7 +18,11 @@ export function aiProblem(err: unknown, fallback: string): string {
 	if (status === 413) return "That's too big to read at once. Try fewer or smaller pictures.";
 	if (status === 400 || status === 422) return "The AI couldn't take that. Try a different photo, link or wording.";
 	if (status !== undefined && status >= 500) return 'The AI is having trouble right now. Try again in a few minutes.';
-	if (err instanceof Anthropic.APIConnectionTimeoutError || name === 'TimeoutError')
+	if (
+		err instanceof Anthropic.APIConnectionTimeoutError ||
+		err instanceof Anthropic.APIUserAbortError ||
+		name === 'TimeoutError'
+	)
 		return 'That took too long. Try again in a moment.';
 	return fallback;
 }

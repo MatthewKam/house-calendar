@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api, problemText } from '../../lib/api';
+import { useStop } from '../../lib/useStop';
 import { NEEDS_INTERNET, useOnline } from '../../lib/useOnline';
 import { useWeather } from '../../lib/queries';
 import { minutesText } from '../../lib/recipes';
@@ -53,6 +54,7 @@ export default function DishIdeas({
 	onClose: () => void;
 	onOpenRecipe: (id: string) => void;
 }) {
+	const stop = useStop();
 	const [time, setTime] = useState('');
 	const [kind, setKind] = useState(firstKind);
 	const [ask, setAsk] = useState('');
@@ -69,44 +71,54 @@ export default function DishIdeas({
 	const [unit] = useTempUnit();
 
 	async function surprise() {
+		const signal = stop();
 		setBusy('surprise');
 		setProblem(null);
 		try {
-			const { pick: next } = await api.surprise({
-				time: time || null,
-				kind: kind || null,
-				ask: ask.trim() || null,
-				weather: weather ? weatherWords(weather, unit) : null,
-				seen: picked,
-			});
+			const { pick: next } = await api.surprise(
+				{
+					time: time || null,
+					kind: kind || null,
+					ask: ask.trim() || null,
+					weather: weather ? weatherWords(weather, unit) : null,
+					seen: picked,
+				},
+				signal,
+			);
 			setPick(next);
 			setIdeas([]);
 			setPicked([...picked, next.name]);
 		} catch (err) {
+			if (signal.aborted) return;
 			setProblem({ text: problemText(err, "Couldn't pick one just now."), retry: () => void surprise() });
 		} finally {
-			setBusy(null);
+			if (!signal.aborted) setBusy(null);
 		}
 	}
 
 	async function think(fresh: boolean) {
+		const signal = stop();
 		setBusy('ideas');
 		setProblem(null);
 		try {
 			const shown = fresh ? [] : seen;
-			const { ideas: next } = await api.dishIdeas({
-				time: time || null,
-				kind: kind || null,
-				ask: ask.trim() || null,
-				seen: shown,
-			});
+			const { ideas: next } = await api.dishIdeas(
+				{
+					time: time || null,
+					kind: kind || null,
+					ask: ask.trim() || null,
+					seen: shown,
+				},
+				signal,
+			);
 			setIdeas(next);
 			setPick(null);
 			setSeen([...shown, ...next.map((i) => i.name)]);
 		} catch (err) {
+			if (signal.aborted) return;
 			setProblem({ text: problemText(err, "Couldn't think of any just now."), retry: () => void think(false) });
 		} finally {
-			setBusy(null);
+			if (!signal.aborted) setBusy(null);
 		}
 	}
 

@@ -3,6 +3,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { DB } from './db.ts';
+import { askOptions, whileWaiting } from './askAi.ts';
 import { aiProblem, Plain } from './aiProblem.ts';
 import { isDay, schemaOf } from './schemas.ts';
 import { CaptureRequest, type CaptureOn, type Captured, type Proposal } from '../shared/capture.ts';
@@ -75,7 +76,7 @@ export interface CaptureContext {
 /** `tasks`: look for task lists' things too. */
 export type CaptureInput = { text: string; tasks?: boolean } | { image: { mediaType: string; data: string } };
 /** Reads words or a photo into what it asks for (Claude; replaced in tests). */
-export type Understand = (input: CaptureInput, ctx: CaptureContext) => Promise<Found>;
+export type Understand = (input: CaptureInput, ctx: CaptureContext, signal?: AbortSignal) => Promise<Found>;
 
 /** A card the app shows (shared/capture.ts). */
 export type { Proposal };
@@ -124,36 +125,39 @@ isn't something to add; an empty list is fine.`;
 
 /** Claude: reads the words or the photo. Sent to the Anthropic API. */
 export function claudeUnderstand(client = new Anthropic()): Understand {
-	return async (input, ctx) => {
+	return async (input, ctx, signal) => {
 		const context = JSON.stringify(ctx);
 		const tasks = 'text' in input && !!input.tasks;
-		const response = await client.beta.messages.parse({
-			model: 'claude-opus-5-5',
-			max_tokens: 8000,
-			output_config: { effort: 'low', format: betaZodOutputFormat(tasks ? FoundTasks : Found) },
-			betas: ['server-side-fallback-2026-07-01'],
-			fallbacks: 'default',
-			system: tasks ? SYSTEM_TASKS : SYSTEM,
-			messages: [
-				{
-					role: 'user',
-					content:
-						'text' in input
-							? `${context}\n\nThey said: ${JSON.stringify(input.text)}`
-							: [
-									{
-										type: 'image',
-										source: {
-											type: 'base64',
-											media_type: input.image.mediaType as 'image/jpeg',
-											data: input.image.data,
+		const response = await client.beta.messages.parse(
+			{
+				model: 'claude-opus-5-5',
+				max_tokens: 8000,
+				output_config: { effort: 'low', format: betaZodOutputFormat(tasks ? FoundTasks : Found) },
+				betas: ['server-side-fallback-2026-07-01'],
+				fallbacks: 'default',
+				system: tasks ? SYSTEM_TASKS : SYSTEM,
+				messages: [
+					{
+						role: 'user',
+						content:
+							'text' in input
+								? `${context}\n\nThey said: ${JSON.stringify(input.text)}`
+								: [
+										{
+											type: 'image',
+											source: {
+												type: 'base64',
+												media_type: input.image.mediaType as 'image/jpeg',
+												data: input.image.data,
+											},
 										},
-									},
-									{ type: 'text', text: `${context}\n\nThis is a photo they took. Find what to add from it.` },
-								],
-				},
-			],
-		});
+										{ type: 'text', text: `${context}\n\nThis is a photo they took. Find what to add from it.` },
+									],
+					},
+				],
+			},
+			askOptions(signal),
+		);
 		if (response.stop_reason === 'refusal') throw new Plain("Sprig couldn't read that");
 		if (!response.parsed_output) throw new Error(`Nothing came back (stop reason: ${response.stop_reason})`);
 		return response.parsed_output.items;
@@ -371,6 +375,7 @@ export function registerCapture(app: FastifyInstance, db: DB, understand?: Under
 						family: members.map((m) => ({ name: m.name, kid: m.kid })),
 						lists,
 					},
+					whileWaiting(reply),
 				);
 			} catch (err) {
 				req.log.warn({ err }, 'Capture failed');
