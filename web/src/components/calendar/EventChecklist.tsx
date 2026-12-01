@@ -58,7 +58,7 @@ export default function EventChecklist({ event, locked }: { event: CalEvent; loc
 		<Checklist
 			label="☑️ List"
 			name="List"
-			addLabel="Add list item"
+			bare
 			items={list}
 			count={listDone}
 			editHint="Every time it repeats"
