@@ -1,4 +1,4 @@
-import { SprigError } from './api';
+import { SprigError, UploadRefused } from './api';
 import { SERVER, authHeaders, mediaUrl } from './native';
 import type { Photo } from './types';
 
@@ -129,7 +129,8 @@ function send(url: string, type: string, body: Blob, onProgress: (f: number) => 
 				} catch {
 					// Not JSON.
 				}
-				return reject(new SprigError(msg));
+				const refused = xhr.status === 413 || xhr.status === 429;
+				return reject(refused ? new UploadRefused(msg) : new SprigError(msg));
 			}
 			const photo = JSON.parse(xhr.responseText) as Photo;
 			resolve({ ...photo, url: mediaUrl(photo.url), thumbUrl: mediaUrl(photo.thumbUrl) });

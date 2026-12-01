@@ -17,6 +17,7 @@ import { noneOrMember, schemaOf } from './schemas.ts';
 import { PhotoPatch, PhotosDelete, PhotosInSlideshow, PhotoUpload, VideoUpload, type Photo } from '../shared/photos.ts';
 import type { z } from 'zod';
 import { convertVideo } from './video.ts';
+import type { Uploads } from './uploadLimits.ts';
 
 // The photo album. Browsers resize photos before uploading (2560px on the long side, plus a small
 // thumbnail), so the server only stores JPEGs: data/photos/<id>.jpg and <id>.thumb.jpg.
@@ -41,6 +42,7 @@ interface PhotoRow {
 const MAX_BYTES = 20 * 1024 * 1024;
 /** A video as recorded (only its first 45 seconds are kept, but the whole file comes first). */
 const MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
+const TOO_BIG = 'That video is too big (1 GB at most)';
 const isJpeg = (b: Buffer) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 
 /** How far along each video being converted is, 0 to 1 (by id). */
@@ -64,7 +66,7 @@ const toPhoto = (r: PhotoRow): Photo => ({
 	thumbUrl: `/api/photos/${r.id}/${r.has_thumb || r.kind === 'video' ? 'thumb' : 'full'}`,
 });
 
-export function registerPhotos(app: FastifyInstance, db: DB, dir: string) {
+export function registerPhotos(app: FastifyInstance, db: DB, dir: string, uploads: Uploads) {
 	mkdirSync(dir, { recursive: true });
 	const file = (id: string, thumb = false) => join(dir, `${id}${thumb ? '.thumb' : ''}.jpg`);
 	const video = (id: string) => join(dir, `${id}.mp4`);
@@ -152,6 +154,8 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string) {
 				req.query.takenAt && !Number.isNaN(Date.parse(req.query.takenAt))
 					? new Date(req.query.takenAt).toISOString()
 					: null;
+			const refused = uploads.noRoom(body.length);
+			if (refused) return reply.code(refused.status).send({ error: refused.error });
 			const id = randomUUID();
 			writeFileSync(file(id), body);
 			// New photos go into the screen saver unless the upload says otherwise.
@@ -179,6 +183,12 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string) {
 		async (req, reply) => {
 			const { memberId } = req.query;
 			if (!noneOrMember(db, memberId)) return reply.code(400).send({ error: 'Unknown member' });
+			// As big as it says it is (or as big as one may be, when it doesn't), before any of it is written.
+			const size = Number(req.headers['content-length']) || MAX_VIDEO_BYTES;
+			if (size > MAX_VIDEO_BYTES) return reply.code(413).send({ error: TOO_BIG });
+			const refused = uploads.noRoom(size);
+			if (refused) return reply.code(refused.status).send({ error: refused.error });
+			const letGo = uploads.hold(size);
 			const id = randomUUID();
 			let bytes = 0;
 			try {
@@ -187,7 +197,7 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string) {
 					async function* (chunks) {
 						for await (const chunk of chunks) {
 							bytes += chunk.length;
-							if (bytes > MAX_VIDEO_BYTES) throw new Error('too big');
+							if (bytes > size) throw new Error('too big');
 							yield chunk;
 						}
 					},
@@ -199,8 +209,10 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string) {
 				} catch {
 					// Never written.
 				}
-				if (bytes > MAX_VIDEO_BYTES) return reply.code(413).send({ error: 'That video is too big (1 GB at most)' });
+				if (bytes > size) return reply.code(413).send({ error: TOO_BIG });
 				throw err;
+			} finally {
+				letGo();
 			}
 			if (!bytes) return reply.code(400).send({ error: 'The video was empty' });
 			const takenAt =
@@ -244,6 +256,8 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string) {
 		const body = req.body as Buffer;
 		if (!get(req.params.id)) return reply.code(404).send({ error: 'Photo not found' });
 		if (!Buffer.isBuffer(body) || !isJpeg(body)) return reply.code(415).send({ error: 'Thumbnails are JPEG' });
+		const refused = uploads.noRoom(body.length);
+		if (refused) return reply.code(refused.status).send({ error: refused.error });
 		writeFileSync(file(req.params.id, true), body);
 		db.prepare('UPDATE photos SET has_thumb = 1 WHERE id = ?').run(req.params.id);
 		return toPhoto(get(req.params.id)!);

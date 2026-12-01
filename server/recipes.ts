@@ -3,6 +3,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
+import type { Uploads } from './uploadLimits.ts';
 import { lookup } from 'node:dns/promises';
 import { lookup as lookupCallback, type LookupAddress } from 'node:dns';
 import { Agent, fetch as undiciFetch } from 'undici';
@@ -287,12 +288,17 @@ export function registerRecipes(
 		dir?: string;
 		read?: ReadRecipeFn;
 		/** How links are fetched and their sites' addresses found (replaced in tests). */
+		/** How much may be uploaded (uploadLimits.ts). */
+		uploads: Uploads;
 		fetchImpl?: typeof fetch;
 		resolve?: Resolve;
 	},
 ) {
-	const { dir, read, fetchImpl = publicFetch, resolve = dnsResolve } = opts;
+	const { dir, uploads, read, fetchImpl = publicFetch, resolve = dnsResolve } = opts;
 	const file = (id: string) => join(dir!, `${id}.jpg`);
+	/** How big pictures sent as base64 are. */
+	const bytesOf = (pictures: { data: string }[]) =>
+		pictures.reduce((n, p) => n + Buffer.byteLength(p.data, 'base64'), 0);
 	const images = (recipeId: string) =>
 		(
 			db.prepare('SELECT id, step FROM recipe_images WHERE recipe_id = ? ORDER BY sort_order').all(recipeId) as {
@@ -406,6 +412,8 @@ export function registerRecipes(
 			const { recipe, images: pictures, cover } = req.body;
 			if (pictures.length && !dir)
 				return reply.code(503).send({ error: 'Pictures need a photos folder on the server' });
+			const refused = pictures.length ? uploads.noRoom(bytesOf(pictures)) : null;
+			if (refused) return reply.code(refused.status).send({ error: refused.error });
 			const id = randomUUID();
 			const ids = pictures.map(() => randomUUID());
 			// The folder is made with the first picture (not before: the album's folder stays as it was).
@@ -453,6 +461,8 @@ export function registerRecipes(
 		async (req, reply) => {
 			if (!get(req.params.id)) return reply.code(404).send({ error: 'Recipe not found' });
 			if (!dir) return reply.code(503).send({ error: 'Pictures need a photos folder on the server' });
+			const refused = uploads.noRoom(bytesOf(req.body.images));
+			if (refused) return reply.code(refused.status).send({ error: refused.error });
 			mkdirSync(dir, { recursive: true });
 			const next = (
 				db

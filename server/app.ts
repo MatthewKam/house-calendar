@@ -20,6 +20,7 @@ import { registerPhotos } from './photos.ts';
 import { registerDaily } from './daily.ts';
 import { registerGuard } from './auth.ts';
 import { registerClaudeLimit } from './claudeLimit.ts';
+import { uploadLimits, type Disk, type UploadLimits } from './uploadLimits.ts';
 import { registerPrivacyGuard } from './privacy.ts';
 import { registerReminders } from './reminders.ts';
 import { registerLists } from './lists.ts';
@@ -91,6 +92,10 @@ export function buildApp(
 		liveLists?: { waitMs: number; lookMs: number };
 		/** How much a household may ask Claude (claudeLimit.ts); tests make it small. */
 		claudeLimits?: { perMinute: number; perDay: number };
+		/** The disk uploads go on (uploadLimits.ts), so they stop before it's full; without it, it isn't checked. */
+		disk?: Disk;
+		/** How much a household may upload (uploadLimits.ts); tests make it small. */
+		uploadLimits?: Partial<UploadLimits>;
 		/** Told of each error that's the server's fault, for crash reports (crashes.ts). */
 		onServerError?: (err: Error, where: { method: string; route?: string }) => void;
 		/** Told of each change that went through, by route, for the usage log (usage.ts). */
@@ -132,7 +137,9 @@ export function buildApp(
 	registerPlaces(app, db, opts.places);
 	registerWeather(app, db, opts.weatherFetch);
 	registerDaily(app, db, opts.dailyFetch);
-	if (opts.photosDir) registerPhotos(app, db, opts.photosDir);
+	// How much may be uploaded, the album's and recipes' together (uploadLimits.ts).
+	const uploads = uploadLimits({ limits: opts.uploadLimits, disk: opts.disk });
+	if (opts.photosDir) registerPhotos(app, db, opts.photosDir, uploads);
 	registerReminders(app, db, opts.remindersToken, opts.onRemindersChanged);
 	registerLists(app, db, opts.liveLists);
 	registerReminderLinks(app, db, opts.onLinkedListChanged);
@@ -145,6 +152,7 @@ export function buildApp(
 	// Recipe pictures sit beside the album's.
 	registerRecipes(app, db, {
 		dir: opts.photosDir && join(opts.photosDir, 'recipes'),
+		uploads,
 		read: opts.readRecipe,
 		fetchImpl: opts.recipeFetch,
 		resolve: opts.recipeResolve,

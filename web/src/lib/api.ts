@@ -88,6 +88,8 @@ import { SERVER, authHeaders, forgetSession, isApp, keepSession, mediaUrl } from
  * else that goes wrong (a bug) is shown as "Something went wrong" instead of its technical message.
  */
 export class SprigError extends Error {}
+/** Refused by an upload limit (server/uploadLimits.ts): trying again straight away won't help. */
+export class UploadRefused extends SprigError {}
 
 /** The words for a problem: its own if it's one to show (SprigError), else the fallback. */
 export const problemText = (err: unknown, fallback = 'Something went wrong.') =>
