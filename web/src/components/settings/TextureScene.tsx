@@ -3,8 +3,8 @@ import { LIST_COLORS } from '../../lib/lists';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Segmented } from '../ui/Segmented';
-import { textureUrl } from './textures';
-import s from './Textures.module.css';
+import { textureUrl } from '../../lib/texture';
+import s from './styles/TextureScene.module.css';
 
 export const VIEWS = [
 	{ id: 'today', label: 'Today' },

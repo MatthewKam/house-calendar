@@ -4,8 +4,8 @@ import { LIST_COLORS } from '../../lib/lists';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Segmented } from '../ui/Segmented';
-import { PARTS, TextureScene, VIEWS, type Ground, type Part, type View } from './TextureScene';
-import { TEXTURES, textureUrl } from './textures';
+import { PARTS, TextureScene, VIEWS, type Ground, type Part, type View } from '../settings/TextureScene';
+import { TEXTURES, textureUrl } from '../../lib/texture';
 import s from './Textures.module.css';
 
 // Every texture on every colour and as whole pages (/design/textures, only while developing), to pick

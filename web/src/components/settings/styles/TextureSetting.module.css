@@ -1,0 +1,63 @@
+/* Look and feel's texture: its swatches, and the preview (TextureSetting.tsx). */
+.swatches {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+}
+.swatch {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--space-2);
+	min-width: 5rem;
+	padding: var(--space-2) var(--space-1);
+	border-radius: var(--radius-sm);
+	font-size: var(--text-sm);
+	color: var(--muted);
+}
+.swatch[aria-checked='true'] {
+	color: var(--text);
+	font-weight: var(--weight-semibold);
+}
+.dot {
+	/* A tile big enough to tell one texture from the next. */
+	width: 4.5rem;
+	height: 4.5rem;
+	border-radius: var(--radius-sm);
+	border: 3px solid var(--surface);
+	background: var(--bg) var(--t) repeat;
+	box-shadow: 0 0 0 1px var(--line);
+}
+.swatch[aria-checked='true'] .dot {
+	box-shadow: 0 0 0 3px var(--accent);
+}
+.note {
+	margin: 0;
+	color: var(--muted);
+	font-size: var(--text-sm);
+}
+/* The screen takes what room there is; the swatches go in one row that scrolls sideways. */
+.preview.preview {
+	width: min(40rem, 94vw);
+	height: 92dvh;
+}
+.screen {
+	flex: 1;
+	min-height: 16rem;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	overflow: hidden;
+}
+.preview .swatches {
+	flex: none;
+	flex-wrap: nowrap;
+	overflow-x: auto;
+}
+.preview .swatch {
+	flex: none;
+}
+.actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--space-3);
+}

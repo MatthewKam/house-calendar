@@ -10,7 +10,7 @@ import { Segmented } from '../ui/Segmented';
 import { Notice } from '../ui/Notice';
 import { List, ListRow } from '../ui/ListRow';
 import Switch from '../ui/Switch';
-import { TEXTURES, textureUrl } from './textures';
+import { TEXTURES, textureUrl } from '../../lib/texture';
 import { readTokens, type Group, type Token } from './tokens';
 import s from './Design.module.css';
 
@@ -234,7 +234,7 @@ export default function DesignPage() {
 							title="Textures"
 							intro={
 								<>
-									Tiling grain in public/textures/, see-through, over any colour. Not on any screen yet.{' '}
+									Tiling grain in public/textures/, see-through, over any colour.{' '}
 									<a href="/design/textures">See them on colours and as whole pages</a>.
 								</>
 							}
