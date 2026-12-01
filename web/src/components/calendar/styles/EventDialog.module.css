@@ -384,3 +384,10 @@ h2.formTitle {
 .weekDays > .weekDay:disabled {
 	opacity: 1;
 }
+
+/* A phone: Close on the left, Edit event on the right. */
+@media (max-width: 700px), (orientation: landscape) and (max-height: 500px) {
+	.closeOrEdit {
+		flex-direction: row-reverse;
+	}
+}

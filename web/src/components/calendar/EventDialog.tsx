@@ -269,7 +269,7 @@ function SyncedEvent({
 								: ' To change the event itself, use Calendar on your iPhone or Mac.'}
 					</p>
 				)}
-				<div className={sheet.actions}>
+				<div className={`${sheet.actions} ${onEdit && !draft ? s.closeOrEdit : ''}`}>
 					{onEdit && !draft && <Button onClick={onEdit}>Edit event</Button>}
 					<span className={sheet.spacer} />
 					{draft ? (
