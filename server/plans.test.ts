@@ -4,14 +4,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openAccounts } from './accounts.ts';
 import { plans, type HouseholdPlan } from './plans.ts';
-import { PLANS } from '../shared/plans.ts';
+import { canWear, PLANS } from '../shared/plans.ts';
 import { household } from './testing.ts';
 
 let dir: string;
 beforeEach(() => (dir = mkdtempSync(join(tmpdir(), 'plans-'))));
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-const off: HouseholdPlan = { ai: () => null, bytes: () => null, textures: () => null, apps: () => null };
+const off: HouseholdPlan = {
+	now: () => null,
+	ai: () => null,
+	bytes: () => null,
+	textures: () => null,
+	apps: () => null,
+};
+const FREE = { plan: 'free', why: null } as const;
 const CALLS: [string, object][] = [
 	['/api/capture', { text: 'Milk', timeZone: 'UTC' }],
 	['/api/recipes/read', { text: 'Soup' }],
@@ -49,7 +56,7 @@ describe('plans', () => {
 
 describe("a plan's AI", () => {
 	it.each(CALLS)('%s: is refused, without asking Claude, once the month is used', async (url, body) => {
-		const { call, asked } = failing({ ...off, ai: () => ({ used: 5, limit: 5 }) });
+		const { call, asked } = failing({ ...off, now: () => FREE, ai: () => ({ used: 5, limit: 5 }) });
 		const res = await call('POST', url, body);
 		expect(res.status).toBe(402);
 		expect(res.body).toMatchObject({ premium: true });
@@ -120,5 +127,69 @@ describe("a plan's storage and textures", () => {
 		expect(await pick('')).toBe(200);
 		expect(await pick('stone')).toBe(402);
 		expect((await call('PUT', '/api/settings/accent', { value: 'stone' })).status).toBe(200);
+	});
+});
+
+describe('what a family is told of its plan', () => {
+	const plan: HouseholdPlan = {
+		...off,
+		now: () => FREE,
+		ai: () => ({ used: 2, limit: 5 }),
+		textures: () => ['canvas'],
+	};
+
+	it("is what's used, for a grown-up, and nothing while plans are off", async () => {
+		expect((await household([], { plan }).call('GET', '/api/plan')).body).toMatchObject({
+			plan: { plan: 'free', why: null, ai: { used: 2, limit: 5 }, textures: ['canvas'] },
+		});
+		expect((await household([], { plan: off }).call('GET', '/api/plan')).body).toEqual({ plan: null });
+		expect((await household().call('GET', '/api/plan')).body).toEqual({ plan: null });
+	});
+
+	it.each([
+		[true, 200],
+		[false, 403],
+	])('is for an unlocked device only (unlocked: %s)', async (parent, status) => {
+		const { app } = household([], { plan });
+		app.addHook('onRequest', async (req) => {
+			req.raw.viewer = {
+				role: 'kid',
+				memberId: null,
+				parent,
+				holder: false,
+				actor: null,
+				guardians: [],
+				stillParent: () => {},
+			};
+		});
+		expect((await app.inject('/api/plan')).statusCode).toBe(status);
+	});
+
+	it.each([
+		[FREE, true],
+		[{ plan: 'premium', why: 'given' } as const, false],
+	])('offers Premium at a limit only on Free (%o)', async (now, premium) => {
+		const ai = () => ({ used: 25, limit: 25 });
+		const asked = await failing({ ...off, now: () => now, ai }).call('POST', ...CALLS[1]);
+		expect([asked.status, asked.body.premium]).toEqual([402, premium]);
+		const { app } = household([], { photosDir: dir, plan: { ...off, now: () => now, bytes: () => 10 } });
+		const photo = await app.inject({
+			method: 'POST',
+			url: '/api/photos?width=10&height=10',
+			headers: { 'content-type': 'image/jpeg' },
+			payload: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(996)]),
+		});
+		expect([photo.statusCode, photo.json().premium]).toEqual([413, premium]);
+	});
+});
+
+describe('a texture', () => {
+	it('can be picked when the plan has it, or kept when worn already', () => {
+		expect(canWear('paper', null, '')).toBe(true);
+		expect(canWear('paper', undefined, '')).toBe(true);
+		expect(canWear('canvas', ['canvas'], '')).toBe(true);
+		expect(canWear('', ['canvas'], 'paper')).toBe(true);
+		expect(canWear('paper', ['canvas'], 'paper')).toBe(true);
+		expect(canWear('paper', ['canvas'], 'stone')).toBe(false);
 	});
 });

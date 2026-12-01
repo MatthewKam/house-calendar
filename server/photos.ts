@@ -179,7 +179,7 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 					? new Date(req.query.takenAt).toISOString()
 					: null;
 			const refused = uploads.enough('picture') ?? uploads.noRoom(body.length);
-			if (refused) return reply.code(refused.status).send({ error: refused.error });
+			if (refused) return reply.code(refused.status).send({ error: refused.error, premium: refused.premium });
 			const id = randomUUID();
 			writeFileSync(file(id), body);
 			uploads.added(body.length);
@@ -217,7 +217,7 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 					error: `${uploads.limits.videosWaiting} videos are still being converted. Try this one again when they're done.`,
 				});
 			const refused = uploads.enough('video') ?? uploads.noRoom(size, 'video');
-			if (refused) return reply.code(refused.status).send({ error: refused.error });
+			if (refused) return reply.code(refused.status).send({ error: refused.error, premium: refused.premium });
 			const letGo = uploads.hold(size);
 			coming++;
 			const id = randomUUID();
@@ -291,7 +291,7 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 		if (!get(req.params.id)) return reply.code(404).send({ error: 'Photo not found' });
 		if (!Buffer.isBuffer(body) || !isJpeg(body)) return reply.code(415).send({ error: 'Thumbnails are JPEG' });
 		const refused = uploads.noRoom(body.length);
-		if (refused) return reply.code(refused.status).send({ error: refused.error });
+		if (refused) return reply.code(refused.status).send({ error: refused.error, premium: refused.premium });
 		const before = statSync(file(req.params.id, true), { throwIfNoEntry: false })?.size ?? 0;
 		writeFileSync(file(req.params.id, true), body);
 		uploads.added(body.length - before);

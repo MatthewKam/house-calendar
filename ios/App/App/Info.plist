@@ -36,8 +36,6 @@
 	<string>Sprig shows the calendars you pick to your family, so everyone's events are in one place.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Sprig uses the camera when you snap a flyer or a recipe, or add a family photo.</string>
-	<key>NSFaceIDUsageDescription</key>
-	<string>Sprig uses Face ID instead of your guardian PIN, when you turn it on in Settings.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Sprig uses your rough location to show the weather where you are. It isn't saved.</string>
 	<key>NSMicrophoneUsageDescription</key>

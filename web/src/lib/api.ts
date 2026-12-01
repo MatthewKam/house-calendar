@@ -6,6 +6,7 @@ import type {
 	CalendarAppList,
 	NewApp,
 } from '../../../shared/calendarApps.ts';
+import type { PlanAnswer } from '../../../shared/plans.ts';
 import type { UploadsUsed } from '../../../shared/uploads.ts';
 import type {
 	AuthenticationResponseJSON,
@@ -96,13 +97,24 @@ import { SERVER, authHeaders, forgetSession, isApp, keepSession, mediaUrl } from
  * A problem worth showing as it is: the server's own reason, or one of the plain ones below. Anything
  * else that goes wrong (a bug) is shown as "Something went wrong" instead of its technical message.
  */
-export class SprigError extends Error {}
+export class SprigError extends Error {
+	/** `premium`: a Free plan's limit, that Premium has more of. */
+	constructor(
+		message?: string,
+		readonly premium = false,
+	) {
+		super(message);
+	}
+}
 /** Refused by an upload limit (server/uploadLimits.ts): trying again straight away won't help. */
 export class UploadRefused extends SprigError {}
 
 /** The words for a problem: its own if it's one to show (SprigError), else the fallback. */
 export const problemText = (err: unknown, fallback = 'Something went wrong.') =>
 	err instanceof SprigError ? err.message : fallback;
+
+/** A Free plan's limit was reached: See plans goes beside it. */
+export const needsPremium = (err: unknown) => err instanceof SprigError && err.premium;
 
 /** What the app says when it can't get through, or the server falls over without saying why. */
 export const OFFLINE = "Couldn't reach Sprig. Check the connection and try again.";
@@ -200,11 +212,12 @@ async function call<T>(
 		if (res.status === 401 && !/^\/api\/(auth|account)\//.test(url))
 			window.dispatchEvent(new Event('household:signed-out'));
 		// The server's own reason when it gave one; otherwise a plain one, not a status code.
-		const msg = await res.json().then(
-			(j) => j.error ?? j.message,
-			() => null,
+		const said = await res.json().catch(() => null);
+		const msg = said?.error ?? said?.message;
+		throw new SprigError(
+			msg || (res.status >= 500 ? SERVER_PROBLEM : `Something went wrong (${res.status}).`),
+			said?.premium === true,
 		);
-		throw new SprigError(msg || (res.status >= 500 ? SERVER_PROBLEM : `Something went wrong (${res.status}).`));
 	}
 	keepSession(res);
 	if (res.status === 204) return undefined as T;
@@ -527,6 +540,8 @@ export const api = {
 	addMealTheme: (theme: MealThemeFields) => call<Plans>('POST', '/api/meal-themes', theme),
 	editMealTheme: (id: string, theme: MealThemeFields) => call<Plans>('PUT', `/api/meal-themes/${id}`, theme),
 	deleteMealTheme: (id: string) => call<Plans>('DELETE', `/api/meal-themes/${id}`),
+	/** The household's plan (grown-ups only). */
+	plan: () => call<PlanAnswer>('GET', '/api/plan'),
 	uploads: () => call<UploadsUsed>('GET', '/api/uploads'),
 	photos: () => call<Photo[]>('GET', '/api/photos'),
 	updatePhoto: (id: string, p: PhotoPatch) => call<Photo>('PATCH', `/api/photos/${id}`, p),

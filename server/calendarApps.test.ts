@@ -106,6 +106,7 @@ describe('calendar apps', () => {
 
 	it("has the plan's number of apps: 5 on Free, 15 at most; two at once can't go over", async () => {
 		const plan = (n: number): HouseholdPlan => ({
+			now: () => null,
 			ai: () => null,
 			bytes: () => null,
 			textures: () => null,

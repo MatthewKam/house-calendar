@@ -139,13 +139,16 @@ function send(url: string, type: string, body: Blob, onProgress: (f: number) => 
 		xhr.onload = () => {
 			if (xhr.status !== 201) {
 				let msg = xhr.statusText;
+				let premium = false;
 				try {
-					msg = JSON.parse(xhr.responseText).error ?? msg;
+					const said = JSON.parse(xhr.responseText);
+					msg = said.error ?? msg;
+					premium = said.premium === true;
 				} catch {
 					// Not JSON.
 				}
 				const refused = xhr.status === 413 || xhr.status === 429;
-				return reject(refused ? new UploadRefused(msg) : new SprigError(msg));
+				return reject(refused ? new UploadRefused(msg, premium) : new SprigError(msg));
 			}
 			const photo = JSON.parse(xhr.responseText) as Photo;
 			resolve({ ...photo, url: mediaUrl(photo.url), thumbUrl: mediaUrl(photo.thumbUrl) });

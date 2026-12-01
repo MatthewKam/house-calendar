@@ -1,0 +1,26 @@
+/* The plans (PlanDetails.tsx): what's left of this one, then both side by side. */
+.plan {
+	display: grid;
+	gap: var(--space-5);
+}
+.table {
+	width: 100%;
+	border-collapse: collapse;
+	text-align: left;
+}
+.table th,
+.table td {
+	padding: var(--space-3) var(--space-2);
+	border-bottom: 1px solid var(--line);
+	vertical-align: top;
+}
+.table tbody th {
+	padding-left: 0;
+	font-weight: inherit;
+	color: var(--muted);
+}
+.note {
+	margin: 0;
+	color: var(--muted);
+	font-size: var(--text-sm);
+}

@@ -48,6 +48,8 @@ export const diskOf =
 export interface Refused {
 	status: 413 | 429;
 	error: string;
+	/** Premium has more of this. */
+	premium?: boolean;
 }
 
 /** Bytes of the uploads on their way to the disk now, for every household. */
@@ -81,6 +83,8 @@ export function uploadLimits(
 		disk?: Disk;
 		/** What its plan allows (plans.ts); null: the limit everyone has. */
 		planBytes?: () => number | null;
+		/** On the Free plan: Premium would make room, so a refusal says so. */
+		free?: () => boolean;
 	},
 ) {
 	const limits = { ...UPLOAD_LIMITS, ...opts.limits };
@@ -130,6 +134,7 @@ export function uploadLimits(
 				return {
 					status: 413,
 					error: "Your family's photo space is full. Delete some photos or videos to make room.",
+					premium: opts.free?.(),
 				};
 			return null;
 		},

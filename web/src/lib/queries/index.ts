@@ -9,6 +9,7 @@ export * from './lists';
 export * from './weather';
 export * from './learn';
 export * from './photos';
+export * from './plan';
 export * from './recipes';
 export * from './meals';
 export * from './specialDays';

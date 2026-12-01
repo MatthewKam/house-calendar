@@ -16,8 +16,8 @@ export const VIDEOS_WAITING = 3;
 export const VIDEO_TOO_BIG = `That video is too big (${VIDEO_BYTES / MB} MB at most). Trim it and try again.`;
 
 /** "310 MB" or "2.1 GB". */
-const size = (bytes: number) =>
+export const sizeText = (bytes: number) =>
 	bytes >= GB ? `${Math.round((bytes / GB) * 10) / 10} GB` : `${Math.round(bytes / MB)} MB`;
 
 /** "2.1 GB of 5 GB used". */
-export const usedText = (u: UploadsUsed) => `${size(u.used)} of ${size(u.limit)} used`;
+export const usedText = (u: UploadsUsed) => `${sizeText(u.used)} of ${sizeText(u.limit)} used`;

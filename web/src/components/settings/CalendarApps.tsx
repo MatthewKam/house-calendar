@@ -9,6 +9,7 @@ import { Field, Input, Select } from '../ui/Field';
 import { List, ListRow } from '../ui/ListRow';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Sheet from '../ui/Sheet';
+import SeePlans from './SeePlans';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from '../account/styles/Account.module.css';
 import panel from './styles/Settings.module.css';
@@ -70,7 +71,10 @@ export default function CalendarApps({ members }: { members: Member[] }) {
 			{!canChange ? (
 				<p className={s.hint}>A guardian adds apps, from their phone or after unlocking with their PIN.</p>
 			) : full ? (
-				<p className={s.hint}>Your family has {list.limit} apps, the most it can. Remove one to add another.</p>
+				<>
+					<p className={s.hint}>Your family has {list.limit} apps, the most it can. Remove one to add another.</p>
+					<SeePlans />
+				</>
 			) : (
 				<Button
 					variant={list.apps.length ? 'secondary' : 'primary'}

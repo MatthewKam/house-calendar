@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { NEEDS_INTERNET, useOnline } from '../../lib/useOnline';
-import { api, SprigError, UploadRefused } from '../../lib/api';
+import SeePlans from '../settings/SeePlans';
+import { api, needsPremium, SprigError, UploadRefused } from '../../lib/api';
 import { textOn, UNASSIGNED } from '../../lib/color';
 import ZonePick from '../calendar/ZonePick';
 import { instantIn } from '../../lib/timeZones';
@@ -288,6 +289,8 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 	const [said, setSaid] = useState<string | null>(null);
 	const [working, setWorking] = useState(!!photo);
 	const [error, setError] = useState<string | null>(null);
+	// It's a Free plan's limit: See plans goes with it.
+	const [limit, setLimit] = useState(false);
 	const online = useOnline();
 	const [cards, setCards] = useState<Card[] | null>(null);
 	const [adding, setAdding] = useState(false);
@@ -325,12 +328,15 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 		const signal = stop();
 		setWorking(true);
 		setError(null);
+		setLimit(false);
 		try {
 			const { proposals } = await api.capture(input, signal);
 			if (photo && proposals.length) keepRead('flyer', [photo], proposals);
 			setCards(proposals.map(toCard));
 		} catch (e) {
-			if (!signal.aborted) setError(e instanceof Error ? e.message : String(e));
+			if (signal.aborted) return;
+			setError(e instanceof Error ? e.message : String(e));
+			setLimit(needsPremium(e));
 		} finally {
 			if (!signal.aborted) setWorking(false);
 		}
@@ -540,6 +546,7 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 				{!cards && photo && working && <p className={s.hint}>Reading the flyer…</p>}
 				{!online && !cards && <p className={s.error}>{NEEDS_INTERNET}</p>}
 				{error && <p className={s.error}>{error}</p>}
+				{error && limit && <SeePlans />}
 				{onBack && !adding && !someAdded && (
 					<Button variant="link" size="sm" onClick={onBack}>
 						‹ Back to the photo
