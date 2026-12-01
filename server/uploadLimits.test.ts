@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -129,6 +129,8 @@ describe('videos', () => {
 			})
 			.catch(() => null);
 		expect(streamed?.statusCode).not.toBe(201);
+		// Cleaned up once the cut-off is noticed, which can be after the caller has gone.
+		await vi.waitFor(() => expect(readdirSync(dir)).toEqual([]), 5000);
 		// And its place in the line isn't kept.
 		expect((await u.video()).status).toBe(201);
 		await inTurn(async () => {});

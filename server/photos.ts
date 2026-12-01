@@ -222,6 +222,8 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 			coming++;
 			const id = randomUUID();
 			let bytes = 0;
+			const out = createWriteStream(upload(id));
+			const closed = new Promise<void>((resolve) => out.once('close', resolve));
 			try {
 				await pipeline(
 					req.body as Readable,
@@ -232,14 +234,13 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 							yield chunk;
 						}
 					},
-					createWriteStream(upload(id)),
+					out,
 				);
 			} catch (err) {
-				try {
-					unlinkSync(upload(id));
-				} catch {
-					// Never written.
-				}
+				// Once it's closed: a file still being opened would be made after it was deleted.
+				out.destroy();
+				await closed;
+				rmSync(upload(id), { force: true });
 				if (bytes > size) return reply.code(413).send({ error: VIDEO_TOO_BIG });
 				throw err;
 			} finally {
