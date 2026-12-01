@@ -345,6 +345,7 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 		return () => {
 			live = false;
 		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [photo]);
 
 	function talk() {
