@@ -224,6 +224,15 @@ const migrations: string[] = [
   `,
 	// Premium the admin gave a household, and when (plans.ts).
 	`ALTER TABLE households ADD COLUMN premium_given_at TEXT;`,
+	// When each household asked AI in the last day, for the daily limit (claudeLimit.ts): times only.
+	`
+  CREATE TABLE ai_asks (
+    household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    at           TEXT NOT NULL
+  );
+  CREATE INDEX ai_asks_household ON ai_asks(household_id, at);
+  CREATE INDEX ai_asks_at ON ai_asks(at);
+  `,
 ];
 
 export function openAccounts(file: string): AccountsDB {

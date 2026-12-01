@@ -87,6 +87,9 @@ export interface AdminOverview {
 	uses: AdminUse[];
 	/** What AI cost. */
 	ai: AdminAi[];
+	/** How often each household asked AI in the last 24 hours (failed ones too), and the most it may. */
+	aiAsks: { household: number; count: number }[];
+	aiPerDay: number;
 	crashes: AdminCrash[];
 	/** The server's own health, when it's measured (always, once running). */
 	health: AdminHealth | null;

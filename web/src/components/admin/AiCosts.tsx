@@ -1,7 +1,8 @@
-import type { AdminAi } from '../../../../shared/admin.ts';
+import type { AdminAi, AdminOverview } from '../../../../shared/admin.ts';
 import type { AiKind } from '../../../../shared/ai.ts';
 import { Card } from '../ui/Card';
 import { List, ListRow } from '../ui/ListRow';
+import { Tag } from '../ui/Chip';
 import s from './Admin.module.css';
 
 const KINDS: Record<AiKind, string> = {
@@ -32,18 +33,24 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** Failed answers cost too: all that was spent, over the uses it bought. */
 const each = (t: ReturnType<typeof total>) => (t.uses ? `${cents(t.cost / t.uses)} a use` : 'no uses');
 
-/** What AI costs: per use by kind, over the page's days, then each household's uses and cost this month. */
+/** What AI costs: per use by kind, over the page's days, each household's uses and cost this month, and how near its daily limit. */
 export default function AiCosts({
 	ai,
+	asks,
+	perDay,
 	counts,
 	today,
 }: {
 	ai: AdminAi[];
+	/** Each household's requests in the last 24 hours, and the most it may make. */
+	asks: AdminOverview['aiAsks'];
+	perDay: number;
 	counts: (household: number) => boolean;
 	today: string;
 }) {
 	const rows = ai.filter((r) => counts(r.household));
 	const month = rows.filter((r) => r.day.startsWith(today.slice(0, 7)));
+	const lately = asks.filter((a) => counts(a.household));
 	const all = total(rows);
 	const households = [...new Set(month.map((r) => r.household))]
 		.map((n) => ({ n, t: total(month.filter((r) => r.household === n)) }))
@@ -83,6 +90,22 @@ export default function AiCosts({
 						))}
 					</List>
 				</>
+			)}
+			{/* Those asked but never answered have no cost above, and count here. */}
+			<p className={s.muted}>{`Last 24 hours, of ${perDay} requests a household may make (failed ones count):`}</p>
+			{lately.length === 0 ? (
+				<p className={s.muted}>No requests.</p>
+			) : (
+				<List divided>
+					{lately.map((a) => (
+						<ListRow
+							key={a.household}
+							leading={<span className={s.number}>#{a.household}</span>}
+							title={`${a.count} of ${perDay}`}
+							trailing={a.count >= perDay ? <Tag tone="danger">At the limit</Tag> : undefined}
+						/>
+					))}
+				</List>
 			)}
 		</Card>
 	);
