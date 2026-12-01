@@ -4,7 +4,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { addDays, dayKey } from '../dates';
+import { addDays, dayKey, deviceZone } from '../dates';
 import type { PackList } from '../../../../shared/packLists.ts';
 import type { EventAlert } from '../../../../shared/eventAlerts.ts';
 import type { EventInput, CalEvent, LeaveAlert, ChecklistItem, OutboxStatus, Visibility } from '../types';
@@ -212,6 +212,16 @@ export function useTickChecklist() {
 			]),
 		onError: putBack(qc),
 		onSettled: () => qc.invalidateQueries({ queryKey: keys.events }),
+	});
+}
+
+/** The events you're to pack for now; looked at again every minute, as reminders come and events start. */
+export function useToPack(enabled = true) {
+	return useQuery({
+		queryKey: keys.toPack,
+		queryFn: () => api.toPack(deviceZone()),
+		enabled,
+		refetchInterval: REFRESH_MS,
 	});
 }
 

@@ -5,11 +5,13 @@ import type { Viewer } from './auth.ts';
 import { accessFor, eventAccess, kidIds } from './privacy.ts';
 import { Visibility } from '../shared/calendars.ts';
 import { schemaOf } from './schemas.ts';
-import { addDayKey } from '../shared/days.ts';
+import { addDayKey, dayIn } from '../shared/days.ts';
+import { atLocal } from '../shared/prepTimes.ts';
 import { dateOfKey } from '../shared/dayPlans.ts';
 import { birthdays, specialDaysBetween, specialEvent, type SpecialDay } from '../shared/specialDays.ts';
 import {
 	MOST,
+	REMIND_HOUR,
 	type ReminderInput,
 	SpecialReminderNew,
 	overEverywhere,
@@ -178,6 +180,46 @@ export const leftToPack = (db: DB, eventId: string) => {
 		.all(eventId) as { title: string; done: number }[];
 	return { any: items.length > 0, left: items.filter((x) => !x.done).map((x) => x.title) };
 };
+
+/**
+ * The events someone's to pack for now: a reminder of theirs with the pack list has come, and the event
+ * hasn't started (an all-day one's first day isn't over). What's left carries over until then.
+ */
+export function toPack(db: DB, memberId: string | null, timeZone: string, now: Date): string[] {
+	const rows = db
+		.prepare(`SELECT * FROM special_reminders WHERE pack = 1 AND COALESCE(member_id, '') = ?`)
+		.all(memberId ?? '') as Row[];
+	const dayOf = dayIn(timeZone);
+	const today = dayOf(now.toISOString());
+	const series = db.prepare(
+		`SELECT id, start, all_day FROM events
+    WHERE 'series:' || calendar_id || ':' || COALESCE(series_id, id) = ? AND sync_state != 'pending_delete'
+    AND calendar_id NOT IN (SELECT id FROM calendars WHERE hidden = 1)
+    AND ((all_day = 0 AND start > ?) OR (all_day = 1 AND start >= ?)) AND start < ?`,
+	);
+	const due = new Map<string, string>();
+	for (const r of rows) {
+		const before = beforeOf(r);
+		const [hour, minute] = r.time ? r.time.split(':').map(Number) : [REMIND_HOUR, 0];
+		// Up to a year ahead, for the months-before ones.
+		for (const e of series.all(r.key, now.toISOString(), today, addDayKey(today, 370)) as {
+			id: string;
+			start: string;
+			all_day: number;
+		}[]) {
+			const hours = before?.unit === 'hour';
+			if (hours && e.all_day) continue;
+			const at = hours
+				? Date.parse(e.start) - before.amount * 3_600_000
+				: atLocal(remindDay(e.all_day ? e.start : dayOf(e.start), before), hour, timeZone, minute);
+			if (at <= now.getTime()) due.set(e.id, e.start);
+		}
+	}
+	return [...due]
+		.filter(([id]) => leftToPack(db, id).any && seesEvent(db, memberId, id))
+		.sort((a, b) => a[1].localeCompare(b[1]))
+		.map(([id]) => id);
+}
 
 /** Adds a reminder on `key` (called `name`), just for that person; answers with its id. */
 export function addReminder(

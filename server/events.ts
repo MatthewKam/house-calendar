@@ -23,6 +23,7 @@ import {
 	EventPatch,
 	EventPeople,
 	EventRange,
+	ToPackQuery,
 	EventSpecial,
 	EventVisibility,
 	Resolve,
@@ -46,7 +47,7 @@ import { knownZone, realZone, repeatProblem } from './providers/repeat.ts';
 import { changeEventRule, readEventRule, RuleError } from './rules.ts';
 import { PHONE_WAITING, queuePhoneRule, readPhoneRule, ruleWaiting } from './phoneRules.ts';
 import { setEventAlert } from './eventAlerts.ts';
-import { addReminder, forProblem, newEventSees, reminderProblem } from './specialReminders.ts';
+import { addReminder, forProblem, newEventSees, reminderProblem, toPack } from './specialReminders.ts';
 import type { Repeat } from '../shared/repeat.ts';
 import type { z } from 'zod';
 
@@ -292,6 +293,20 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				rows.filter((r) => access.get(r) !== 'none'),
 				access,
 			).map((r) => (access.get(r) === 'busy' ? asBusy(r) : toEvent(r)));
+		},
+	);
+
+	// What the person asking is to pack for now (their reminders with the pack list), soonest first.
+	app.get<{ Querystring: z.infer<typeof ToPackQuery> }>(
+		'/api/events/to-pack',
+		{ schema: { querystring: schemaOf(ToPackQuery) } },
+		async (req, reply): Promise<CalEvent[] | undefined> => {
+			const { timeZone } = req.query;
+			if (!realZone(timeZone)) return reply.code(400).send({ error: 'Unknown time zone' });
+			const viewer = req.raw.viewer;
+			if (viewer && (viewer.role !== 'guardian' || !viewer.memberId)) return [];
+			packEvents(db);
+			return toPack(db, viewer?.memberId ?? null, timeZone, new Date()).map(getEvent);
 		},
 	);
 

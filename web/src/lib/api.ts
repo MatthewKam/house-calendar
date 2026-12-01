@@ -516,6 +516,8 @@ export const api = {
 		call<{ changed: number }>('POST', '/api/photos/slideshow', { ids, inSlideshow }),
 	deletePhotos: (ids: string[]) => call<{ deleted: number }>('POST', '/api/photos/delete', { ids }),
 
+	/** The events you're to pack for now (your reminders with the pack list). */
+	toPack: (timeZone: string) => call<CalEvent[]>('GET', `/api/events/to-pack?${new URLSearchParams({ timeZone })}`),
 	events: (from: Date, to: Date, fromDay: string, toDay: string) =>
 		call<CalEvent[]>(
 			'GET',

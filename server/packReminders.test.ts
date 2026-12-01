@@ -197,6 +197,69 @@ describe('a reminder for another grown-up', () => {
 	});
 });
 
+describe("what's to pack, on Today", () => {
+	const ask = async (as: Awaited<ReturnType<typeof setUp>>['as'], id: string, at: string) => {
+		vi.setSystemTime(new Date(at));
+		return (await as(id, 'GET', '/api/events/to-pack?timeZone=America/Los_Angeles')).body as {
+			id: string;
+			title: string;
+			checklist: { done: boolean }[];
+		}[];
+	};
+
+	it("is there from the reminder until the event starts, for whoever it's for", async () => {
+		const { as, event, list, remind } = await setUp();
+		const ev = await event();
+		const [belt] = await list(ev.id, ['Belt', 'Gi']);
+		await remind('ann', ev.planKey, { forId: 'bob' });
+		// Two reminders, one card.
+		await remind('bob', ev.planKey, { before: { amount: 2, unit: 'day' } });
+		expect(await ask(as, 'bob', '2026-11-19T02:59:00Z')).toEqual([]);
+		expect(await ask(as, 'bob', THURSDAY)).toHaveLength(1);
+		expect(await ask(as, 'ann', THURSDAY)).toEqual([]);
+		expect(await ask(as, 'kid', THURSDAY)).toEqual([]);
+		// What's ticked anywhere is ticked here; it carries over to Friday.
+		await as('ann', 'PUT', `/api/events/${ev.id}/checklist/${belt.id}`, { done: true });
+		expect((await ask(as, 'bob', '2026-11-21T01:29:00Z'))[0].checklist.map((x) => x.done)).toEqual([true, false]);
+		expect(await ask(as, 'bob', '2026-11-21T01:30:00Z')).toEqual([]);
+	});
+
+	it('keeps an all-day event through its first day, and one far ahead from when its reminder came', async () => {
+		const { as, event, list, remind } = await setUp();
+		const trip = await event({ title: 'Zoo', allDay: true, start: '2026-11-20', end: '2026-11-22' });
+		const far = await event({ title: 'Camp', start: '2027-01-10T18:00:00.000Z', end: '2027-01-10T19:00:00.000Z' });
+		for (const e of [trip, far]) await list(e.id, ['Hat']);
+		await remind('ann', trip.planKey);
+		await remind('ann', far.planKey, { before: { amount: 2, unit: 'month' } });
+		expect((await ask(as, 'ann', THURSDAY)).map((e) => e.title)).toEqual(['Zoo', 'Camp']);
+		// 11:30 PM on the 20th, then after midnight.
+		expect((await ask(as, 'ann', '2026-11-21T07:30:00Z')).map((e) => e.title)).toEqual(['Zoo', 'Camp']);
+		expect((await ask(as, 'ann', '2026-11-21T08:30:00Z')).map((e) => e.title)).toEqual(['Camp']);
+	});
+
+	it('leaves out events with no list, not seen, deleted, hidden, or with a plain reminder', async () => {
+		const { db, as, event, list, remind } = await setUp();
+		await remind('ann', (await event()).planKey);
+		const plain = await event();
+		await list(plain.id, ['Belt']);
+		await remind('ann', plain.planKey, { pack: false });
+		const seen = await event({ memberIds: ['ann'] });
+		await list(seen.id, ['Belt']);
+		await remind('ann', seen.planKey, { forId: 'bob' });
+		await as('ann', 'PUT', `/api/events/${seen.id}/visibility`, { visibility: 'private' });
+		expect(await ask(as, 'ann', THURSDAY)).toEqual([]);
+		expect(await ask(as, 'bob', THURSDAY)).toEqual([]);
+		await as('ann', 'PUT', `/api/events/${seen.id}/visibility`, { visibility: 'everyone' });
+		expect(await ask(as, 'bob', THURSDAY)).toHaveLength(1);
+		db.prepare('UPDATE calendars SET hidden = 1').run();
+		expect(await ask(as, 'bob', THURSDAY)).toEqual([]);
+		db.prepare('UPDATE calendars SET hidden = 0').run();
+		db.prepare(`UPDATE events SET sync_state = 'pending_delete'`).run();
+		expect(await ask(as, 'bob', THURSDAY)).toEqual([]);
+		expect((await as('bob', 'GET', '/api/events/to-pack?timeZone=Nowhere')).status).toBe(400);
+	});
+});
+
 describe('a time that was picked', () => {
 	const on = { day: '2026-10-02', start: new Date(2026, 9, 2, 17, 30).toISOString() };
 	const dayBefore = { amount: 1, unit: 'day' as const };
