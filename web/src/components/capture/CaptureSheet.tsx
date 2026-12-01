@@ -5,6 +5,7 @@ import { api, SprigError } from '../../lib/api';
 import { textOn, UNASSIGNED } from '../../lib/color';
 import { addDays, dayKey, fromDayKey, hhmm, toInstant } from '../../lib/dates';
 import { isDay } from '../../lib/lists';
+import { flyerTask, flyerType, switchFlyer, type FlyerType } from '../../lib/flyerType';
 import { flyerImage, uploadFlyer } from '../../lib/photos';
 import { SAY_AGAIN } from '../../lib/useHotAction';
 import { isApp } from '../../lib/native';
@@ -42,6 +43,8 @@ interface Card {
 	endDay: string;
 	endTime: string;
 	who: string[];
+	/** A flyer's: who it was for as an event, while it's switched to something else. */
+	eventWho?: string[];
 	location: string | null;
 	/** Event: other details, from the flyer or what was said. */
 	notes: string;
@@ -103,6 +106,8 @@ function toCard(p: Proposal, id: number): Card {
 function needs(c: Card) {
 	if (!c.title.trim()) return 'Add a title';
 	if (c.kind === 'item') return null;
+	// Switched from an event or a list item, which can be longer.
+	if (c.kind !== 'event' && c.title.trim().length > 80) return 'Shorten the title';
 	if (c.kind !== 'todo')
 		return !c.day ? 'Pick the day' : c.kind === 'task' && !c.who.length ? "Pick who it's for" : null;
 	if (!c.who.length) return "Pick who it's for";
@@ -402,7 +407,12 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 		}
 	}
 
-	const whoPick = (c: Card, people: Person[], one: boolean) => (
+	const whoPick = (
+		c: Card,
+		people: Person[],
+		one: boolean,
+		pick: (who: string[]) => void = (who) => set(c.id, { who }),
+	) => (
 		<div className={s.who} role="group" aria-label="Who it's for">
 			{people.map((m) => {
 				const on = c.who.includes(m.id);
@@ -413,9 +423,7 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 						className={s.person}
 						aria-pressed={on}
 						style={on ? { background: m.color, borderColor: m.color, color: textOn(m.color) } : undefined}
-						onClick={() =>
-							set(c.id, { who: one ? (on ? [] : [m.id]) : on ? c.who.filter((w) => w !== m.id) : [...c.who, m.id] })
-						}
+						onClick={() => pick(one ? (on ? [] : [m.id]) : on ? c.who.filter((w) => w !== m.id) : [...c.who, m.id])}
 					>
 						{firstName(m.name)}
 					</button>
@@ -541,6 +549,28 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 										×
 									</button>
 								</div>
+								{photo && (
+									<Segmented
+										label="What it is"
+										value={flyerType(c)}
+										onChange={(to: FlyerType) =>
+											set(
+												c.id,
+												switchFlyer(c, to, {
+													kids: kids.map((k) => k.id),
+													owners: owners.map((o) => o.id),
+													household: HOUSEHOLD,
+													me,
+												}),
+											)
+										}
+										options={[
+											{ id: 'event', label: 'Event' },
+											{ id: 'item', label: 'List' },
+											{ id: 'task', label: 'Task' },
+										]}
+									/>
+								)}
 								{!photo && (c.kind === 'item' || c.kind === 'todo') && (
 									<Segmented
 										label="What it is"
@@ -645,12 +675,26 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 										</div>
 									</>
 								)}
-								{c.kind === 'todo'
-									? whoPick(c, c.type === 'daily' ? [...owners, ...kids] : owners, true)
-									: c.kind === 'task'
-										? whoPick(c, kids, true)
-										: whoPick(c, members, c.kind === 'item')}
+								{photo && flyerType(c) === 'task'
+									? // A kid's or a grown-up's: who's picked decides which.
+										whoPick(c, [...owners, ...kids], true, (who) =>
+											set(
+												c.id,
+												flyerTask(
+													who,
+													kids.map((k) => k.id),
+												),
+											),
+										)
+									: c.kind === 'todo'
+										? whoPick(c, c.type === 'daily' ? [...owners, ...kids] : owners, true)
+										: c.kind === 'task'
+											? whoPick(c, kids, true)
+											: whoPick(c, members, c.kind === 'item')}
 								{needs(c) && <p className={s.hint}>{needs(c)}</p>}
+								{photo && c.kind !== 'event' && (c.notes.trim() || c.location) && (
+									<p className={s.hint}>Its place, notes and photo are only kept with an event.</p>
+								)}
 								{c.kind === 'event' && (
 									<TextArea
 										className={s.notes}
