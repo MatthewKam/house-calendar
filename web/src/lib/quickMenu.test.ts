@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PAGE_ACTION, quickMenu, type QuickKind } from './quickMenu';
 
 const of = (...kinds: QuickKind[]) => kinds.map((kind) => ({ kind }));
-const ALL = of('event', 'list', 'good', 'task', 'recipe', 'photo', 'snap', 'say');
+const ALL = of('event', 'list', 'good', 'jar', 'task', 'recipe', 'photo', 'snap', 'say');
 const kinds = (actions: QuickKind[] | { kind: QuickKind }[]) =>
 	actions.map((a) => (typeof a === 'string' ? a : a.kind));
 const menu = (actions: { kind: QuickKind }[], first?: QuickKind) => {

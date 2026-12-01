@@ -13,11 +13,17 @@
 	place-items: center;
 	background: var(--accent) var(--button-texture, none) repeat;
 	color: var(--on-accent);
-	/* A solid white ring round it, so it stands clear of whatever's under it, dark mode too. */
+	/* A solid white ring round it, so it stands clear of whatever's under it. */
 	box-shadow:
 		0 0 0 4px #fff,
 		var(--shadow-lg); /* own: the ring */
 	transition: transform 0.15s;
+}
+/* Dark: like the phone bar's + (QuickAdd.module.css), ringed in the page's color, with the accent's glow. */
+:global([data-theme='dark']) .fab {
+	box-shadow:
+		0 0 0 4px var(--bg),
+		0 0.4rem 1rem color-mix(in srgb, var(--accent) 35%, transparent); /* own: the ring and the glow */
 }
 .fab:active {
 	transform: scale(0.94);

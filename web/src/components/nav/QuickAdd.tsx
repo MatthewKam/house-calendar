@@ -40,6 +40,14 @@ const LOOK: Record<QuickKind, { label: string; icon: ReactNode; tint: string; in
 		tint: '#fff6dc',
 		ink: '#8a5a00',
 	},
+	jar: {
+		label: 'New jar',
+		icon: line(
+			'M7 3.5h10M8 3.5v3a4 4 0 0 0-2.5 3.7V18A2.5 2.5 0 0 0 8 20.5h8a2.5 2.5 0 0 0 2.5-2.5v-7.8A4 4 0 0 0 16 6.5v-3M5.5 13h13',
+		),
+		tint: '#fdeaf0',
+		ink: '#9b2c55',
+	},
 	task: {
 		label: 'Add a task',
 		icon: line(

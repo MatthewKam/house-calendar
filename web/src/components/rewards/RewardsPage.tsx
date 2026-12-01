@@ -19,7 +19,7 @@ import { useFolded } from '../../lib/useFolded';
 interface Props {
 	today: string;
 	members: Member[];
-	/** Phones: the bar's + is there, and it doesn't make jars, so New jar stays in the page head. */
+	/** Phones: the bar's + has New jar, so there's no round + at the bottom right. */
 	plusInBar?: boolean;
 }
 
@@ -87,11 +87,6 @@ export default function RewardsPage({ today, members, plusInBar }: Props) {
 				<div>
 					<h1 className={s.pageTitle}>Rewards</h1>
 				</div>
-				{parent && plusInBar && (
-					<Button icon="+" onClick={() => setSheet({})}>
-						New jar
-					</Button>
-				)}
 			</header>
 
 			<div className={s.scroll}>

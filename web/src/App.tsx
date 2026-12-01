@@ -33,6 +33,7 @@ import { useEdgeSwipe } from './lib/useEdgeSwipe';
 import './lib/androidBack';
 import ListView, { AddToListSheet } from './components/lists/ListView';
 import QuickAdd, { type QuickAction } from './components/nav/QuickAdd';
+import RewardDialog from './components/rewards/RewardDialog';
 import MomentDialog from './components/tasks/MomentDialog';
 import CaptureSheet from './components/capture/CaptureSheet';
 import SnapSheet from './components/capture/SnapSheet';
@@ -89,6 +90,8 @@ type Open =
 	/** The phone's +: Add to a list, Caught being good. */
 	| { kind: 'list' }
 	| { kind: 'good' }
+	/** New jar, from the +. */
+	| { kind: 'jar' }
 	/** Snap it: its photos, for picking what they are. */
 	| { kind: 'snap'; photos: File[] }
 	/** Say it, or a flyer (with its photo; `snapped`: from Snap it, which it can go back to). */
@@ -430,6 +433,7 @@ export default function App() {
 			: []),
 		{ kind: 'list', onPick: () => setOpen({ kind: 'list' }) },
 		...(parentLock.parent && kids.length ? [{ kind: 'good' as const, onPick: () => setOpen({ kind: 'good' }) }] : []),
+		...(parentLock.parent && kids.length ? [{ kind: 'jar' as const, onPick: () => setOpen({ kind: 'jar' }) }] : []),
 		...(parentLock.parent ? [{ kind: 'task' as const, onPick: () => setOpen({ kind: 'task', blank: true }) }] : []),
 		// From pictures (the camera or the phone's photos) or a link: the Recipes page's own Add a recipe.
 		...(parentLock.parent
@@ -638,6 +642,7 @@ export default function App() {
 						}}
 					/>
 				)}
+				{open?.kind === 'jar' && <RewardDialog today={today} onClose={close} />}
 				{open?.kind === 'good' && <MomentDialog kids={kids} today={today} onClose={close} />}
 				{draggingFlyer && (
 					<div className={s.flyerDrop} aria-live="polite">
