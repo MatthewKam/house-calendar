@@ -15,5 +15,15 @@ export type Before = z.infer<typeof Before>;
 export const ReminderInput = z.strictObject({
 	before: Before.nullable(),
 	note: z.string().trim().max(200).nullable().optional(),
+	/** When that day (HH:MM, on each phone's own clock); left out: 8 in the morning. Not with hours before. */
+	time: z
+		.string()
+		.regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+		.nullable()
+		.optional(),
+	/** On an event: with what's left of its pack list. */
+	pack: z.boolean().optional(),
+	/** On an event: the grown-up it's for, when not the one setting it. */
+	forId: z.string().nullable().optional(),
 });
 export type ReminderInput = z.infer<typeof ReminderInput>;

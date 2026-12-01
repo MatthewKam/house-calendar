@@ -46,7 +46,7 @@ import { knownZone, realZone, repeatProblem } from './providers/repeat.ts';
 import { changeEventRule, readEventRule, RuleError } from './rules.ts';
 import { PHONE_WAITING, queuePhoneRule, readPhoneRule, ruleWaiting } from './phoneRules.ts';
 import { setEventAlert } from './eventAlerts.ts';
-import { addReminder, reminderProblem } from './specialReminders.ts';
+import { addReminder, forProblem, newEventSees, reminderProblem } from './specialReminders.ts';
 import type { Repeat } from '../shared/repeat.ts';
 import type { z } from 'zod';
 
@@ -318,7 +318,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 		if ((reminders.length || ev.alert !== undefined) && viewer && viewer.role !== 'guardian')
 			return reply.code(403).send({ error: 'Reminders and alerts are for grown-ups' });
 		for (const r of reminders) {
-			const problem = reminderProblem(r, !ev.allDay);
+			const problem = reminderProblem(r, !ev.allDay) ?? forProblem(viewer, r.forId, newEventSees(db, ev));
 			if (problem) return reply.code(400).send({ error: problem });
 		}
 		const remind = (id: string) => {

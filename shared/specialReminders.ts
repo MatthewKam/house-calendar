@@ -8,7 +8,7 @@ import { Before, MOST, ReminderInput, UNITS, type Unit } from './remindBefore.ts
 
 export { Before, MOST, ReminderInput, UNITS, type Unit };
 
-/** One of your reminders (GET /api/special-reminders gives yours). */
+/** A reminder (GET /api/special-reminders gives yours, and those one grown-up set for another). */
 export const SpecialReminder = z.object({
 	id: z.string(),
 	key: z.string(),
@@ -16,6 +16,15 @@ export const SpecialReminder = z.object({
 	before: Before.nullable(),
 	/** What to do then ("Pick up a present"), or nothing: just the reminder. */
 	note: z.string().nullable(),
+	/** When that day (HH:MM); null: 8 in the morning. */
+	time: z.string().nullable(),
+	/** With what's left of the event's pack list. */
+	pack: z.boolean(),
+	/** Whose it is, and who set it when that's someone else. */
+	memberId: z.string().nullable(),
+	setBy: z.string().nullable(),
+	/** Yours. The others are ones a grown-up set for another, which every grown-up sees. */
+	mine: z.boolean(),
 });
 
 /** A new one (POST /api/special-reminders); DELETE /api/special-reminders/:id takes one off. */
@@ -63,12 +72,22 @@ export interface RemindOn {
 }
 
 /** Whether a reminder that long before is still to come, by this device's clock. */
-export function stillAhead(before: Before | null, { day, start }: RemindOn, now: Date) {
+export function stillAhead(before: Before | null, { day, start }: RemindOn, now: Date, time: string | null = null) {
 	if (before?.unit === 'hour') return !!start && Date.parse(start) - before.amount * 3_600_000 > now.getTime();
-	const at = fromDayKey(remindDay(day, before));
-	at.setHours(REMIND_HOUR);
-	return at > now;
+	return remindAt(before, day, time) > now;
 }
+
+/** When a reminder by the day comes, on this device's clock. */
+function remindAt(before: Before | null, day: string, time: string | null) {
+	const at = fromDayKey(remindDay(day, before));
+	const [h, m] = time ? time.split(':').map(Number) : [REMIND_HOUR, 0];
+	at.setHours(h, m);
+	return at;
+}
+
+/** Whether a reminder at a time that's been picked would come once the event's begun. */
+export const afterStart = (before: Before | null, { day, start }: RemindOn, time: string | null) =>
+	!!time && !!start && before?.unit !== 'hour' && remindAt(before, day, time).getTime() >= Date.parse(start);
 
 /**
  * The reminder a one-off day or event's form opens on: the day before, else on the day, else an hour

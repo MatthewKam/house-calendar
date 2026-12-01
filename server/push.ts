@@ -7,7 +7,8 @@ import type { DB } from './db.ts';
 import { kidIds } from './privacy.ts';
 import { alertsDue } from './eventAlerts.ts';
 import { taskAlertsDue } from './taskAlerts.ts';
-import { specialRemindersAround } from './specialReminders.ts';
+import { packEvents } from './packLists.ts';
+import { leftToPack, seesEvent, specialRemindersAround } from './specialReminders.ts';
 import { dateOfKey } from '../shared/dayPlans.ts';
 import { alertWhen } from '../shared/eventAlerts.ts';
 import { inLabel } from '../shared/specialReminders.ts';
@@ -244,13 +245,23 @@ export async function sendDue(db: DB, pusher: Pusher, now = new Date(), log?: Fa
 			);
 		}
 	}
-	// Special days (specialReminders.ts), to the phones of who set the reminder, by each phone's own day.
+	// Saved pack lists join the events that call for one, before what's on them is sent.
+	if (db.prepare('SELECT 1 FROM special_reminders WHERE pack = 1 LIMIT 1').get()) packEvents(db, now);
+	// Special days (specialReminders.ts), to the phones of whoever the reminder's for, by each phone's own day.
 	for (const d of grownUpDevices(db)) {
 		const dayOf = dayIn(d.time_zone);
 		for (const r of specialRemindersAround(db, dayOf(now.toISOString()), dayOf)) {
 			if (r.member_id !== d.member_id) continue;
-			const at = r.at ?? dueAt(r.remindOn, d);
+			const [hour, minute] = r.time ? r.time.split(':').map(Number) : [DAY_HOUR, 0];
+			const at = r.at ?? atLocal(r.remindOn, hour, d.time_zone, minute);
 			if (!(at <= t && t - at < STALE && at >= Date.parse(d.created_at))) continue;
+			// One for someone else, or with the list: never of an event they can't see.
+			if ((r.set_by || r.pack) && r.eventId && !seesEvent(db, r.member_id, r.eventId)) continue;
+			// At a time that was picked, or to pack: no use once it's begun.
+			if ((r.time || r.pack) && r.start && !r.allDay && Date.parse(r.start) <= t) continue;
+			const pack = r.pack && r.eventId ? leftToPack(db, r.eventId) : null;
+			// Everything's in the bag: nothing to say.
+			if (pack?.any && !pack.left.length) continue;
 			const when = inLabel(r.before);
 			// The day, and an event's time ("Friday, November 20, 5:30 PM"; just the time when it's hours away).
 			const day = new Date(`${r.day}T12:00:00`).toLocaleDateString('en-US', {
@@ -270,12 +281,20 @@ export async function sendDue(db: DB, pusher: Pusher, now = new Date(), log?: Fa
 				`special:${r.id}:${r.start ?? r.day}`,
 				{
 					// A special day or an event by name ("🎂 Mom's birthday is in a week"); one day by what to do then.
-					...(dateOfKey(r.key)
+					// With the pack list, by what's still to pack.
+					...(pack?.any
 						? {
-								title: `${r.picture} ${r.note ?? 'Reminder'}`,
-								body: `${when[0].toUpperCase()}${when.slice(1)} · ${date}`,
+								title: `🎒 Pack for ${r.name}`,
+								body: [inWords(pack.left), r.note, `${when[0].toUpperCase()}${when.slice(1)}`, date]
+									.filter(Boolean)
+									.join(' · '),
 							}
-						: { title: `${r.picture} ${r.name} is ${when}`, body: r.note ? `${r.note} · ${date}` : date }),
+						: dateOfKey(r.key)
+							? {
+									title: `${r.picture} ${r.note ?? 'Reminder'}`,
+									body: `${when[0].toUpperCase()}${when.slice(1)} · ${date}`,
+								}
+							: { title: `${r.picture} ${r.name} is ${when}`, body: r.note ? `${r.note} · ${date}` : date }),
 					url: '/#today',
 					tag: `special:${r.id}`,
 				},
@@ -284,6 +303,10 @@ export async function sendDue(db: DB, pusher: Pusher, now = new Date(), log?: Fa
 		}
 	}
 }
+
+/** "Belt, gi, snack", or the first few and how many more. */
+const inWords = (titles: string[], most = 5) =>
+	titles.length > most + 1 ? `${titles.slice(0, most).join(', ')} and ${titles.length - most} more` : titles.join(', ');
 
 /**
  * Sends `alert` to each device that hasn't had `key` yet, and notes it. Devices the push service says

@@ -2,22 +2,34 @@ import { useEffect, useState } from 'react';
 import { dateOfKey } from '../../../../shared/dayPlans.ts';
 import {
 	MOST,
+	REMIND_HOUR,
 	UNITS,
+	afterStart,
 	beforeLabel,
 	firstAhead,
 	stillAhead,
 	type Before,
 	type ReminderInput,
+	type SpecialReminder,
 	type Unit,
 } from '../../../../shared/specialReminders.ts';
-import { dayKey } from '../../lib/dates';
-import { useChangeSpecialReminders, usePlansAccess, useSpecialReminders } from '../../lib/queries';
+import { dayKey, timeLabel } from '../../lib/dates';
+import {
+	useAuthStatus,
+	useChangeSpecialReminders,
+	useMembers,
+	usePlansAccess,
+	useSpecialReminders,
+} from '../../lib/queries';
 import type { CalEvent } from '../../lib/types';
 import { useNow } from '../../lib/useNow';
 import { usePush } from '../../lib/usePush';
 import { Button } from '../ui/Button';
+import { TimeInput } from '../ui/DateInput';
 import { Select } from '../ui/Field';
+import { List, ListRow } from '../ui/ListRow';
 import { Segmented } from '../ui/Segmented';
+import Switch from '../ui/Switch';
 import s from './styles/DayPlans.module.css';
 
 interface Props {
@@ -31,6 +43,8 @@ interface Props {
 	once: boolean;
 	/** How often ("Every year, just for you."). */
 	hint: string;
+	/** On an event: who it's for and the pack list are offered. */
+	event?: boolean;
 }
 
 /** Why nothing more can be added to a one-off day or event. */
@@ -43,16 +57,18 @@ function overLabel({ day, start, planKey }: Pick<FormProps, 'day' | 'start' | 'p
 
 /**
  * Your reminders on a day or an event: on the day, or a number of hours, days, weeks or months before,
- * and what to do then ("Pick up a present"). Just yours, as alerts on your phone (server/specialReminders.ts).
+ * and what to do then ("Pick up a present"), as alerts on your phone (server/specialReminders.ts). Just
+ * yours, but an event's can be for another grown-up, and come with its pack list.
  */
 export default function Reminders(props: Props) {
-	const { planKey, name } = props;
+	const { planKey, name, event } = props;
 	const mine = (useSpecialReminders().data ?? []).filter((r) => r.key === planKey);
 	const { add, remove } = useChangeSpecialReminders();
 	return (
 		<ReminderForm
 			{...props}
 			mine={mine}
+			event={event}
 			onAdd={(r, done) => add.mutate({ key: planKey, name, ...r }, { onSuccess: done })}
 			onRemove={(id) => remove.mutate(id)}
 			adding={add.isPending}
@@ -61,10 +77,19 @@ export default function Reminders(props: Props) {
 	);
 }
 
+/** One in the form's list: a saved one, or a new event's not saved yet. */
+type Listed = Pick<SpecialReminder, 'id' | 'before' | 'note'> & Partial<SpecialReminder>;
+
+/** An evening before's time, for packing the bag. */
+const PACK_TIME = '19:00';
+const MORNING = `${String(REMIND_HOUR).padStart(2, '0')}:00`;
+/** "7:00 PM", from HH:MM. */
+const clock = (time: string) => timeLabel(`2000-01-01T${time}`);
+
 interface FormProps extends Omit<Props, 'planKey' | 'name'> {
 	/** On one day (its key), rather than an event. */
 	planKey?: string;
-	mine: { id: string; before: Before | null; note: string | null }[];
+	mine: Listed[];
 	/** `done` once it's added (the words are cleared then). */
 	onAdd: (r: ReminderInput, done: () => void) => void;
 	onRemove: (id: string) => void;
@@ -76,7 +101,7 @@ interface FormProps extends Omit<Props, 'planKey' | 'name'> {
 
 /** The reminders there are, each with ×, and the form to add one. */
 function ReminderForm(props: FormProps) {
-	const { mine, onAdd, onRemove, adding, error, onTyped, start, once, hint } = props;
+	const { mine, onAdd, onRemove, adding, error, onTyped, start, once, hint, event } = props;
 	const now = useNow();
 	const push = usePush();
 	// Hours only for an event with a time.
@@ -90,39 +115,75 @@ function ReminderForm(props: FormProps) {
 	// Hours picked, then made all day.
 	const unit = units.includes(pickedUnit) ? pickedUnit : 'day';
 	const [note, setNote] = useState('');
+	// The grown-ups it could be for: you first.
+	const status = useAuthStatus().data;
+	const me = status?.signedIn ? status.memberId : null;
+	const members = useMembers().data ?? [];
+	const others = event ? members.filter((m) => m.guardian && m.id !== me) : [];
+	const [forId, setFor] = useState('');
+	const [pack, setPack] = useState(false);
+	// Packing the night before opens on the evening, until a time's picked.
+	const [pickedTime, setTime] = useState<string | null>(null);
+	const hours = !onTheDay && unit === 'hour';
+	const time = pickedTime ?? (pack && !onTheDay ? PACK_TIME : MORNING);
+	// 8 is what there is without one.
+	const sendTime = hours || time === MORNING ? null : time;
+	const nameOf = (id: string | null | undefined) =>
+		id === me ? 'you' : (members.find((m) => m.id === id)?.name ?? 'someone');
 
 	const n = Number(amount);
-	const valid = onTheDay || (Number.isInteger(n) && n >= 1 && n <= MOST[unit]);
+	const amountOk = onTheDay || (Number.isInteger(n) && n >= 1 && n <= MOST[unit]);
+	const valid = amountOk && (hours || !!time);
 	const before: Before | null = onTheDay || !valid ? null : { amount: n, unit };
-	const ahead = valid && (!once || stillAhead(before, props, now));
+	const late = valid && afterStart(before, props, sendTime);
+	const ahead = valid && !late && (!once || stillAhead(before, props, now, sendTime));
+	const input: ReminderInput = {
+		before,
+		note: note.trim() || null,
+		time: sendTime,
+		...(event ? { pack, forId: forId || null } : {}),
+	};
 
 	function addIt() {
-		if (over || !valid || !ahead || (once && !stillAhead(before, props, new Date()))) return;
-		onAdd({ before, note: note.trim() || null }, () => setNote(''));
+		if (over || !valid || !ahead || (once && !stillAhead(before, props, new Date(), sendTime))) return;
+		onAdd(input, () => {
+			setNote('');
+			setPack(false);
+			setFor('');
+			setTime(null);
+		});
 	}
 	// Words typed but not added yet.
-	const typed = !over && valid && ahead && note.trim() ? JSON.stringify({ before, note: note.trim() }) : null;
+	const typed = !over && valid && ahead && (note.trim() || pack) ? JSON.stringify(input) : null;
 	useEffect(() => onTyped?.(typed && JSON.parse(typed)), [typed]); // eslint-disable-line react-hooks/exhaustive-deps
 
 	return (
-		<section className={s.section} aria-label="Your reminders">
-			<h3 className={s.subhead}>Your reminders</h3>
+		<section className={s.section} aria-label={event ? 'Reminders' : 'Your reminders'}>
+			<h3 className={s.subhead}>{event ? 'Reminders' : 'Your reminders'}</h3>
 			{mine.length > 0 && (
 				<ul className={s.reminders}>
 					{mine.map((r) => (
 						<li key={r.id}>
 							<span className={s.what}>
-								<span className={s.title}>{r.note ?? 'Reminder'}</span>
-								<span className={s.when}>{beforeLabel(r.before)}</span>
+								<span className={s.title}>
+									{r.pack ? `🎒 Pack list${r.note ? `: ${r.note}` : ''}` : (r.note ?? 'Reminder')}
+								</span>
+								<span className={s.when}>
+									{beforeLabel(r.before)}
+									{r.time && `, ${clock(r.time)}`}
+									{r.memberId && r.setBy && ` · for ${nameOf(r.memberId)}, set by ${nameOf(r.setBy)}`}
+								</span>
 							</span>
-							<button
-								type="button"
-								className={s.remove}
-								aria-label={`Take off ${r.note ?? 'the reminder'}, ${beforeLabel(r.before).toLowerCase()}`}
-								onClick={() => onRemove(r.id)}
-							>
-								×
-							</button>
+							{(r.mine !== false || r.setBy === me) && (
+								<button
+									type="button"
+									className={s.remove}
+									aria-label={`Take off ${r.note ?? 'the reminder'}, ${beforeLabel(r.before).toLowerCase()}`}
+									onClick={() => onRemove(r.id)}
+								>
+									×
+								</button>
+							)}
 						</li>
 					))}
 				</ul>
@@ -169,7 +230,41 @@ function ReminderForm(props: FormProps) {
 						<span className={s.when}>before</span>
 					</div>
 				)}
+				{!hours && (
+					<div className={s.howLong}>
+						<span className={s.when}>at</span>
+						<TimeInput value={time} disabled={over} onChange={(e) => setTime(e.target.value)} aria-label="Time" />
+					</div>
+				)}
+				{others.length > 0 && (
+					<div className={s.howLong}>
+						<span className={s.when}>for</span>
+						<Select
+							className={s.input}
+							disabled={over}
+							value={forId}
+							onChange={(e) => setFor(e.target.value)}
+							aria-label="Who it's for"
+						>
+							<option value="">You</option>
+							{others.map((m) => (
+								<option key={m.id} value={m.id}>
+									{m.name}
+								</option>
+							))}
+						</Select>
+					</div>
+				)}
 			</div>
+			{event && (
+				<List>
+					<ListRow
+						title="🎒 With the pack list"
+						detail="Says what's left to pack. Nothing's sent once it's all in."
+						trailing={<Switch label="With the pack list" on={pack} onChange={setPack} disabled={over} />}
+					/>
+				</List>
+			)}
 			<div className={s.addRow}>
 				<input
 					className={s.input}
@@ -190,14 +285,20 @@ function ReminderForm(props: FormProps) {
 					Add
 				</Button>
 			</div>
-			{!over && !valid && (
+			{!over && !amountOk && (
 				<p className={s.problem}>
 					From 1 to {MOST[unit]} {unit}s before.
 				</p>
 			)}
-			{!over && valid && !ahead && <p className={s.problem}>That time has already gone by.</p>}
+			{!over && late && <p className={s.problem}>That's after it starts.</p>}
+			{!over && valid && !late && !ahead && <p className={s.problem}>That time has already gone by.</p>}
 			{error && <p className={s.problem}>{error}</p>}
-			{!over && push.state !== 'on' && push.state !== 'loading' && (
+			{forId && (
+				<p className={s.none}>
+					Comes as an alert on {nameOf(forId)}'s phone, if alerts are on there. The other grown-ups can see it.
+				</p>
+			)}
+			{!over && !forId && push.state !== 'on' && push.state !== 'loading' && (
 				<p className={s.none}>Reminders come as alerts: turn them on in Settings → Notifications on your phone.</p>
 			)}
 		</section>
@@ -210,12 +311,17 @@ export function EventReminders({ event }: { event: CalEvent }) {
 	if (!access.reminders || event.busy) return null;
 	return (
 		<Reminders
+			event
 			planKey={event.planKey}
 			name={event.title}
 			day={event.allDay ? event.start : dayKey(new Date(event.start))}
 			start={event.allDay ? undefined : event.start}
 			once={!event.repeats}
-			hint={event.repeats ? 'Every time it repeats, just for you.' : 'Just for you.'}
+			hint={
+				event.repeats
+					? 'Every time it repeats, just for you unless you pick someone else.'
+					: 'Just for you, unless you pick someone else.'
+			}
 		/>
 	);
 }
@@ -237,25 +343,52 @@ export function NewEventReminders({
 	onChange: (reminders: ReminderInput[]) => void;
 }) {
 	const access = usePlansAccess();
-	const [added, setAdded] = useState<{ id: string; before: Before | null; note: string | null }[]>([]);
+	const [added, setAdded] = useState<Listed[]>([]);
 	const [typed, setTyped] = useState<ReminderInput | null>(null);
+	const status = useAuthStatus().data;
+	const me = status?.signedIn ? status.memberId : null;
 	// The day or time can change after one's added: hours need a time, and it still has to come.
 	const now = useNow();
 	const kept = added.filter((r) =>
-		repeats ? !!start || r.before?.unit !== 'hour' : stillAhead(r.before, { day, start }, now),
+		repeats ? !!start || r.before?.unit !== 'hour' : stillAhead(r.before, { day, start }, now, r.time),
 	);
-	const all = JSON.stringify([...kept.map(({ before, note }) => ({ before, note })), ...(typed ? [typed] : [])]);
+	const all = JSON.stringify([
+		...kept.map(({ before, note, time, pack, setBy, memberId }) => ({
+			before,
+			note,
+			time,
+			pack,
+			forId: setBy ? memberId : null,
+		})),
+		...(typed ? [typed] : []),
+	]);
 	useEffect(() => onChange(JSON.parse(all)), [all]); // eslint-disable-line react-hooks/exhaustive-deps
 	if (!access.reminders) return null;
 	return (
 		<ReminderForm
+			event
 			day={day}
 			start={start}
 			once={!repeats}
-			hint={repeats ? 'Every time it repeats, just for you.' : 'Just for you.'}
+			hint={
+				repeats
+					? 'Every time it repeats, just for you unless you pick someone else.'
+					: 'Just for you, unless you pick someone else.'
+			}
 			mine={kept}
 			onAdd={(r, done) => {
-				setAdded([...added, { id: String(Math.random()), before: r.before, note: r.note ?? null }]);
+				setAdded([
+					...added,
+					{
+						id: String(Math.random()),
+						before: r.before,
+						note: r.note ?? null,
+						time: r.time ?? null,
+						pack: !!r.pack,
+						// For someone else: set by you.
+						...(r.forId ? { memberId: r.forId, setBy: me } : {}),
+					},
+				]);
 				done();
 			}}
 			onRemove={(id) => setAdded(added.filter((r) => r.id !== id))}

@@ -138,7 +138,7 @@ export default function TodayPage({
 		.filter((d) => d.events.length > 0 || d.meals.length > 0);
 	const drives = useTravelTimes(upNext.map((e) => e.id)).data ?? {};
 	// Your reminders on each event (every repeat of it), to show a bell.
-	const reminders = useSpecialReminders(usePlansAccess().reminders).data ?? [];
+	const reminders = (useSpecialReminders(usePlansAccess().reminders).data ?? []).filter((r) => r.mine);
 
 	const who = (e: CalEvent) => (e.memberIds.length === 0 ? [] : members.filter((m) => e.memberIds.includes(m.id)));
 	const when = (e: CalEvent) =>

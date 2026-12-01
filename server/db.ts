@@ -1235,6 +1235,12 @@ const migrations: Migration[] = [
   );
   INSERT INTO event_packed SELECT DISTINCT calendar_id, series_key, 0 FROM event_checklist;
   `,
+	// A reminder at a time other than 8 (HH:MM), with the event's pack list, or set for another grown-up.
+	`
+  ALTER TABLE special_reminders ADD COLUMN time TEXT;
+  ALTER TABLE special_reminders ADD COLUMN pack INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE special_reminders ADD COLUMN set_by TEXT REFERENCES members(id) ON DELETE SET NULL;
+  `,
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */

@@ -1,6 +1,9 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { DB } from './db.ts';
+import type { Viewer } from './auth.ts';
+import { accessFor, eventAccess, kidIds } from './privacy.ts';
+import { Visibility } from '../shared/calendars.ts';
 import { schemaOf } from './schemas.ts';
 import { addDayKey } from '../shared/days.ts';
 import { dateOfKey } from '../shared/dayPlans.ts';
@@ -22,7 +25,9 @@ import {
 // day of the calendar takes them too (its key is date:YYYY-MM-DD), just the once, and so does an event
 // (series:…), every time it repeats, also hours before it starts. Each is on the day, or some hours, days,
 // weeks or months before. push.ts sends them, at 8 in the morning on each phone's own clock (or those
-// hours before).
+// hours before), or at the time picked. One on an event can come with what's left of its pack list
+// (checklists.ts), and be for another grown-up: those, unlike your own, every grown-up who sees the event
+// sees, with who set it.
 
 interface Row {
 	id: string;
@@ -32,6 +37,10 @@ interface Row {
 	amount: number | null;
 	unit: Unit | null;
 	note: string | null;
+	time: string | null;
+	pack: number;
+	/** Who set it, when it's for someone else. */
+	set_by: string | null;
 	created_at: string;
 }
 
@@ -71,26 +80,33 @@ export function specialRemindersAround(db: DB, today: string, dayOf: (start: str
 	const to = addDayKey(today, 370);
 	const days = specialDaysOn(db, from, to, dayOf);
 	const series = db.prepare(
-		`SELECT title, start, all_day FROM events
+		`SELECT id, title, start, all_day FROM events
     WHERE 'series:' || calendar_id || ':' || COALESCE(series_id, id) = ? AND sync_state != 'pending_delete'
     AND start >= ? AND start < ?
     ORDER BY start`,
 	);
 	return rows.flatMap((r) => {
 		const date = dateOfKey(r.key);
-		const on: { day: string; picture: string; name: string; start?: string; allDay?: boolean }[] = date
-			? [{ day: date, picture: '📅', name: r.name }]
-			: r.key.startsWith('series:')
-				? (series.all(r.key, from, addDayKey(to, 1)) as { title: string; start: string; all_day: number }[]).map(
-						(e) => ({
+		const on: { day: string; picture: string; name: string; start?: string; allDay?: boolean; eventId?: string }[] =
+			date
+				? [{ day: date, picture: '📅', name: r.name }]
+				: r.key.startsWith('series:')
+					? (
+							series.all(r.key, from, addDayKey(to, 1)) as {
+								id: string;
+								title: string;
+								start: string;
+								all_day: number;
+							}[]
+						).map((e) => ({
 							day: e.all_day ? e.start : dayOf(e.start),
 							picture: '📅',
 							name: e.title,
 							start: e.start,
 							allDay: !!e.all_day,
-						}),
-					)
-				: days.filter((d) => d.key === r.key).map((d) => ({ ...d, name: r.name }));
+							eventId: e.id,
+						}))
+					: days.filter((d) => d.key === r.key).map((d) => ({ ...d, name: r.name }));
 		const before = beforeOf(r);
 		const hours = before?.unit === 'hour' ? before.amount : 0;
 		return on
@@ -109,11 +125,59 @@ const HOURS: Record<Unit, number> = { hour: 1, day: 24, week: 168, month: 730 };
 const length = (b: Before | null) => (b ? b.amount * HOURS[b.unit] : 0);
 
 /** Why a reminder can't be that long before; null when it can. `timed`: hours before are fine. */
-export function reminderProblem({ before }: ReminderInput, timed: boolean) {
+export function reminderProblem({ before, time, pack, forId }: ReminderInput, timed: boolean, event = true) {
+	if (before?.unit === 'hour' && time) return 'Hours before have no time of their own';
+	if (!event && (pack || forId)) return "A pack list, or someone else's reminder, is for events";
 	if (before?.unit === 'hour' && !timed) return 'Hours before are for events';
 	if (before && before.amount > MOST[before.unit]) return `At most ${MOST[before.unit]} ${before.unit}s before`;
 	return null;
 }
+
+/** A grown-up, as privacy.ts asks who's looking. */
+const asGuardian = (memberId: string | null) => ({ role: 'guardian', memberId }) as Viewer;
+
+/** Whether a grown-up sees an event in full: what they can't see is never in their alerts. */
+export const seesEvent = (db: DB, memberId: string | null, eventId: string) =>
+	!memberId || eventAccess(db, asGuardian(memberId), eventId) === 'full';
+
+/**
+ * Why a reminder can't be set for someone else; null when it can (or it's one's own): they have to be a
+ * grown-up here. `sees`: whether they see the event.
+ */
+export function forProblem(
+	viewer: Viewer | undefined,
+	forId: string | null | undefined,
+	sees: (id: string) => boolean,
+) {
+	if (!forId || forId === viewer?.memberId) return null;
+	if (!viewer?.memberId || !viewer.guardians.includes(forId)) return 'Reminders are for grown-ups';
+	return sees(forId) ? null : "They can't see this event, so they can't be reminded of it";
+}
+
+/** The same for a new event, before there is one: by who it's for, and who sees it. */
+export function newEventSees(db: DB, ev: { calendarId?: string; visibility?: Visibility; memberIds: string[] }) {
+	const visibility =
+		ev.visibility ??
+		(db
+			.prepare('SELECT visibility FROM calendars WHERE id = ?')
+			.pluck()
+			.get(ev.calendarId ?? 'local') as string | null | undefined) ??
+		'everyone';
+	const kids = kidIds(db);
+	return (id: string) => accessFor(asGuardian(id), kids, visibility, ev.memberIds) === 'full';
+}
+
+/** What isn't ticked yet of an event's pack list, for this time it happens. */
+export const leftToPack = (db: DB, eventId: string) => {
+	const items = db
+		.prepare(
+			`SELECT c.title, EXISTS (SELECT 1 FROM event_checklist_ticks t WHERE t.item_id = c.id AND t.occurrence = e.start) AS done
+      FROM events e JOIN event_checklist c ON c.calendar_id = e.calendar_id AND c.series_key = COALESCE(e.series_id, e.id)
+      WHERE e.id = ? ORDER BY c.sort_order`,
+		)
+		.all(eventId) as { title: string; done: number }[];
+	return { any: items.length > 0, left: items.filter((x) => !x.done).map((x) => x.title) };
+};
 
 /** Adds a reminder on `key` (called `name`), just for that person; answers with its id. */
 export function addReminder(
@@ -121,12 +185,24 @@ export function addReminder(
 	memberId: string | null,
 	key: string,
 	name: string,
-	{ before, note }: ReminderInput,
+	{ before, note, time, pack, forId }: ReminderInput,
 ) {
+	const other = !!forId && forId !== memberId;
 	const id = randomUUID();
 	db.prepare(
-		'INSERT INTO special_reminders (id, member_id, key, name, amount, unit, note) VALUES (?, ?, ?, ?, ?, ?, ?)',
-	).run(id, memberId, key, name, before?.amount ?? null, before?.unit ?? null, note || null);
+		'INSERT INTO special_reminders (id, member_id, key, name, amount, unit, note, time, pack, set_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+	).run(
+		id,
+		other ? forId : memberId,
+		key,
+		name,
+		before?.amount ?? null,
+		before?.unit ?? null,
+		note || null,
+		time ?? null,
+		pack ? 1 : 0,
+		other ? memberId : null,
+	);
 	return id;
 }
 
@@ -158,13 +234,36 @@ export function registerSpecialReminders(app: FastifyInstance, db: DB) {
 	/** Whose they are: the signed-in grown-up (on your own machine with no sign-in, everyone's are one). */
 	const mine = (req: FastifyRequest) => req.raw.viewer?.memberId ?? '';
 
+	/** An event of a reminder's key (any repeat of it), if there is one. */
+	const eventOf = (key: string) =>
+		db
+			.prepare(`SELECT id FROM events WHERE 'series:' || calendar_id || ':' || COALESCE(series_id, id) = ? LIMIT 1`)
+			.pluck()
+			.get(key) as string | undefined;
+	const sees = (memberId: string, key: string) => {
+		const id = eventOf(key);
+		return !!id && seesEvent(db, memberId, id);
+	};
+
+	// Yours, and (a grown-up) those one grown-up set for another, on events you see.
 	app.get('/api/special-reminders', async (req): Promise<SpecialReminder[]> =>
-		(
-			db
-				.prepare(`SELECT * FROM special_reminders WHERE COALESCE(member_id, '') = ? ORDER BY created_at`)
-				.all(mine(req)) as Row[]
-		)
-			.map((r) => ({ id: r.id, key: r.key, before: beforeOf(r), note: r.note }))
+		(db.prepare('SELECT * FROM special_reminders ORDER BY created_at').all() as Row[])
+			.filter((r) => {
+				if ((r.member_id ?? '') === mine(req)) return true;
+				const v = req.raw.viewer;
+				return !!r.set_by && v?.role === 'guardian' && !!v.memberId && sees(v.memberId, r.key);
+			})
+			.map((r) => ({
+				id: r.id,
+				key: r.key,
+				before: beforeOf(r),
+				note: r.note,
+				time: r.time,
+				pack: r.pack === 1,
+				memberId: r.member_id,
+				setBy: r.set_by,
+				mine: (r.member_id ?? '') === mine(req),
+			}))
 			// Furthest ahead first.
 			.sort((a, b) => length(b.before) - length(a.before)),
 	);
@@ -175,11 +274,15 @@ export function registerSpecialReminders(app: FastifyInstance, db: DB) {
 		async (req, reply) => {
 			const viewer = req.raw.viewer;
 			if (viewer && viewer.role !== 'guardian') return reply.code(403).send({ error: 'Reminders are for grown-ups' });
-			const { key, name, before, note } = req.body;
-			const problem = reminderProblem({ before, note }, key.startsWith('series:'));
+			const { key, name, ...input } = req.body;
+			const onEvent = key.startsWith('series:');
+			const problem =
+				reminderProblem(input, onEvent, onEvent) ??
+				// Whoever sets it has to see the event too.
+				forProblem(viewer, input.forId, (id) => sees(viewer!.memberId!, key) && sees(id, key));
 			if (problem) return reply.code(400).send({ error: problem });
 			if (isOver(db, key, new Date())) return reply.code(400).send({ error: 'That day has already gone by' });
-			const id = addReminder(db, viewer?.memberId ?? null, key, name, { before, note });
+			const id = addReminder(db, viewer?.memberId ?? null, key, name, input);
 			reply.code(201);
 			return { id };
 		},
@@ -187,7 +290,8 @@ export function registerSpecialReminders(app: FastifyInstance, db: DB) {
 
 	app.delete<{ Params: { id: string } }>('/api/special-reminders/:id', async (req, reply) => {
 		const res = db
-			.prepare(`DELETE FROM special_reminders WHERE id = ? AND COALESCE(member_id, '') = ?`)
+			// Yours, or one you set for someone.
+			.prepare(`DELETE FROM special_reminders WHERE id = ? AND ? IN (COALESCE(member_id, ''), set_by)`)
 			.run(req.params.id, mine(req));
 		return res.changes ? reply.code(204).send() : reply.code(404).send({ error: 'Reminder not found' });
 	});
