@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { AdminCrash, AdminHousehold, AdminOverview, HouseholdTag } from '../../../../shared/admin.ts';
+import type { AdminCrash, AdminOverview, HouseholdTag } from '../../../../shared/admin.ts';
 import { SERVER, authHeaders } from '../../lib/native';
 import { Card } from '../ui/Card';
 import { List, ListRow } from '../ui/ListRow';
@@ -10,6 +10,8 @@ import { Button } from '../ui/Button';
 import DayChart, { shortDay } from './DayChart';
 import Health from './Health';
 import AiCosts from './AiCosts';
+import Households from './Households';
+import { ago, plural } from './words';
 import { areaName, areaOf, isAutomatic, routeName } from './features';
 import s from './Admin.module.css';
 
@@ -19,29 +21,12 @@ import s from './Admin.module.css';
 
 /** A signed-in device's kind, as the crash list says it. */
 const DEVICES: Record<string, string> = { user: 'own sign-in', device: 'kid device', wall: 'wall' };
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
-const TAGS: Record<Exclude<HouseholdTag, null>, string> = {
-	you: 'Yours',
-	test: 'Your test',
-	review: 'App Review',
-	demo: 'Demo',
-};
 
 async function load(): Promise<AdminOverview | null> {
 	const res = await fetch(`${SERVER}/api/admin/overview`, { headers: authHeaders() });
 	if (res.status === 404 || res.status === 401) return null;
 	if (!res.ok) throw new Error(`The admin page couldn't load (${res.status}).`);
 	return res.json();
-}
-
-/** "3h ago", "2d ago". */
-function ago(iso: string | null) {
-	if (!iso) return 'never';
-	const mins = Math.round((Date.now() - Date.parse(iso)) / 60_000);
-	if (mins < 60) return `${Math.max(1, mins)}m ago`;
-	if (mins < 48 * 60) return `${Math.round(mins / 60)}h ago`;
-	return `${Math.round(mins / 1440)}d ago`;
 }
 
 /** Every day from `from` to `to` (UTC). */
@@ -158,7 +143,7 @@ function Overview({
 				<AiCosts ai={data.ai} counts={counts} today={today} />
 				<Features data={data} counts={counts} />
 				<Crashes crashes={data.crashes} tagOf={tagOf} />
-				<Households households={households} today={today} />
+				<Households households={households} all={data.households} plansOn={data.plansOn} today={today} />
 			</div>
 		</main>
 	);
@@ -279,32 +264,6 @@ function Crashes({ crashes, tagOf }: { crashes: AdminCrash[]; tagOf: Map<number,
 					})}
 				</List>
 			)}
-		</Card>
-	);
-}
-
-function Households({ households, today }: { households: AdminHousehold[]; today: string }) {
-	const sorted = [...households].sort((a, b) => (b.lastActive ?? '').localeCompare(a.lastActive ?? ''));
-	return (
-		<Card title={`Households (${households.length}, latest active first)`}>
-			<List divided>
-				{sorted.map((h) => {
-					const devices = h.devices.user + h.devices.device + h.devices.wall;
-					return (
-						<ListRow
-							key={h.number}
-							leading={<span className={s.number}>#{h.number}</span>}
-							title={
-								<>
-									{h.guardians} guardian{h.guardians === 1 ? '' : 's'}, {h.kids} kid{h.kids === 1 ? '' : 's'}{' '}
-									{h.tag && <Tag>{TAGS[h.tag]}</Tag>}
-								</>
-							}
-							detail={`started ${h.createdAt.slice(0, 10) === today ? 'today' : shortDay(h.createdAt.slice(0, 10))} · ${devices} device${devices === 1 ? '' : 's'} (${h.devices.device} kid, ${h.devices.wall} wall) · active ${ago(h.lastActive)}`}
-						/>
-					);
-				})}
-			</List>
 		</Card>
 	);
 }

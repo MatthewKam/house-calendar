@@ -6,6 +6,8 @@ import { join, resolve } from 'node:path';
 import { openDb } from './db.ts';
 import { buildApp } from './app.ts';
 import { openAccounts, type AccountsDB } from './accounts.ts';
+import { plans } from './plans.ts';
+import { aiLog } from './aiLog.ts';
 import { householdRegistry } from './households.ts';
 import { adoptLegacy, buildServer } from './hosted.ts';
 import { oneHop } from './hosted/session.ts';
@@ -16,6 +18,7 @@ import { isoCBOR } from '@simplewebauthn/server/helpers';
 let dir: string;
 let accounts: AccountsDB;
 let server: ReturnType<typeof buildServer>;
+let plan: ReturnType<typeof plans>;
 const codes = new Map<string, string>();
 const connected: { memberId: string | null; account: string; refreshToken: string }[] = [];
 /** Google's calls about watched calendars, as each household heard them. */
@@ -60,6 +63,7 @@ function device() {
 beforeEach(async () => {
 	dir = mkdtempSync(join(tmpdir(), 'household-'));
 	accounts = openAccounts(':memory:');
+	plan = plans(accounts, { on: true, adminEmail: ' Alex@Example.com', usesThisMonth: aiLog(accounts).usesThisMonth });
 	const households = householdRegistry((h) => {
 		const db = openDb(resolve(dir, h.db_file));
 		const app = buildApp(db, { push: { publicKey: 'key', send: async () => {} } });
@@ -81,6 +85,7 @@ beforeEach(async () => {
 		logger: false,
 		sendCode: async (email, code) => void codes.set(email, code),
 		review: { email: 'review@sprig-family.com', code: '246810' },
+		plans: plan,
 		admin: { email: 'Alex@Example.com', own: ['tester@example.com'] },
 		passkeys: { rpID: 'sprig.test', origins: ['https://sprig.test'] },
 		googleCalendar: {
@@ -334,6 +339,66 @@ describe('the admin page', () => {
 		expect(body.signUps.map((u: { tag: string | null }) => u.tag)).toEqual([null, 'test', 'you']);
 		expect(body.crashes).toMatchObject([{ message: 'Error: broke', households: [1] }]);
 		expect(JSON.stringify(body)).not.toMatch(/Lees|pat@|Pat/);
+	});
+});
+
+describe('Premium', () => {
+	const row = (number: number) =>
+		accounts.prepare('SELECT id, created_at AS createdAt FROM households WHERE rowid = ?').get(number) as {
+			id: string;
+			createdAt: string;
+		};
+	async function two() {
+		const pat = device();
+		await pat.signIn('pat@example.com');
+		await pat.post('/api/account/households', { name: 'The Lees', yourName: 'Pat' });
+		return { pat, alex: await guardian() };
+	}
+
+	it("is the admin's own, however their email is written, and only while they're a guardian", async () => {
+		await two();
+		expect(plan.why(row(1).id)).toBe(null);
+		expect(plan.why(row(2).id)).toBe('admin');
+		accounts.prepare(`UPDATE memberships SET role = 'kid' WHERE household_id = ?`).run(row(2).id);
+		expect(plan.planOf(row(2).id)).toBe('free');
+	});
+
+	it('is given and taken back by the admin, at once', async () => {
+		const { alex } = await two();
+		const { id, createdAt } = row(1);
+		const give = (premium: boolean) => alex.post('/api/admin/premium', { number: 1, createdAt, premium });
+		expect((await give(true)).status).toBe(200);
+		expect(plan.household(id).ai()).toEqual({ used: 0, limit: 25 });
+		expect((await alex.get('/api/admin/overview')).body.households).toMatchObject([
+			{ number: 1, premium: 'given' },
+			{ number: 2, premium: 'admin' },
+		]);
+		await give(false);
+		expect(plan.household(id).ai()).toEqual({ used: 0, limit: 5 });
+	});
+
+	it("isn't given to a different household that has the number now", async () => {
+		const { alex } = await two();
+		const old = { number: 1, createdAt: '2020-01-01T00:00:00.000Z', premium: true };
+		expect((await alex.post('/api/admin/premium', old)).status).toBe(409);
+		expect(plan.why(row(1).id)).toBe(null);
+	});
+
+	it("can't be given or looked up by anyone else", async () => {
+		const { pat } = await two();
+		for (const who of [pat, device()]) {
+			const body = { number: 1, createdAt: row(1).createdAt, premium: true };
+			expect((await who.post('/api/admin/premium', body)).status).toBe(404);
+			expect((await who.post('/api/admin/find', { email: 'pat@example.com' })).status).toBe(404);
+		}
+		expect(plan.why(row(1).id)).toBe(null);
+	});
+
+	it('finds a household by a guardian email, as a number only', async () => {
+		const { alex } = await two();
+		const find = async (email: string) => (await alex.post('/api/admin/find', { email })).body;
+		expect(await find(' PAT@example.com ')).toEqual({ numbers: [1] });
+		expect(await find('nobody@example.com')).toEqual({ numbers: [] });
 	});
 });
 

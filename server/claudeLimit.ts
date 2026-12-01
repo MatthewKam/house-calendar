@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 
 // Asking Claude costs money: Snap it and Say it, reading a recipe, Dish ideas and Surprise me. Anyone
 // can make a free account, so each household gets a fair amount and no more: plenty for a family, and a
@@ -12,12 +12,15 @@ const ASKS_CLAUDE = new Set([
 	'POST /api/recipes/surprise',
 ]);
 
+/** This request asks Claude. */
+export const asksClaude = (req: FastifyRequest) => ASKS_CLAUDE.has(`${req.method} ${req.routeOptions.url}`);
+
 export const CLAUDE_LIMITS = { perMinute: 6, perDay: 60 };
 
 export function registerClaudeLimit(app: FastifyInstance, limits = CLAUDE_LIMITS) {
 	let asked: number[] = [];
 	app.addHook('preHandler', async (req, reply) => {
-		if (!ASKS_CLAUDE.has(`${req.method} ${req.routeOptions.url}`)) return;
+		if (!asksClaude(req)) return;
 		const now = Date.now();
 		asked = asked.filter((at) => at > now - 86_400_000);
 		if (asked.length >= limits.perDay) {

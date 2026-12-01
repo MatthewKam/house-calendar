@@ -73,11 +73,21 @@ function storedIn(dir: string): number {
 }
 
 /** What a household may upload. Without `disk`, the disk isn't checked. */
-export function uploadLimits(db: DB, opts: { dir?: string; limits?: Partial<UploadLimits>; disk?: Disk }) {
+export function uploadLimits(
+	db: DB,
+	opts: {
+		dir?: string;
+		limits?: Partial<UploadLimits>;
+		disk?: Disk;
+		/** What its plan allows (plans.ts); null: the limit everyone has. */
+		planBytes?: () => number | null;
+	},
+) {
 	const limits = { ...UPLOAD_LIMITS, ...opts.limits };
 	// Counted once, then kept up as files come; counted again after any go (or a video's converted).
 	let known: number | null = null;
 	const used = () => (known ??= opts.dir ? storedIn(opts.dir) : 0);
+	const most = () => opts.planBytes?.() ?? limits.householdBytes;
 	const dayAgo = () => new Date(Date.now() - 86_400_000).toISOString();
 	return {
 		limits,
@@ -100,6 +110,8 @@ export function uploadLimits(db: DB, opts: { dir?: string; limits?: Partial<Uplo
 			for (let i = 0; i < how; i++) add.run(kind, at);
 		},
 		used,
+		/** How much it may store. */
+		most,
 		/** This many more bytes are stored. */
 		added(bytes: number) {
 			if (known !== null) known += bytes;
@@ -114,7 +126,7 @@ export function uploadLimits(db: DB, opts: { dir?: string; limits?: Partial<Uplo
 			if (disk && disk.total - disk.free + arriving + bytes > disk.total * limits.diskFull)
 				return { status: 413, error: "Sprig's storage is full right now, so this can't be added. Try again later." };
 			const kept = kind === 'video' ? Math.min(bytes, CONVERTED_BYTES) : bytes;
-			if (used() + kept > limits.householdBytes)
+			if (used() + kept > most())
 				return {
 					status: 413,
 					error: "Your family's photo space is full. Delete some photos or videos to make room.",
@@ -138,6 +150,6 @@ export type Uploads = ReturnType<typeof uploadLimits>;
 export function registerUploads(app: FastifyInstance, uploads: Uploads) {
 	app.get('/api/uploads', async (): Promise<UploadsUsed> => ({
 		used: uploads.used(),
-		limit: uploads.limits.householdBytes,
+		limit: uploads.most(),
 	}));
 }

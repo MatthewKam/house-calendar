@@ -222,6 +222,8 @@ const migrations: string[] = [
     PRIMARY KEY (day, household_id, kind)
   );
   `,
+	// Premium the admin gave a household, and when (plans.ts).
+	`ALTER TABLE households ADD COLUMN premium_given_at TEXT;`,
 ];
 
 export function openAccounts(file: string): AccountsDB {

@@ -223,3 +223,15 @@
 	font-weight: var(--weight-bold);
 	font-variant-numeric: tabular-nums;
 }
+
+/* Finding a household by email: the box, then its buttons. */
+.find {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: var(--space-3);
+}
+
+.find > :first-child {
+	flex: 1 1 14rem;
+}

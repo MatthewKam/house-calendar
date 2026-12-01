@@ -18,6 +18,7 @@ import { deleteOldHistory } from './retention.ts';
 import { crashLog } from './crashes.ts';
 import { usageLog } from './usage.ts';
 import { aiLog } from './aiLog.ts';
+import { plans } from './plans.ts';
 import { serverHealth } from './health.ts';
 import { icloudCalendars } from './icloudSync.ts';
 import { loadKey, sealer } from './secrets.ts';
@@ -51,6 +52,12 @@ usage.start();
 // What asking Claude costs (aiLog.ts): per household per day, for the admin page and the plans' limits to come.
 const ai = aiLog(accounts);
 ai.forgetOld();
+// Free or Premium (plans.ts). No plan limits anyone until PLANS_ON=1.
+const plan = plans(accounts, {
+	on: env.PLANS_ON === '1',
+	adminEmail: env.ADMIN_EMAIL,
+	usesThisMonth: ai.usesThisMonth,
+});
 setInterval(() => ai.forgetOld(), 24 * 3_600_000).unref();
 // The server's own health (health.ts): memory, disk, how busy, how fast, syncs behind; for the admin page.
 const health = serverHealth({
@@ -120,6 +127,7 @@ const households = householdRegistry((h) => {
 		disk: env.NODE_ENV === 'production' ? diskOf(dataDir) : undefined,
 		onServerError: (err, where) => crashes.server(err, { ...where, householdId: h.id }),
 		onUsage: (metric) => usage.count(h.id, metric),
+		plan: plan.household(h.id),
 		onAi: (call) => ai.record(h.id, call),
 		onTiming: health.timing,
 		sync: () =>
@@ -275,6 +283,7 @@ const server = buildServer(accounts, households, {
 	clientIpHeader: env.FLY_APP_NAME ? 'fly-client-ip' : undefined,
 	// The admin page: for ADMIN_EMAIL only; OWN_EMAILS are your test accounts, marked as yours.
 	admin: env.ADMIN_EMAIL ? { email: env.ADMIN_EMAIL, own: list(env.OWN_EMAILS) } : undefined,
+	plans: plan,
 	crashes,
 	health,
 	// The test copy of the site (fly.test.toml) sets SITE_LABEL=test.

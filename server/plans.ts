@@ -1,0 +1,87 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { AccountsDB } from './accounts.ts';
+import { PLANS, type Plan, type PremiumWhy } from '../shared/plans.ts';
+
+// Which plan each household is on, Free or Premium, and what that allows (shared/plans.ts): AI, storage and
+// textures. A household has Premium when a guardian in it is the admin (ADMIN_EMAIL), or the admin gave it one
+// (the admin page). Asked each time, so a change counts straight away.
+// Until PLANS_ON=1 no one is limited by plan: storage and AI have the limits everyone had before.
+
+/** What a household's app asks about its own plan; each null while plans are off. */
+export interface HouseholdPlan {
+	/** AI answers so far this month, and how many its plan has. */
+	ai(): { used: number; limit: number } | null;
+	/** Bytes its photos, videos and recipe pictures may take. */
+	bytes(): number | null;
+	/** The textures it can pick (null: all). */
+	textures(): readonly string[] | null;
+}
+
+export function plans(
+	accounts: AccountsDB,
+	opts: { on?: boolean; adminEmail?: string; usesThisMonth: (household: string) => number },
+) {
+	const admin = opts.adminEmail?.trim().toLowerCase();
+	const isAdmins = accounts.prepare(`
+		SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id
+		WHERE m.household_id = @id AND m.role = 'guardian'
+			AND (lower(u.email) = @admin
+				OR EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND lower(i.email) = @admin))`);
+	const given = accounts.prepare('SELECT 1 FROM households WHERE id = ? AND premium_given_at IS NOT NULL');
+
+	/** Why it has Premium; null when it's Free. */
+	function why(id: string): PremiumWhy | null {
+		if (admin && isAdmins.get({ id, admin })) return 'admin';
+		return given.get(id) ? 'given' : null;
+	}
+	const planOf = (id: string): Plan => (why(id) ? 'premium' : 'free');
+
+	return {
+		on: !!opts.on,
+		why,
+		planOf,
+		/** The plan as that household's app asks about it (app.ts). */
+		household(id: string): HouseholdPlan {
+			const limits = () => (opts.on ? PLANS[planOf(id)] : null);
+			return {
+				ai() {
+					const l = limits();
+					return l && { used: opts.usesThisMonth(id), limit: l.aiUses };
+				},
+				bytes: () => limits()?.bytes ?? null,
+				textures: () => limits()?.textures ?? null,
+			};
+		},
+	};
+}
+export type Plans = ReturnType<typeof plans>;
+
+/** What a household that's used its month's AI is told. Nothing about buying: the app says that. */
+const monthUsed = (limit: number) =>
+	`Your family has used its ${limit} AI requests for this month. They start again on the 1st.`;
+
+/**
+ * A plan's AI for the month: refused once it's used. Calls still being answered count too, so several at once
+ * can't go over; one that fails gives its use back.
+ */
+export function registerPlanAi(
+	app: FastifyInstance,
+	plan: HouseholdPlan,
+	asksClaude: (req: FastifyRequest) => boolean,
+) {
+	let asking = 0;
+	app.addHook('preHandler', async (req, reply) => {
+		if (!asksClaude(req)) return;
+		const ai = plan.ai();
+		if (!ai) return;
+		if (ai.used >= ai.limit) return reply.code(402).send({ error: monthUsed(ai.limit), premium: true });
+		if (ai.used + asking >= ai.limit)
+			return reply.code(429).send({ error: 'One moment: your last one is still being worked on.' });
+		asking++;
+		let held = true;
+		reply.raw.once('close', () => {
+			if (held) asking--;
+			held = false;
+		});
+	});
+}

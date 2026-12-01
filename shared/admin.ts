@@ -1,6 +1,7 @@
 // What the admin page (web/src/components/admin) gets from GET /api/admin/overview (server/hosted/admin.ts).
 // Households by number only: no names, emails or anything they put in.
 
+import type { PremiumWhy } from './plans.ts';
 import type { AiKind } from './ai.ts';
 
 /** Whose a household is: yours (your own sign-in, or the household from before accounts), one of your test
@@ -15,6 +16,8 @@ export interface AdminHousehold {
 	guardians: number;
 	kids: number;
 	devices: { user: number; device: number; wall: number };
+	/** Why it has Premium (null: it's Free). */
+	premium: PremiumWhy | null;
 	/** When any of its devices was last used. */
 	lastActive: string | null;
 }
@@ -65,7 +68,14 @@ export interface AdminCrash {
 	households: number[];
 }
 
+/** POST /api/admin/find: the households a guardian with this email is in, as the list shows them. */
+export interface AdminFound {
+	numbers: number[];
+}
+
 export interface AdminOverview {
+	/** Whether plans limit anyone yet (PLANS_ON). */
+	plansOn: boolean;
 	/** The days covered (UTC), oldest first. */
 	from: string;
 	to: string;

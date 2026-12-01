@@ -19,8 +19,9 @@ import { registerWeather } from './weather.ts';
 import { registerPhotos } from './photos.ts';
 import { registerDaily } from './daily.ts';
 import { registerGuard } from './auth.ts';
+import { registerPlanAi, type HouseholdPlan } from './plans.ts';
 import type { Billed } from './aiLog.ts';
-import { registerClaudeLimit } from './claudeLimit.ts';
+import { asksClaude, registerClaudeLimit } from './claudeLimit.ts';
 import { registerUploads, uploadLimits, type Disk, type UploadLimits } from './uploadLimits.ts';
 import { registerPrivacyGuard } from './privacy.ts';
 import { registerReminders } from './reminders.ts';
@@ -101,6 +102,8 @@ export function buildApp(
 		onServerError?: (err: Error, where: { method: string; route?: string }) => void;
 		/** Told of each change that went through, by route, for the usage log (usage.ts). */
 		onUsage?: (metric: string) => void;
+		/** What the household's plan allows (plans.ts); without it, no plan's limits. */
+		plan?: HouseholdPlan;
 		/** Told what each call to Claude took (aiLog.ts). */
 		onAi?: Billed;
 		/** Told how long each answer took, by route, for the server health (health.ts). */
@@ -118,6 +121,8 @@ export function buildApp(
 	// Events someone can't see (privacy.ts) can't be opened or changed either.
 	registerPrivacyGuard(app, db);
 	// Asking Claude: a fair amount per household (claudeLimit.ts).
+	// Its plan's month first, so a refusal there isn't counted as asking.
+	if (opts.plan) registerPlanAi(app, opts.plan, asksClaude);
 	registerClaudeLimit(app, opts.claudeLimits);
 
 	// ---- The family (members.ts) --------------------------------------------
@@ -141,7 +146,12 @@ export function buildApp(
 	registerWeather(app, db, opts.weatherFetch);
 	registerDaily(app, db, opts.dailyFetch);
 	// How much may be uploaded, the album's and recipes' together (uploadLimits.ts).
-	const uploads = uploadLimits(db, { dir: opts.photosDir, limits: opts.uploadLimits, disk: opts.disk });
+	const uploads = uploadLimits(db, {
+		dir: opts.photosDir,
+		limits: opts.uploadLimits,
+		disk: opts.disk,
+		planBytes: opts.plan?.bytes,
+	});
 	if (opts.photosDir) registerUploads(app, uploads);
 	if (opts.photosDir) registerPhotos(app, db, opts.photosDir, uploads);
 	registerReminders(app, db, opts.remindersToken, opts.onRemindersChanged);
@@ -183,6 +193,14 @@ export function buildApp(
 			const { key } = req.params;
 			if ((key === 'accent' || key === 'texture') && req.raw.viewer && !req.raw.viewer.holder) {
 				return reply.code(403).send({ error: `The wall's ${key} follows the account holder's` });
+			}
+			// A texture its plan doesn't have can't be picked; one worn already can stay.
+			const textures = key === 'texture' ? opts.plan?.textures() : null;
+			if (textures && req.body.value !== '' && !textures.includes(String(req.body.value))) {
+				const worn = db.prepare(`SELECT value FROM settings WHERE key = 'texture'`).get() as
+					{ value: string } | undefined;
+				if (worn?.value !== JSON.stringify(req.body.value))
+					return reply.code(402).send({ error: 'That texture is part of Premium', premium: true });
 			}
 			db.prepare(
 				'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',

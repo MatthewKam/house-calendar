@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AccountsDB } from '../accounts.ts';
-import type { AdminOverview, HouseholdTag } from '../../shared/admin.ts';
+import type { AdminFound, AdminOverview, HouseholdTag } from '../../shared/admin.ts';
 import type { ServerOptions, Sessions } from './session.ts';
 
 // The admin page's data (web/src/components/admin): for the one admin, ADMIN_EMAIL, signed in on their own
@@ -160,6 +160,7 @@ export function adminRoutes(app: FastifyInstance, accounts: AccountsDB, x: Sessi
 		}));
 
 		return {
+			plansOn: !!opts.plans?.on,
 			from,
 			to: dayOf(new Date()),
 			households: households.map((h) => {
@@ -169,6 +170,7 @@ export function adminRoutes(app: FastifyInstance, accounts: AccountsDB, x: Sessi
 				return {
 					number: h.number,
 					tag: tagOf(h.id),
+					premium: opts.plans?.why(h.id) ?? null,
 					createdAt: h.created_at,
 					guardians: count('guardian'),
 					kids: count('kid'),
@@ -189,4 +191,62 @@ export function adminRoutes(app: FastifyInstance, accounts: AccountsDB, x: Sessi
 		reply.header('cache-control', 'no-store');
 		return { ...overview(), health: (await opts.health?.snapshot()) ?? null };
 	});
+
+	// The households a person is a guardian in, by their email, so the admin can find whose is whose. A POST, so
+	// the email isn't in an address or the logs.
+	app.post<{ Body: { email: string } }>(
+		'/api/admin/find',
+		{
+			schema: {
+				body: {
+					type: 'object',
+					required: ['email'],
+					properties: { email: { type: 'string', minLength: 3, maxLength: 254 } },
+				},
+			},
+		},
+		async (req, reply): Promise<AdminFound | undefined> => {
+			if (!isAdmin(req)) return reply.code(404).send({ error: 'Not found' });
+			reply.header('cache-control', 'no-store');
+			const rows = accounts
+				.prepare(
+					`SELECT DISTINCT h.rowid AS number FROM households h
+					 JOIN memberships m ON m.household_id = h.id AND m.role = 'guardian'
+					 JOIN users u ON u.id = m.user_id
+					 WHERE lower(u.email) = @email
+					   OR EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND lower(i.email) = @email)
+					 ORDER BY h.rowid`,
+				)
+				.all({ email: req.body.email.trim().toLowerCase() }) as { number: number }[];
+			return { numbers: rows.map((r) => r.number) };
+		},
+	);
+
+	// Gives a household Premium, or takes back what was given. Its number could be a newer household's by now
+	// (one deleted since the page loaded), so when it started must match too.
+	app.post<{ Body: { number: number; createdAt: string; premium: boolean } }>(
+		'/api/admin/premium',
+		{
+			schema: {
+				body: {
+					type: 'object',
+					required: ['number', 'createdAt', 'premium'],
+					properties: {
+						number: { type: 'integer' },
+						createdAt: { type: 'string', maxLength: 40 },
+						premium: { type: 'boolean' },
+					},
+				},
+			},
+		},
+		async (req, reply) => {
+			if (!isAdmin(req)) return reply.code(404).send({ error: 'Not found' });
+			const { number, createdAt, premium } = req.body;
+			const { changes } = accounts
+				.prepare('UPDATE households SET premium_given_at = ? WHERE rowid = ? AND created_at = ?')
+				.run(premium ? new Date().toISOString() : null, number, createdAt);
+			if (!changes) return reply.code(409).send({ error: 'That household has changed. Reload the page.' });
+			return { ok: true };
+		},
+	);
 }
