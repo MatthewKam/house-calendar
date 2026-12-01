@@ -150,7 +150,8 @@ time.
   flyer's photo onto any page but Photos). Claude works out the
   list items (reminders with a when), events and kid tasks, and each shows as a card to change (title, list, day,
   time, who) or leave out (×); nothing is added until **Add**. **Snap it** asks first whether the photo is a flyer or a
-  recipe (over several pages if need be); a recipe is read on Recipes. Nothing is sent until one is picked. Sent to the Anthropic API: the words or photo, today's
+  recipe (over several pages if need be); a recipe is read on Recipes. Nothing is sent until one is picked. Each of a flyer's cards can be
+  switched between an event, a list item and a task. Sent to the Anthropic API: the words or photo, today's
   date, the family's names and the list names, never anything from the calendar. A flyer's events get its other
   details (what to bring, cost, how to RSVP) as notes, and the photo is kept with them: open the event to see it
   (it stays out of the album, and goes once its events are deleted). Talking uses
