@@ -87,7 +87,15 @@ export function useSaveEvent() {
 		mutationFn: ({ id, input }: { id?: string; input: EventInput }) =>
 			id ? api.updateEvent(id, input) : api.addEvent(input),
 		onMutate: ({ id, input }) => {
-			const { scope: _scope, calendarId, reminders: _reminders, alert: _alert, repeat, ...details } = input;
+			const {
+				scope: _scope,
+				calendarId,
+				reminders: _reminders,
+				checklist: _checklist,
+				alert: _alert,
+				repeat,
+				...details
+			} = input;
 			return showNow(qc, [
 				{
 					key: keys.events,
@@ -114,6 +122,8 @@ export function useSaveEvent() {
 										syncState: calendarId && calendarId !== 'local' ? 'pending_create' : 'synced',
 										repeats: !!repeat,
 										repeat: repeat ?? null,
+										// Its list has its ids once it's saved.
+										checklist: [],
 									},
 								],
 				},
@@ -223,6 +233,17 @@ export function useToPack(enabled = true) {
 		enabled,
 		refetchInterval: REFRESH_MS,
 	});
+}
+
+/** Putting one away until later, and back (Undo). */
+export function usePackLater() {
+	const qc = useQueryClient();
+	const refresh = () => qc.invalidateQueries({ queryKey: keys.toPack });
+	return {
+		// Not fetched again: it stays where it was, saying when it's back, until Today's left.
+		later: useMutation({ mutationFn: (id: string) => api.packLater(id, deviceZone()) }),
+		now: useMutation({ mutationFn: api.packNow, onSettled: refresh }),
+	};
 }
 
 /** Saved pack lists (server/packLists.ts). */

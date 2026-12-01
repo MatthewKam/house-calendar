@@ -8,7 +8,7 @@ import { applyPeople, assignManually } from './people.ts';
 import { cancelDelete, diff, outboxStatus, queueCreate, queueEdit, queueSeries, resolveConflict } from './outbox.ts';
 import type { Viewer } from './auth.ts';
 import { packEvents } from './packLists.ts';
-import { CHECKLIST_SQL, dropChecklist, registerChecklists, toChecklist } from './checklists.ts';
+import { addChecklist, CHECKLIST_SQL, dropChecklist, registerChecklists, toChecklist } from './checklists.ts';
 import {
 	accessFor,
 	eventAccess,
@@ -24,6 +24,8 @@ import {
 	EventPeople,
 	EventRange,
 	ToPackQuery,
+	type PackedAway,
+	type ToPackEvent,
 	EventSpecial,
 	EventVisibility,
 	Resolve,
@@ -47,7 +49,7 @@ import { knownZone, realZone, repeatProblem } from './providers/repeat.ts';
 import { changeEventRule, readEventRule, RuleError } from './rules.ts';
 import { PHONE_WAITING, queuePhoneRule, readPhoneRule, ruleWaiting } from './phoneRules.ts';
 import { setEventAlert } from './eventAlerts.ts';
-import { addReminder, forProblem, newEventSees, reminderProblem, toPack } from './specialReminders.ts';
+import { addReminder, forProblem, newEventSees, packLater, reminderProblem, toPack } from './specialReminders.ts';
 import type { Repeat } from '../shared/repeat.ts';
 import type { z } from 'zod';
 
@@ -221,7 +223,7 @@ function dedupe(rows: EventRow[], access?: Map<EventRow, Access>): EventRow[] {
 /** An event's own fields, as a new one has them once filled in, or an edit merged with what it had. */
 type EventFields = Omit<
 	EventInput,
-	'calendarId' | 'visibility' | 'special' | 'reminders' | 'alert' | 'repeat' | 'timeZone'
+	'calendarId' | 'visibility' | 'special' | 'checklist' | 'reminders' | 'alert' | 'repeat' | 'timeZone'
 >;
 
 function validateTimes(ev: Pick<EventFields, 'allDay' | 'start' | 'end'>): string | null {
@@ -300,15 +302,39 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 	app.get<{ Querystring: z.infer<typeof ToPackQuery> }>(
 		'/api/events/to-pack',
 		{ schema: { querystring: schemaOf(ToPackQuery) } },
-		async (req, reply): Promise<CalEvent[] | undefined> => {
+		async (req, reply): Promise<ToPackEvent[] | undefined> => {
 			const { timeZone } = req.query;
 			if (!realZone(timeZone)) return reply.code(400).send({ error: 'Unknown time zone' });
 			const viewer = req.raw.viewer;
 			if (viewer && (viewer.role !== 'guardian' || !viewer.memberId)) return [];
 			packEvents(db);
-			return toPack(db, viewer?.memberId ?? null, timeZone, new Date()).map(getEvent);
+			return toPack(db, viewer?.memberId ?? null, timeZone, new Date()).map(({ id, later }) => ({
+				...getEvent(id),
+				later,
+			}));
 		},
 	);
+
+	// Put away on your Today until later, or (Undo) back. The privacy guard has checked they can see it.
+	app.post<{ Params: { id: string }; Body: z.infer<typeof ToPackQuery> }>(
+		'/api/events/:id/later',
+		{ schema: { body: schemaOf(ToPackQuery) } },
+		async (req, reply): Promise<PackedAway | undefined> => {
+			if (!realZone(req.body.timeZone)) return reply.code(400).send({ error: 'Unknown time zone' });
+			const viewer = req.raw.viewer;
+			if (viewer && (viewer.role !== 'guardian' || !viewer.memberId))
+				return reply.code(403).send({ error: 'Reminders are for grown-ups' });
+			const until = packLater(db, viewer?.memberId ?? null, req.params.id, req.body.timeZone, new Date());
+			return until ? { until } : reply.code(409).send({ error: "There's no later before it starts" });
+		},
+	);
+	app.delete<{ Params: { id: string } }>('/api/events/:id/later', async (req, reply) => {
+		db.prepare('DELETE FROM pack_later WHERE member_id = ? AND event_id = ?').run(
+			req.raw.viewer?.memberId ?? '',
+			req.params.id,
+		);
+		return reply.code(204).send();
+	});
 
 	// calendarId: an iCloud or Google calendar to add it to (sent there shortly); left out, it stays on the wall.
 	// visibility: who sees it, when not its calendar's default. special: a countdown on kid mode's Today.
@@ -336,7 +362,9 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 			const problem = reminderProblem(r, !ev.allDay) ?? forProblem(viewer, r.forId, newEventSees(db, ev));
 			if (problem) return reply.code(400).send({ error: problem });
 		}
+		// Its list too, kept the same way.
 		const remind = (id: string) => {
+			addChecklist(db, id, ev.checklist ?? []);
 			const key = getEvent(id)?.planKey;
 			if (key) for (const r of reminders) addReminder(db, viewer?.memberId ?? null, key, ev.title.trim(), r);
 			if (ev.alert !== undefined) setEventAlert(db, viewer?.memberId ?? null, id, ev.alert);

@@ -1241,6 +1241,16 @@ const migrations: Migration[] = [
   ALTER TABLE special_reminders ADD COLUMN pack INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE special_reminders ADD COLUMN set_by TEXT REFERENCES members(id) ON DELETE SET NULL;
   `,
+	// An event's list put away on someone's Today until later (specialReminders.ts), this time it happens.
+	`
+  CREATE TABLE pack_later (
+    member_id  TEXT NOT NULL,
+    event_id   TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    occurrence TEXT NOT NULL,
+    until      TEXT NOT NULL,
+    PRIMARY KEY (member_id, event_id)
+  );
+  `,
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */

@@ -86,7 +86,7 @@ describe('a reminder with the pack list', () => {
 		await send(THURSDAY);
 		await send('2026-11-20T03:01:30Z');
 		expect(sent.map(([to, a]) => [to, a.title, a.body])).toEqual([
-			['bob', '🎒 Pack for Jiu jitsu', 'Gi, Snack · Blue bag · Tomorrow · Friday, November 20, 5:30 PM'],
+			['bob', '☑️ Jiu jitsu', 'Gi, Snack · Blue bag · Tomorrow · Friday, November 20, 5:30 PM'],
 		]);
 	});
 
@@ -135,6 +135,25 @@ describe('a reminder with the pack list', () => {
 		expect(sent).toEqual([]);
 		await send('2026-11-27T03:00:30Z');
 		expect(sent.map(([, a]) => a.body)).toEqual(['Belt · Tomorrow · Friday, November 27, 5:30 PM']);
+	});
+});
+
+describe('a new event', () => {
+	it('brings its list and its times, saved with it', async () => {
+		const { as, event, send, sent } = await setUp();
+		await as('ann', 'POST', '/api/pack-lists', { name: 'JJ', words: ['jiu jitsu'], items: [{ title: 'Gi' }] });
+		const ev = await event({
+			checklist: [{ title: ' Buy a gift ', picture: '🎁' }, { title: '  ' }],
+			reminders: [
+				{ before: { amount: 2, unit: 'day' }, time: '19:00', pack: true },
+				{ before: { amount: 1, unit: 'day' }, time: '19:00', pack: true },
+			],
+		});
+		expect(ev).toMatchObject({ checklist: [{ title: 'Buy a gift', picture: '🎁', done: false }] });
+		await send('2026-11-19T03:00:30Z');
+		await send(THURSDAY);
+		// The list that was made: not the saved one its title calls for.
+		expect(sent.map(([, a]) => a.body.split(' · ')[0])).toEqual(['Buy a gift', 'Buy a gift']);
 	});
 });
 
@@ -222,6 +241,35 @@ describe("what's to pack, on Today", () => {
 		await as('ann', 'PUT', `/api/events/${ev.id}/checklist/${belt.id}`, { done: true });
 		expect((await ask(as, 'bob', '2026-11-21T01:29:00Z'))[0].checklist.map((x) => x.done)).toEqual([true, false]);
 		expect(await ask(as, 'bob', '2026-11-21T01:30:00Z')).toEqual([]);
+	});
+
+	it('is put away until the next reminder, or tomorrow morning, for that person and that date', async () => {
+		const { as, event, list, remind } = await setUp();
+		const tz = { timeZone: 'America/Los_Angeles' };
+		const ev = await event();
+		await list(ev.id, ['Belt', 'Gi']);
+		await remind('ann', ev.planKey, { before: { amount: 2, unit: 'day' } });
+		await remind('ann', ev.planKey);
+		await remind('ann', ev.planKey, { forId: 'bob', before: { amount: 2, unit: 'day' } });
+		const later = (id: string) => as(id, 'POST', `/api/events/${ev.id}/later`, tz);
+		// Not there yet: nothing to put away.
+		expect((await later('ann')).status).toBe(409);
+		// Wednesday 8 PM: Ann's is back with Thursday's reminder, Bob's (he has no other) Thursday at 8 AM.
+		const wednesday = '2026-11-19T04:00:00Z';
+		expect(await ask(as, 'ann', wednesday)).toMatchObject([{ later: '2026-11-20T03:00:00.000Z' }]);
+		expect((await later('ann')).body).toEqual({ until: '2026-11-20T03:00:00.000Z' });
+		expect(await ask(as, 'ann', wednesday)).toEqual([]);
+		expect(await ask(as, 'bob', wednesday)).toMatchObject([{ later: '2026-11-19T16:00:00.000Z' }]);
+		expect((await later('kid')).status).toBe(403);
+		// Undo, and away again.
+		expect((await as('ann', 'DELETE', `/api/events/${ev.id}/later`)).status).toBe(204);
+		expect(await ask(as, 'ann', wednesday)).toHaveLength(1);
+		await later('ann');
+		expect(await ask(as, 'ann', '2026-11-20T02:59:00Z')).toEqual([]);
+		expect(await ask(as, 'ann', THURSDAY)).toHaveLength(1);
+		// Friday morning, the event that evening: there's no later.
+		expect(await ask(as, 'ann', '2026-11-20T18:00:00Z')).toMatchObject([{ later: null }]);
+		expect((await later('ann')).status).toBe(409);
 	});
 
 	it('keeps an all-day event through its first day, and one far ahead from when its reminder came', async () => {

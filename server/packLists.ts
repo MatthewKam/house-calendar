@@ -101,11 +101,11 @@ export function registerPackLists(app: FastifyInstance, db: DB) {
 			const name = tidy(req.body.name);
 			if (!name) return reply.code(400).send({ error: 'A name is needed' });
 			if (db.prepare('SELECT 1 FROM pack_lists WHERE name = ? AND id != ?').get(name, req.params.id))
-				return reply.code(409).send({ error: 'There is already a pack list with that name' });
+				return reply.code(409).send({ error: 'There is already a saved list with that name' });
 			const done = db
 				.prepare('UPDATE pack_lists SET name = ?, words = ? WHERE id = ?')
 				.run(name, JSON.stringify(toWords(req.body.words.join(','))), req.params.id);
-			if (!done.changes) return reply.code(404).send({ error: 'Pack list not found' });
+			if (!done.changes) return reply.code(404).send({ error: 'List not found' });
 			return packLists(db);
 		},
 	);
@@ -113,7 +113,7 @@ export function registerPackLists(app: FastifyInstance, db: DB) {
 	// The events that have it keep their copies.
 	app.delete<{ Params: { id: string } }>('/api/pack-lists/:id', async (req, reply) => {
 		if (!db.prepare('DELETE FROM pack_lists WHERE id = ?').run(req.params.id).changes)
-			return reply.code(404).send({ error: 'Pack list not found' });
+			return reply.code(404).send({ error: 'List not found' });
 		return packLists(db);
 	});
 }

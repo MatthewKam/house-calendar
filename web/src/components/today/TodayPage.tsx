@@ -30,7 +30,7 @@ import YourTasks from '../tasks/YourTasks';
 import NeedsYou from './NeedsYou';
 import ToPack from './ToPack';
 import SpecialDays from './SpecialDays';
-import { packed } from '../calendar/EventChecklist';
+import { listDone } from '../calendar/EventChecklist';
 import { forecastBadge } from '../calendar/EventForecast';
 import { Loading, Skeleton } from '../ui/Skeleton';
 import ErrorBoundary from '../ui/ErrorBoundary';
@@ -172,7 +172,7 @@ export default function TodayPage({
 						{/* What to bring: how much is packed (opening the event shows the list). */}
 						{e.checklist.length > 0 && (
 							<span className={`${s.leave} ${e.checklist.every((x) => x.done) ? s.packed : ''}`}>
-								🎒 {packed(e.checklist)}
+								☑️ {listDone(e.checklist)}
 							</span>
 						)}
 						{reminders.some((r) => r.key === e.planKey) && (

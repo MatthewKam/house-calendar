@@ -40,6 +40,20 @@ export const EventRange = z.object({ from: z.string(), to: z.string(), fromDay: 
 /** Whose day it is there, for what's to pack (GET /api/events/to-pack). */
 export const ToPackQuery = z.object({ timeZone: z.string().max(60) });
 
+/** What to bring, every repeat of it (PUT /api/events/:id/checklist); an item without an id is new. */
+export const ChecklistInput = z.strictObject({
+	items: z
+		.array(
+			z.strictObject({
+				id: z.string().optional(),
+				title: z.string().min(1).max(80),
+				/** An emoji, shown to the kids instead of the words. */
+				picture: z.string().max(16).nullable().optional(),
+			}),
+		)
+		.max(30),
+});
+
 /** A new event (POST /api/events). Left out: for everyone, no place, notes or flyer. */
 export const EventInput = z.strictObject({
 	...eventFields,
@@ -53,6 +67,8 @@ export const EventInput = z.strictObject({
 	visibility: Visibility.optional(),
 	/** A countdown on kid mode's Today (existing ones change it with PUT .../special). */
 	special: z.boolean().optional(),
+	/** What's on its list. */
+	checklist: ChecklistInput.shape.items.optional(),
 	/** The grown-up's own reminders on it (specialReminders.ts). */
 	reminders: z.array(ReminderInput).max(20).optional(),
 	/** And their alert on it, minutes before (eventAlerts.ts). */
@@ -84,19 +100,6 @@ export const EventSpecial = z.strictObject({ special: z.boolean() });
 /** Who a synced event is for, every repeat of it (PUT /api/events/:id/people); none: everyone. */
 export const EventPeople = z.strictObject({ memberIds });
 
-/** What to bring, every repeat of it (PUT /api/events/:id/checklist); an item without an id is new. */
-export const ChecklistInput = z.strictObject({
-	items: z
-		.array(
-			z.strictObject({
-				id: z.string().optional(),
-				title: z.string().min(1).max(80),
-				/** An emoji, shown to the kids instead of the words. */
-				picture: z.string().max(16).nullable().optional(),
-			}),
-		)
-		.max(30),
-});
 /** Ticked or not, this time it happens (PUT /api/events/:id/checklist/:itemId). */
 export const ChecklistTick = z.strictObject({ done: z.boolean() });
 
@@ -117,6 +120,10 @@ export const EventRule = z.object({
 	/** Why it can't be changed here; null when it can. */
 	why: z.string().nullable(),
 });
+
+/** Where an event's list can be put away until (POST /api/events/:id/later). */
+export const PackedAway = z.object({ until: z.string() });
+export type PackedAway = z.infer<typeof PackedAway>;
 
 /** An event as the server gives it back. */
 export const CalEvent = z.object({
@@ -194,3 +201,9 @@ export type EventRule = z.infer<typeof EventRule>;
 export type CalEvent = z.infer<typeof CalEvent>;
 export type EventDetails = z.infer<typeof EventDetails>;
 export type OutboxStatus = z.infer<typeof OutboxStatus>;
+
+/** An event whose list is on your Today (GET /api/events/to-pack). */
+export type ToPackEvent = CalEvent & {
+	/** Put away, it's back then (the next reminder, or tomorrow morning); null: it starts before that. */
+	later: string | null;
+};

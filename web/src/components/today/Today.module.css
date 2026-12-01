@@ -889,3 +889,15 @@ details > summary.cardHead {
 	align-items: stretch;
 	gap: var(--space-6);
 }
+
+/* An event's list on Today: Save for later under it, and the line left when it's put away. */
+.packLater {
+	align-self: flex-end;
+}
+.packAway {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-3);
+	color: var(--muted);
+}

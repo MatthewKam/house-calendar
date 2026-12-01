@@ -1,4 +1,4 @@
--- A household's database (server/db.ts), at version 85. Written by server/schema.test.ts; don't edit by hand.
+-- A household's database (server/db.ts), at version 86. Written by server/schema.test.ts; don't edit by hand.
 
 CREATE TABLE auth (
     id        INTEGER PRIMARY KEY CHECK (id = 1),
@@ -399,6 +399,14 @@ CREATE TABLE own_goals (
     emoji       TEXT NOT NULL,
     kind        TEXT NOT NULL CHECK (kind IN ('helpful','attitude','bravery','cleanliness','problem_solving','self_care')),
     created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+
+CREATE TABLE pack_later (
+    member_id  TEXT NOT NULL,
+    event_id   TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    occurrence TEXT NOT NULL,
+    until      TEXT NOT NULL,
+    PRIMARY KEY (member_id, event_id)
   );
 
 CREATE TABLE pack_lists (
