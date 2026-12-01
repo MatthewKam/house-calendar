@@ -8,38 +8,45 @@ import {
 	type PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser';
 import { api, type AuthStatus, type Passkey } from './api';
-import { isApp } from './native';
+import { appPasskeys, appPasskeySave, appPasskeySignIn, isApp } from './native';
 
-// Passkeys on the website: Face ID, Touch ID or the screen lock instead of an emailed code
-// (server/hosted/passkeys.ts). Not in the phone app yet: that needs a new App Store version.
+// Passkeys: Face ID, Touch ID or the screen lock instead of an emailed code (server/hosted/passkeys.ts).
+// On the website through the browser, in the iPhone app through the iPhone's own sheet (native.ts).
 //
 // Safari only shows its passkey sheet straight from a tap, so the server's one-time options are fetched
 // ahead (prepare…), and the tap goes straight to the device.
 
-/** This browser can use passkeys (and this isn't the phone app). */
-export const passkeysWork = () => !isApp && browserSupportsWebAuthn();
+/** This browser, or this app, can use passkeys (an app built before it had them can't). */
+export const passkeysWork = () => (isApp ? appPasskeys() : browserSupportsWebAuthn());
 
 /** This device has Face ID, Touch ID, Windows Hello or a screen lock to keep one with. */
 export const deviceKeepsPasskeys = () =>
-	passkeysWork() ? platformAuthenticatorIsAvailable().catch(() => false) : Promise.resolve(false);
+	!passkeysWork()
+		? Promise.resolve(false)
+		: isApp
+			? Promise.resolve(true)
+			: platformAuthenticatorIsAvailable().catch(() => false);
 
 /** Changing your mind (closing the sheet, a timeout) isn't a problem to show. */
 export const notChosen = (err: unknown) =>
 	err instanceof Error &&
 	(err.name === 'NotAllowedError' ||
 		err.name === 'AbortError' ||
+		(err as { code?: string }).code === 'canceled' ||
 		/ABORTED/.test((err as { code?: string }).code ?? ''));
 
 /** Saving one: options fetched first, then `save()` from the tap. */
 export async function prepareSave() {
 	const optionsJSON: PublicKeyCredentialCreationOptionsJSON = await api.passkeySaveOptions();
-	return async (): Promise<Passkey> => api.passkeySave(await startRegistration({ optionsJSON }));
+	return async (): Promise<Passkey> =>
+		api.passkeySave(await (isApp ? appPasskeySave(optionsJSON) : startRegistration({ optionsJSON })));
 }
 
 /** Signing in with one: options fetched first, then `signIn()` from the tap. */
 export async function prepareSignIn() {
 	const { id, options } = await api.passkeySignInOptions();
-	return async (): Promise<AuthStatus> => api.passkeySignIn(id, await startAuthentication({ optionsJSON: options }));
+	return async (): Promise<AuthStatus> =>
+		api.passkeySignIn(id, await (isApp ? appPasskeySignIn(options) : startAuthentication({ optionsJSON: options })));
 }
 
 /**
@@ -47,7 +54,7 @@ export async function prepareSignIn() {
  * picked and checked; rejects when another sign-in starts (that one ends this) or it isn't offered.
  */
 export async function signInFromAutofill(): Promise<AuthStatus> {
-	if (!passkeysWork() || !(await browserSupportsWebAuthnAutofill())) throw new Error('No autofill');
+	if (isApp || !passkeysWork() || !(await browserSupportsWebAuthnAutofill())) throw new Error('No autofill');
 	const { id, options }: { id: string; options: PublicKeyCredentialRequestOptionsJSON } =
 		await api.passkeySignInOptions();
 	return api.passkeySignIn(id, await startAuthentication({ optionsJSON: options, useBrowserAutofill: true }));

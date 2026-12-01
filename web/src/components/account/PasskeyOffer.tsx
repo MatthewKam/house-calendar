@@ -6,12 +6,15 @@ import { deviceKeepsPasskeys, notChosen, prepareSave, takePasskeyOffer } from '.
 import ConfirmDialog from '../ui/ConfirmDialog';
 import s from './styles/Account.module.css';
 
-/** Whether this page load is right after signing in another way: worked out once (StrictMode runs things twice). */
-let due: boolean | null = null;
-const offerDue = () => (due ??= takePasskeyOffer());
+/**
+ * Just signed in another way, and not offered yet. Kept here as asking clears it (StrictMode asks twice);
+ * asked again each time, as signing out and back in doesn't load the page again.
+ */
+let due = false;
+const offerDue = () => (due = takePasskeyOffer() || due);
 
 /**
- * Right after signing in on the website with a code, Apple or Google: "Sign in with Face ID next
+ * Right after signing in with a code, Apple or Google: "Sign in with Face ID next
  * time?", once, when this device can keep a passkey and the person has none yet. Never on the demo,
  * a kid's device or the wall.
  */
@@ -26,8 +29,10 @@ export default function PasskeyOffer() {
 		if (!own || !offerDue()) return;
 		let live = true;
 		(async () => {
-			if (!(await deviceKeepsPasskeys())) return;
-			if ((await api.passkeys()).length) return;
+			if (!(await deviceKeepsPasskeys()) || (await api.passkeys()).length) {
+				if (live) due = false;
+				return;
+			}
 			const go = await prepareSave();
 			if (live) setSave(() => go);
 		})().catch(() => {});

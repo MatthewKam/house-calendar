@@ -13,7 +13,7 @@ import { Section } from './parts';
 const named = (p: Passkey) => [p.provider, p.device].filter(Boolean).join(' · ') || 'Passkey';
 
 /**
- * Settings → Users, on the website: your passkeys (Face ID, Touch ID or a screen lock instead of a
+ * Settings → Users: your passkeys (Face ID, Touch ID or a screen lock instead of a
  * code), each with where it was saved and when it was last used; save one on this device, or remove one.
  */
 export default function Passkeys() {
@@ -41,7 +41,7 @@ export default function Passkeys() {
 		onSettled: () => qc.invalidateQueries({ queryKey: ['passkeys'] }),
 	});
 
-	// Off (the phone app, an old browser, or passkeys not on this server).
+	// Off (an app built before passkeys, an old browser, or passkeys not on this server).
 	if (!works || !list.isSuccess) return null;
 	return (
 		<>
