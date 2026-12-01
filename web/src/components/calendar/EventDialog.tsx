@@ -220,8 +220,8 @@ function SyncedEvent({
 				<div>{when}</div>
 				<TravelInfo event={event} locked={locked} />
 				<EventForecast event={event} />
-				<EventChecklist event={event} locked={locked} />
 				<EventAlertPick event={event} />
+				<EventChecklist event={event} locked={locked} />
 				<EventReminders event={event} />
 				{draft ? (
 					<>
