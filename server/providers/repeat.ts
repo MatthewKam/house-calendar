@@ -69,7 +69,7 @@ export function rrule(r: Repeat, e: Times) {
 
 const formats = new Map<string, Intl.DateTimeFormat>();
 /** A zone's clock at an instant, as if it were UTC (ms). */
-function wall(timeZone: string, t: number) {
+export function wall(timeZone: string, t: number) {
 	let f = formats.get(timeZone);
 	if (!f) {
 		f = new Intl.DateTimeFormat('en-US', {

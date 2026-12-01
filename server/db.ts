@@ -1305,6 +1305,38 @@ const migrations: Migration[] = [
   );
   CREATE INDEX uploads_kind ON uploads(kind, at);
   `,
+	// Other apps' calendars, read from their links (calendarApps.ts): an 'app' provider, and each app added.
+	// Rebuilding calendars needs foreign keys off, or dropping it would delete every event.
+	`${FOREIGN_KEYS_OFF}
+  CREATE TABLE calendars_new (
+    id          TEXT PRIMARY KEY,
+    provider    TEXT NOT NULL CHECK (provider IN ('local','google','icloud','phone','app')),
+    remote_id   TEXT,
+    name        TEXT NOT NULL,
+    member_id   TEXT REFERENCES members(id) ON DELETE SET NULL,
+    sync_token  TEXT,
+    hidden      INTEGER NOT NULL DEFAULT 0,
+    color       TEXT,
+    writable    INTEGER NOT NULL DEFAULT 1,
+    source      TEXT,
+    visibility  TEXT NOT NULL DEFAULT 'everyone' CHECK (visibility IN ('everyone','busy','private')),
+    account     TEXT
+  );
+  INSERT INTO calendars_new (id, provider, remote_id, name, member_id, sync_token, hidden, color, writable, source, visibility, account)
+    SELECT id, provider, remote_id, name, member_id, sync_token, hidden, color, writable, source, visibility, account FROM calendars;
+  DROP TABLE calendars;
+  ALTER TABLE calendars_new RENAME TO calendars;
+  CREATE UNIQUE INDEX calendars_remote ON calendars(provider, remote_id) WHERE remote_id IS NOT NULL;
+  -- Its name and whose it is are its calendar's. The link is encrypted: whoever has it can read the schedule.
+  CREATE TABLE calendar_apps (
+    id         TEXT PRIMARY KEY,
+    app        TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    link       TEXT NOT NULL,
+    time_zone  TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  `,
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */

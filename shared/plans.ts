@@ -12,9 +12,11 @@ export const PLANS = {
 		bytes: 100 * MB,
 		/** The textures it can pick (lib/texture.ts); null: all. */
 		textures: ['canvas'] as readonly string[] | null,
+		/** Apps synced into its calendar (calendarApps.ts). */
+		apps: 5,
 	},
-	premium: { aiUses: 25, bytes: 1024 * MB, textures: null },
-} as const satisfies Record<Plan, { aiUses: number; bytes: number; textures: readonly string[] | null }>;
+	premium: { aiUses: 25, bytes: 1024 * MB, textures: null, apps: 15 },
+} as const satisfies Record<Plan, { aiUses: number; bytes: number; textures: readonly string[] | null; apps: number }>;
 
 /** Why a household has Premium: the admin's own, given by the admin, or bought. */
 export type PremiumWhy = 'admin' | 'given' | 'bought';

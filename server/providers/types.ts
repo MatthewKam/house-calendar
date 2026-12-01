@@ -2,7 +2,8 @@ import type { Repeat } from '../../shared/repeat.ts';
 import type { Details, SeriesChanges } from './icalEdit.ts';
 
 // Contract every calendar backend implements. iCloud (CalDAV) and Google (Calendar API v3) read and
-// write; a phone's calendars are read only.
+// write; a phone's calendars are read only,
+// and so are the calendars of other apps (feed.ts).
 
 /**
  * One occurrence of an event. Repeating events arrive already expanded, one RemoteEvent per
@@ -44,7 +45,7 @@ export interface RemoteCalendar {
  * calendar is small, and a snapshot avoids tracking how repeating events were expanded last time.
  */
 export interface CalendarSource {
-	readonly id: 'google' | 'icloud' | 'phone';
+	readonly id: 'google' | 'icloud' | 'phone' | 'app';
 	/** Which account, when several of one kind sync (e.g. 'google:<connection id>'); else the id. */
 	readonly key?: string;
 	/** Who connected it; their primary calendar is linked to them. */

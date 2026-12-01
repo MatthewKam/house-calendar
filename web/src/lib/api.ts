@@ -1,3 +1,11 @@
+import type {
+	AppCheck,
+	AppFound,
+	AppPatch,
+	CalendarApp,
+	CalendarAppList,
+	NewApp,
+} from '../../../shared/calendarApps.ts';
 import type { PlanAnswer } from '../../../shared/plans.ts';
 import type { UploadsUsed } from '../../../shared/uploads.ts';
 import type {
@@ -402,6 +410,12 @@ export const api = {
 		call<ReminderLink>('POST', `/api/lists/${encodeURIComponent(listId)}/reminders`, link),
 	unlinkReminders: (listId: string) => call<void>('DELETE', `/api/lists/${encodeURIComponent(listId)}/reminders`),
 	connectICloud: (c: { appleId: string; password: string }) => call<void>('POST', '/api/connections/icloud', c),
+	/** Other apps synced into the calendar by their links. */
+	calendarApps: () => call<CalendarAppList>('GET', '/api/calendar-apps'),
+	checkCalendarApp: (a: AppCheck) => call<AppFound>('POST', '/api/calendar-apps/check', a),
+	addCalendarApp: (a: NewApp) => call<CalendarApp>('POST', '/api/calendar-apps', a),
+	changeCalendarApp: (id: string, p: AppPatch) => call<CalendarApp>('PATCH', `/api/calendar-apps/${id}`, p),
+	removeCalendarApp: (id: string) => call<void>('DELETE', `/api/calendar-apps/${id}`),
 	removeConnection: (id: string) => call<void>('DELETE', `/api/connections/${id}`),
 	/** The phone app's one-time link for connecting Google Calendar in a Safari sheet. */
 	googleLink: () => call<{ url: string }>('POST', '/api/account/google/link'),

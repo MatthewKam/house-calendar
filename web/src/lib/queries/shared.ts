@@ -108,6 +108,7 @@ export const keys = {
 	settings: ['settings'] as const,
 	sync: ['sync'] as const,
 	calendars: ['calendars'] as const,
+	calendarApps: ['calendar-apps'] as const,
 	tasks: ['tasks'] as const,
 	taskLists: ['taskLists'] as const,
 	reminders: ['reminders'] as const,
