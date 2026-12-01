@@ -28,6 +28,21 @@ export function stageForAge(age: number): Stage {
 						: 'adult';
 }
 
+/** The ages in each of a child's stages, for saying how old without saying exactly (what's sent to AI). */
+const AGE_RANGES: Record<Exclude<Stage, 'adult'>, string> = {
+	little: 'under 4',
+	early: '4–6',
+	middle: '7–10',
+	tween: '11–14',
+	teen: '15–17',
+};
+
+/** The children's age ranges, youngest first, each once; never an age. None: no children. */
+export function ageRanges(people: { birthdate: string | null; stage: string | null }[], today: string): string[] {
+	const stages = new Set(people.map((m) => stageOf(m, today)));
+	return STAGES.flatMap((s) => (s !== 'adult' && stages.has(s) ? [AGE_RANGES[s]] : []));
+}
+
 /** The chosen stage, else the one from the birthdate; null with neither. */
 export function stageOf(m: { birthdate: string | null; stage: string | null }, today: string): Stage | null {
 	if (m.stage) return m.stage as Stage;

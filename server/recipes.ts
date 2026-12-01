@@ -10,6 +10,7 @@ import { isIP } from 'node:net';
 import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DB } from './db.ts';
+import { aiProblem, Plain } from './aiProblem.ts';
 import { schemaOf } from './schemas.ts';
 import {
 	AddImages,
@@ -89,7 +90,7 @@ export function claudeReadRecipe(client = new Anthropic()): ReadRecipeFn {
 			system: SYSTEM,
 			messages: [{ role: 'user', content }],
 		});
-		if (response.stop_reason === 'refusal') throw new Error("Sprig couldn't read that");
+		if (response.stop_reason === 'refusal') throw new Plain("Sprig couldn't read that");
 		if (!response.parsed_output) throw new Error(`Nothing came back (stop reason: ${response.stop_reason})`);
 		return response.parsed_output;
 	};
@@ -147,7 +148,7 @@ const publicOnly = new Agent({
 				if (err) return done(err, '', 0);
 				const list = addresses as unknown as LookupAddress[];
 				const bad = list.find((a) => privateAddress(a.address));
-				if (bad || !list.length) return done(new Error('That link isn’t a public web page'), '', 0);
+				if (bad || !list.length) return done(new Plain('That link isn’t a public web page'), '', 0);
 				if (options.all) return (done as unknown as (e: null, a: LookupAddress[]) => void)(null, list);
 				done(null, list[0].address, list[0].family);
 			}),
@@ -162,27 +163,31 @@ const MAX_HOPS = 5;
 async function fetchPublic(url: string, fetchImpl: typeof fetch, maxBytes: number, resolve: Resolve) {
 	let u = new URL(url);
 	for (let hop = 0; ; hop++) {
-		if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('That link isn’t a web page');
+		if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Plain('That link isn’t a web page');
 		const host = u.hostname.replace(/^\[|\]$/g, '');
 		const addresses = isIP(host) ? [{ address: host }] : await resolve(host).catch(() => []);
-		if (!addresses.length) throw new Error('Couldn’t find that website');
-		if (addresses.some((a) => privateAddress(a.address))) throw new Error('That link isn’t a public web page');
+		if (!addresses.length) throw new Plain('Couldn’t find that website');
+		if (addresses.some((a) => privateAddress(a.address))) throw new Plain('That link isn’t a public web page');
 		const res = await fetchImpl(u, {
 			headers: { 'user-agent': 'Mozilla/5.0 (Sprig recipe reader)' },
 			redirect: 'manual',
 			signal: AbortSignal.timeout(15_000),
 		}).catch((err: Error & { cause?: Error }) => {
 			// Refused as it connected (publicOnly), or the site couldn't be reached.
-			throw new Error(err.cause?.message ?? 'Couldn’t reach that website');
+			throw err.cause instanceof Plain
+				? err.cause
+				: new Plain(
+						err.name === 'TimeoutError' ? 'That website took too long to answer' : 'Couldn’t reach that website',
+					);
 		});
 		const next = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
 		if (next) {
 			await res.body?.cancel().catch(() => {});
-			if (hop >= MAX_HOPS) throw new Error('That link goes round in circles');
+			if (hop >= MAX_HOPS) throw new Plain('That link goes round in circles');
 			u = new URL(next, u);
 			continue;
 		}
-		if (!res.ok) throw new Error(`The page answered ${res.status}`);
+		if (!res.ok) throw new Plain(`The page answered ${res.status}`);
 		return { body: await capped(res, maxBytes), type: res.headers.get('content-type') ?? '' };
 	}
 }
@@ -191,7 +196,7 @@ async function fetchPublic(url: string, fetchImpl: typeof fetch, maxBytes: numbe
 async function capped(res: Response, maxBytes: number) {
 	if (Number(res.headers.get('content-length') ?? 0) > maxBytes) {
 		await res.body?.cancel().catch(() => {});
-		throw new Error('That page is too big to read');
+		throw new Plain('That page is too big to read');
 	}
 	const chunks: Buffer[] = [];
 	let size = 0;
@@ -202,7 +207,7 @@ async function capped(res: Response, maxBytes: number) {
 		size += value.length;
 		if (size > maxBytes) {
 			await reader.cancel().catch(() => {});
-			throw new Error('That page is too big to read');
+			throw new Plain('That page is too big to read');
 		}
 		chunks.push(Buffer.from(value));
 	}
@@ -381,7 +386,9 @@ export function registerRecipes(
 				return { recipe: { ...found.recipe, sourceUrl: url }, cover: null, image };
 			} catch (err) {
 				req.log.warn({ err }, 'recipe reading failed');
-				return reply.code(502).send({ error: (err as Error).message || "Couldn't read that recipe" });
+				return reply
+					.code(502)
+					.send({ error: aiProblem(err, "Sprig couldn't read that recipe just now. Try again in a moment.") });
 			}
 		},
 	);

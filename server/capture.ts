@@ -3,6 +3,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { DB } from './db.ts';
+import { aiProblem, Plain } from './aiProblem.ts';
 import { isDay, schemaOf } from './schemas.ts';
 import { CaptureRequest, type CaptureOn, type Captured, type Proposal } from '../shared/capture.ts';
 import { kidIds } from './privacy.ts';
@@ -153,7 +154,7 @@ export function claudeUnderstand(client = new Anthropic()): Understand {
 				},
 			],
 		});
-		if (response.stop_reason === 'refusal') throw new Error("Sprig couldn't read that");
+		if (response.stop_reason === 'refusal') throw new Plain("Sprig couldn't read that");
 		if (!response.parsed_output) throw new Error(`Nothing came back (stop reason: ${response.stop_reason})`);
 		return response.parsed_output.items;
 	};
@@ -373,14 +374,9 @@ export function registerCapture(app: FastifyInstance, db: DB, understand?: Under
 				);
 			} catch (err) {
 				req.log.warn({ err }, 'Capture failed');
-				// A key that's wrong or revoked won't come right by trying again.
-				const status = (err as { status?: number }).status;
-				if (status === 401 || status === 403) {
-					return reply
-						.code(502)
-						.send({ error: "Sprig's Claude key isn't working. Check ANTHROPIC_API_KEY on the server." });
-				}
-				return reply.code(502).send({ error: "Sprig couldn't work that out just now. Try again in a moment." });
+				return reply
+					.code(502)
+					.send({ error: aiProblem(err, "Sprig couldn't work that out just now. Try again in a moment.") });
 			}
 			// An app from before task lists can't show their cards.
 			found = tasks

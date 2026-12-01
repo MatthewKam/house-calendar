@@ -518,6 +518,21 @@ describe('invites', () => {
 		const sam = (await ipad.get('/api/members')).body.find((m: { name: string }) => m.name === 'Sam');
 		expect((await ipad.get('/api/auth/status')).body.memberId).toBe(sam.id);
 		expect((await ipad.post('/api/events', event)).status).toBe(403);
+		// AI: not on a kid's device, until a guardian's PIN unlocks it, and not once it's locked again. (No AI in
+		// tests: 503 is getting through to it.)
+		const askAi = async () => [
+			(await ipad.post('/api/capture', { text: 'Milk', timeZone: 'UTC' })).status,
+			(await ipad.post('/api/recipes/read', { text: 'Soup' })).status,
+			(await ipad.post('/api/recipes/ideas', { time: null, kind: null, ask: null, seen: [] })).status,
+			(await ipad.post('/api/recipes/surprise', { time: null, kind: null, ask: null, weather: null, seen: [] })).status,
+		];
+		expect(await askAi()).toEqual([403, 403, 403, 403]);
+		expect((await ipad.post('/api/auth/parent', { pin: '0000' })).status).toBe(403);
+		expect(await askAi()).toEqual([403, 403, 403, 403]);
+		expect((await ipad.post('/api/auth/parent', { pin: '1357' })).body.parent).toBe(true);
+		expect(await askAi()).toEqual([503, 503, 503, 503]);
+		await ipad.post('/api/auth/parent/lock');
+		expect(await askAi()).toEqual([403, 403, 403, 403]);
 		// A guardian can't be removed down to none, but a kid's sign-in can.
 		const people = (await alex.get('/api/account/household')).body.people;
 		expect((await ipad.get('/api/account/household')).status).toBe(403);
