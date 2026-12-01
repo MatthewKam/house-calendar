@@ -112,12 +112,12 @@
 	padding: var(--space-3) var(--space-4);
 	font-size: var(--text-lg);
 	border-radius: var(--radius);
-	background: color-mix(in srgb, var(--c) 10%, var(--surface));
+	background: color-mix(in srgb, var(--c) 10%, var(--surface)) var(--item-texture, none) repeat;
 	border: 2px solid color-mix(in srgb, var(--c) 35%, var(--surface));
 	box-shadow: var(--shadow-sm);
 }
 .ticked {
-	background: color-mix(in srgb, var(--c) 50%, var(--surface));
+	background: color-mix(in srgb, var(--c) 50%, var(--surface)) var(--item-texture, none) repeat;
 	border-color: color-mix(in srgb, var(--c) 50%, var(--surface));
 }
 .box {
@@ -271,7 +271,7 @@
 
 /* Extras: a dashed outline instead of the person's tint, so required tasks stand out. */
 .extra:not(.ticked) {
-	background: var(--surface);
+	background: var(--surface) var(--item-texture, none) repeat;
 	border-style: dashed;
 }
 
@@ -349,7 +349,7 @@
 	background: var(--surface);
 }
 .dayOn {
-	background: var(--accent);
+	background: var(--accent) var(--button-texture, none) repeat;
 	color: var(--on-accent);
 	border-color: var(--accent);
 }

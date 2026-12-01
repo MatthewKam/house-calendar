@@ -26,7 +26,7 @@
 	margin-right: calc(-1 * var(--side-right));
 	padding: 0 calc(var(--side-right) + (100% - var(--content)) / 2) var(--space-3)
 		calc(var(--side) + (100% - var(--content)) / 2);
-	background: var(--bg);
+	background: var(--bg) var(--page-texture, none) repeat;
 	transition:
 		box-shadow 0.2s ease,
 		margin-top 0.2s ease;
@@ -302,7 +302,7 @@ details > summary.cardHead {
 	border-radius: var(--radius);
 	border: 1px solid var(--c);
 	border-left: 0.35rem solid var(--c);
-	background: var(--surface);
+	background: var(--surface) var(--item-texture, none) repeat;
 	min-height: 3.2rem;
 	box-shadow: var(--shadow-sm);
 }
@@ -365,7 +365,7 @@ details > summary.cardHead {
 	text-align: left;
 	padding: var(--space-3) var(--space-4);
 	border-radius: var(--radius);
-	background: color-mix(in srgb, var(--c) 10%, var(--surface));
+	background: color-mix(in srgb, var(--c) 10%, var(--surface)) var(--item-texture, none) repeat;
 	border: 2px solid color-mix(in srgb, var(--c) 35%, var(--surface));
 	box-shadow: var(--shadow-sm);
 }
@@ -418,7 +418,7 @@ details > summary.cardHead {
 /* Needs you. */
 /* A list with things left: in the list's color (--c), as its items are on Lists. */
 .need.needList {
-	background: color-mix(in srgb, var(--c) var(--pastel), var(--surface));
+	background: color-mix(in srgb, var(--c) var(--pastel), var(--surface)) var(--item-texture, none) repeat;
 }
 .need {
 	width: 100%;
@@ -429,7 +429,7 @@ details > summary.cardHead {
 	min-height: 2.9rem;
 	padding: var(--space-2) var(--space-4);
 	border-radius: var(--radius);
-	background: var(--bg);
+	background: var(--bg) var(--item-texture, none) repeat;
 	font-weight: var(--weight-semibold);
 	box-shadow: var(--shadow-sm);
 }
@@ -795,7 +795,7 @@ details > summary.cardHead {
 	width: 100%;
 	padding: var(--space-2) var(--space-4);
 	border-radius: var(--radius);
-	background: var(--bg);
+	background: var(--bg) var(--item-texture, none) repeat;
 	font: inherit;
 	color: inherit;
 	text-align: left;
@@ -815,7 +815,7 @@ details > summary.cardHead {
 	letter-spacing: 0.04em;
 }
 .specialToday {
-	background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+	background: color-mix(in srgb, var(--accent) 14%, var(--surface)) var(--item-texture, none) repeat;
 }
 .specialPicture {
 	flex: none;

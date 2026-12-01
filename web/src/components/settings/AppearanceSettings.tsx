@@ -6,6 +6,7 @@ import { useTempUnit } from '../../lib/units';
 import { useThemeSetting, type Theme } from '../../lib/useTheme';
 import { UI_SCALES, useUiScale } from '../../lib/useUiScale';
 import { Section, SwitchRow } from './parts';
+import TextureSetting from './TextureSetting';
 import s from './styles/Settings.module.css';
 import { Segmented } from '../ui/Segmented';
 
@@ -17,7 +18,7 @@ const THEMES: [Theme, string][] = [
 
 /**
  * Settings, Appearance: how this device looks. The accent color (the wall wears the account holder's,
- * and the holder's pick becomes the household's), light or dark, °F or °C, and text size.
+ * and the holder's pick becomes the household's), the texture (the same way), light or dark, °F or °C, text size and vibration.
  */
 export default function AppearanceSettings() {
 	const auth = useAuthStatus().data;
@@ -69,6 +70,8 @@ export default function AppearanceSettings() {
 					</p>
 				</Section>
 			)}
+
+			<TextureSetting />
 
 			<Section title="Light or dark" note={THEMES.find(([v]) => v === theme)![1]}>
 				<Segmented

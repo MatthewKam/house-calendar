@@ -312,6 +312,7 @@
 	text-overflow: ellipsis;
 	background:
 		var(--stripe) left / 0.3rem 100% no-repeat,
+		var(--item-texture, none) repeat,
 		var(--tint35);
 }
 

@@ -10,7 +10,7 @@
 	border: 0.25rem solid var(--bg);
 	display: grid;
 	place-items: center;
-	background: var(--accent);
+	background: var(--accent) var(--button-texture, none) repeat;
 	color: var(--on-accent);
 	box-shadow: 0 0.4rem 1rem color-mix(in srgb, var(--accent) 35%, transparent);
 	position: relative;

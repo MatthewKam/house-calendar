@@ -10,7 +10,7 @@
 	flex-direction: column;
 	height: 100%;
 	box-sizing: border-box;
-	background: var(--bg);
+	background: var(--bg) var(--page-texture, none) repeat;
 	/* Installed on a phone, the app reaches under the notch and home bar: the content keeps clear of them. */
 	/* On the sides, the notch's space or the usual margin, whichever is larger (not both). */
 	padding: var(--top-room) max(var(--space-6), var(--inset-right)) calc(var(--space-6) + env(safe-area-inset-bottom))

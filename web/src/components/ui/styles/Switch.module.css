@@ -9,6 +9,8 @@
 	padding: 0;
 	border-radius: var(--radius-round);
 	background: var(--line);
+	/* A white edge with a texture on (lib/texture.ts), so it stands clear of the grain. */
+	box-shadow: var(--switch-ring, none);
 	transition: background 0.2s;
 }
 /* A bigger area to tap than it looks. */

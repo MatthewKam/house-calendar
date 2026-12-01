@@ -190,7 +190,7 @@
 	gap: var(--space-1);
 	padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
 	border-radius: var(--radius);
-	background: color-mix(in srgb, var(--c) var(--pastel), var(--surface));
+	background: color-mix(in srgb, var(--c) var(--pastel), var(--surface)) var(--item-texture, none) repeat;
 	color: var(--text);
 	box-shadow: var(--shadow-sm);
 }
@@ -199,7 +199,7 @@
 }
 /* Done items: the same color, faded. */
 .done.row {
-	background: color-mix(in srgb, var(--c) calc(var(--pastel) * 0.4), var(--surface));
+	background: color-mix(in srgb, var(--c) calc(var(--pastel) * 0.4), var(--surface)) var(--item-texture, none) repeat;
 }
 /* Drag handle at the end of each open item. */
 .grip {
@@ -415,7 +415,7 @@
 /* Add: the list's color once there's something to add, gray until then. Its text is dark on a light color. */
 /* Add: the app's accent on every list (not the list's colour). */
 .add button {
-	background: var(--accent);
+	background: var(--accent) var(--button-texture, none) repeat;
 	color: var(--on-accent);
 	font-weight: var(--weight-semibold);
 	padding: 0 var(--space-5);

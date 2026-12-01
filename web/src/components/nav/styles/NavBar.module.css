@@ -35,17 +35,18 @@
 	stroke-linejoin: round;
 }
 .item:hover {
-	background: var(--bg);
+	background: var(--bg) var(--item-texture, none) repeat;
 	color: var(--text);
 }
-/* The page on screen: green and bold in its box, like the phone's bar. */
+/* The page on screen: green and bold in its box, like the phone's bar. With a texture on (lib/texture.ts),
+   an edge in the accent too. */
 .on,
 .on:hover {
-	background: var(--bg);
+	background: var(--bg) var(--item-texture, none) repeat;
 	color: var(--accent);
 	font-weight: var(--weight-bold);
 	/* Raised a little off the bar. */
-	box-shadow: var(--shadow-sm);
+	box-shadow: var(--nav-ring, 0 0 transparent), var(--shadow-sm);
 }
 /* Pushes the lock and Settings to the bottom of the bar. */
 .push {
@@ -102,9 +103,9 @@
 	color: var(--accent);
 	font-weight: var(--weight-bold);
 	/* A soft box behind it too, as in the bar on the left. */
-	background: var(--bg);
+	background: var(--bg) var(--item-texture, none) repeat;
 	border-radius: var(--radius);
-	box-shadow: var(--shadow-sm);
+	box-shadow: var(--nav-ring, 0 0 transparent), var(--shadow-sm);
 }
 .center {
 	display: flex;
@@ -160,7 +161,8 @@
 }
 .moreOn {
 	color: var(--accent);
-	background: var(--bg);
+	background: var(--bg) var(--item-texture, none) repeat;
+	box-shadow: var(--nav-ring, 0 0 transparent);
 }
 .moreRule {
 	width: 100%;
