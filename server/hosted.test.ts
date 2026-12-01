@@ -329,7 +329,11 @@ describe('the admin page', () => {
 				`INSERT INTO ai_daily SELECT ?, id, 'snap', 3, 2, 9000, 1200, 60000 FROM households WHERE name = 'The Lees'`,
 			)
 			.run(new Date().toISOString().slice(0, 10));
+		// Two requests today, and one from before the last 24 hours.
+		const ask = accounts.prepare(`INSERT INTO ai_asks SELECT id, ? FROM households WHERE name = 'The Lees'`);
+		for (const ago of [0, 3_600_000, 90_000_000]) ask.run(new Date(Date.now() - ago).toISOString());
 		const { body } = await alex.get('/api/admin/overview');
+		expect(body).toMatchObject({ aiAsks: [{ household: 1, count: 2 }], aiPerDay: 60 });
 		expect(body.ai).toMatchObject([{ household: 1, kind: 'snap', calls: 3, uses: 2, costMicros: 60000 }]);
 		expect(body.households).toMatchObject([
 			{ number: 1, tag: null, guardians: 1, kids: 0, devices: { user: 1 } },

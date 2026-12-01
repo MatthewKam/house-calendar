@@ -19,6 +19,7 @@ import { crashLog } from './crashes.ts';
 import { usageLog } from './usage.ts';
 import { aiLog } from './aiLog.ts';
 import { plans } from './plans.ts';
+import { askLog } from './claudeLimit.ts';
 import { serverHealth } from './health.ts';
 import { icloudCalendars } from './icloudSync.ts';
 import { loadKey, sealer } from './secrets.ts';
@@ -52,6 +53,10 @@ usage.start();
 // What asking Claude costs (aiLog.ts): per household per day, for the admin page and the plans' limits to come.
 const ai = aiLog(accounts);
 ai.forgetOld();
+// When each household asked AI in the last day, for its daily limit (claudeLimit.ts).
+const asks = askLog(accounts);
+asks.forgetOld();
+setInterval(() => asks.forgetOld(), 3_600_000).unref();
 // Free or Premium (plans.ts). No plan limits anyone until PLANS_ON=1.
 const plan = plans(accounts, {
 	on: env.PLANS_ON === '1',
@@ -128,6 +133,7 @@ const households = householdRegistry((h) => {
 		onServerError: (err, where) => crashes.server(err, { ...where, householdId: h.id }),
 		onUsage: (metric) => usage.count(h.id, metric),
 		plan: plan.household(h.id),
+		asks: asks.household(h.id),
 		onAi: (call) => ai.record(h.id, call),
 		onTiming: health.timing,
 		sync: () =>
