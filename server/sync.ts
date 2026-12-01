@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { holdTicks } from './checklists.ts';
 import type { DB } from './db.ts';
 import type { CalendarSource, CalendarWriter, RemoteEvent } from './providers/types.ts';
 import { icalStore } from './providers/icalStore.ts';
@@ -53,6 +54,7 @@ export async function syncOnce(db: DB, source: CalendarSource, now = new Date())
 
 	let events = 0;
 	db.transaction(() => {
+		const settleTicks = holdTicks(db);
 		const keep: string[] = [];
 		for (const { cal, events: list } of fetched) {
 			let row = findCal.get(source.id, cal.remoteId) as { id: string } | undefined;
@@ -89,6 +91,7 @@ export async function syncOnce(db: DB, source: CalendarSource, now = new Date())
 		applyPeople(db);
 		// Edits made on the wall that iCloud doesn't have yet stay on screen.
 		overlayOutbox(db);
+		settleTicks();
 	})();
 
 	return { calendars: remote.length, events };

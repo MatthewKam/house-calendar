@@ -576,8 +576,12 @@ export const api = {
 		call<CalEvent>('PUT', `/api/events/${id}/visibility`, { visibility }),
 	setSpecial: (id: string, special: boolean) => call<CalEvent>('PUT', `/api/events/${id}/special`, { special }),
 	/** What to bring, in order (every repeat of it); items with an id keep their ticks. */
-	setChecklist: (id: string, items: ChecklistInput['items']) =>
-		call<CalEvent>('PUT', `/api/events/${id}/checklist`, { items }),
+	addToChecklist: (id: string, items: ChecklistInput['items']) =>
+		call<CalEvent>('POST', `/api/events/${id}/checklist`, { items }),
+	changeChecklistItem: (id: string, itemId: string, patch: { title?: string; picture?: string | null }) =>
+		call<CalEvent>('PATCH', `/api/events/${id}/checklist/${itemId}`, patch),
+	removeChecklistItem: (id: string, itemId: string) =>
+		call<CalEvent>('DELETE', `/api/events/${id}/checklist/${itemId}`),
 	tickChecklist: (id: string, itemId: string, done: boolean) =>
 		call<CalEvent>('PUT', `/api/events/${id}/checklist/${itemId}`, { done }),
 	/** Saved pack lists (server/packLists.ts); each change answers with them all. */

@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent } from 'react';
+import { LIST_FULL, MOST_ITEMS } from '../../../../shared/events.ts';
 import { toWords, type PackList } from '../../../../shared/packLists.ts';
 import { useChangePackLists, usePackLists } from '../../lib/queries';
 import type { ChecklistItem } from '../../lib/types';
@@ -7,16 +8,10 @@ import { Field, Input } from '../ui/Field';
 import { List, ListRow } from '../ui/ListRow';
 import s from './styles/PackLists.module.css';
 
-/** Most things on one list (shared/events.ts). */
-const MOST = 30;
-
-/** A list's items added to what's there: not the ones it has already. */
-function withList(items: ChecklistItem[], list: PackList): ChecklistItem[] {
+/** What of a saved list isn't on this one already. */
+function missing(items: ChecklistItem[], list: PackList) {
 	const has = new Set(items.map((x) => x.title.trim().toLowerCase()));
-	const more = list.items
-		.filter((x) => !has.has(x.title.toLowerCase()))
-		.map((x, i) => ({ ...x, id: `new-${Date.now()}-${i}`, done: false }));
-	return [...items, ...more].slice(0, MOST);
+	return list.items.filter((x) => !has.has(x.title.toLowerCase()));
 }
 
 /**
@@ -30,11 +25,13 @@ export default function PackLists({
 }: {
 	items: ChecklistItem[];
 	busy: boolean;
-	onUse: (items: ChecklistItem[]) => void;
+	/** The ones to add. */
+	onUse: (items: PackList['items']) => void;
 }) {
 	const saved = usePackLists().data ?? [];
 	const { save, change, remove } = useChangePackLists();
 	// What's open: the saved ones, this one being kept, or a saved one being changed.
+	const [full, setFull] = useState<string | null>(null);
 	const [open, setOpen] = useState<'use' | 'keep' | PackList | null>(null);
 
 	if (open === 'use')
@@ -56,7 +53,10 @@ export default function PackLists({
 										aria-label={`Use ${l.name}`}
 										disabled={busy}
 										onClick={() => {
-											onUse(withList(items, l));
+											const more = missing(items, l);
+											// All of it or nothing: never part of it, without saying so.
+											if (items.length + more.length > MOST_ITEMS) return setFull(l.name);
+											if (more.length) onUse(more);
 											setOpen(null);
 										}}
 									>
@@ -67,6 +67,11 @@ export default function PackLists({
 						/>
 					))}
 				</List>
+				{full && (
+					<p className={s.problem} role="alert">
+						{full} doesn't fit. {LIST_FULL}
+					</p>
+				)}
 				{!saved.length && <p className={s.none}>No saved lists.</p>}
 				<div className={s.row}>
 					<Button variant="quiet" onClick={() => setOpen(null)}>

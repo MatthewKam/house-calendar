@@ -15,6 +15,8 @@ import type { CalEvent, EventInput, Member, Scope, Visibility } from '../../lib/
 import { PencilIcon } from '../ui/icons';
 import { Button, IconButton } from '../ui/Button';
 import TravelInfo from './TravelInfo';
+import type { EventList } from './EventChecklist';
+import { useEventList } from './useEventList';
 import { EventReminders, NewEventReminders, type NewReminders } from './Reminders';
 import EventForecast from './EventForecast';
 import AlertPick from './AlertPick';
@@ -138,6 +140,14 @@ function SeenPicker({ value, onChange }: { value: Visibility; onChange: (v: Visi
 	);
 }
 
+/** Over the alerts, in the summary and the form. */
+const AlertsHead = () => (
+	<div>
+		<h3 className={s.sectionTitle}>Alerts</h3>
+		<p className={s.sectionHint}>These alerts remind you about the event</p>
+	</div>
+);
+
 /** Your alert on a synced event's summary: saved as it's picked. */
 function EventAlertPick({ event }: { event: CalEvent }) {
 	const access = usePlansAccess();
@@ -148,6 +158,7 @@ function EventAlertPick({ event }: { event: CalEvent }) {
 		!event.repeats && (event.allDay ? event.start < dayKey(new Date()) : Date.parse(event.start) <= Date.now());
 	return (
 		<>
+			<AlertsHead />
 			<AlertPick
 				value={saved.find((a) => a.key === event.planKey)?.minutes ?? null}
 				onChange={(minutes) => set.mutate({ id: event.id, key: event.planKey, minutes })}
@@ -169,8 +180,10 @@ function SyncedEvent({
 	onClose,
 	onEdit,
 	locked,
+	list,
 }: {
 	event: CalEvent;
+	list: EventList;
 	members: Member[];
 	onClose: () => void;
 	onEdit?: () => void;
@@ -217,10 +230,6 @@ function SyncedEvent({
 					<IconButton label="Close" icon="×" className={sheet.close} onClick={closing} />
 				</header>
 				<div>{when}</div>
-				<TravelInfo event={event} locked={locked} />
-				<EventForecast event={event} />
-				<EventAlertPick event={event} />
-				<EventReminders event={event} locked={locked} />
 				{draft ? (
 					<>
 						<WhoPicker members={members} value={draft} onChange={setDraft} />
@@ -228,28 +237,32 @@ function SyncedEvent({
 					</>
 				) : (
 					<>
-						<div className={s.label}>Who</div>
 						<div className={s.whoRow}>
+							<span className={s.sheetLabel}>This event is for:</span>
 							<div className={s.wrap}>
 								{(people.length ? people : [{ id: 'everyone', name: 'Everyone', color: UNASSIGNED }]).map((m) => (
 									<PickChip key={m.id} name={m.name} color={m.color} on />
 								))}
 							</div>
 							{!locked && (
-								<button
-									type="button"
+								<Button
+									size="sm"
+									icon={<PencilIcon />}
 									className={s.editWho}
+									aria-label="Edit who it's for and who sees it"
 									onClick={() => {
 										setDraft(memberIds);
 										setSeenDraft(seen);
 									}}
 								>
-									<PencilIcon /> Edit
-								</button>
+									Edit
+								</Button>
 							)}
 						</div>
-						<div className={s.label}>Who sees it</div>
-						<div>{SEEN.find((o) => o.id === seen)?.label}</div>
+						<div className={s.whoRow}>
+							<span className={s.sheetLabel}>This event can be seen by:</span>
+							<span>{SEEN.find((o) => o.id === seen)?.label}</span>
+						</div>
 					</>
 				)}
 				{setPeople.isError && <div className={s.problem}>Couldn't save: {setPeople.error.message}</div>}
@@ -261,7 +274,8 @@ function SyncedEvent({
 					<p className={s.note}>Locked: a parent can unlock (the lock in the left bar) to change it.</p>
 				) : (
 					<p className={s.note}>
-						From {service}. Who it's for and who sees it are kept here and apply every time it repeats.
+						From {service}. <span className={s.named}>This event is for</span> and{' '}
+						<span className={s.named}>this event can be seen by</span> are kept here and apply every time it repeats.
 						{onEdit
 							? ` Changes to the event itself are sent to ${service}.`
 							: google
@@ -269,6 +283,10 @@ function SyncedEvent({
 								: ' To change the event itself, use Calendar on your iPhone or Mac.'}
 					</p>
 				)}
+				<TravelInfo event={event} locked={locked} />
+				<EventForecast event={event} />
+				<EventAlertPick event={event} />
+				<EventReminders event={event} list={list} locked={locked} />
 				<div className={`${sheet.actions} ${onEdit && !draft ? s.closeOrEdit : ''}`}>
 					{onEdit && !draft && <Button onClick={onEdit}>Edit event</Button>}
 					<span className={sheet.spacer} />
@@ -292,6 +310,8 @@ function SyncedEvent({
 
 export default function EventDialog(props: Props) {
 	const [editing, setEditing] = useState(false);
+	// Kept here: the summary and the form both show it.
+	const list = useEventList(props.event);
 	// Synced events are changed here only in calendars that take changes (iCloud's, and Google's the person can change).
 	const calendar = useCalendars().data?.find((c) => c.id === props.event?.calendarId);
 	// Locked: any event is just shown. Otherwise an iCloud event is shown first, with Edit.
@@ -302,14 +322,25 @@ export default function EventDialog(props: Props) {
 				members={props.members}
 				onClose={props.onClose}
 				locked={props.locked}
+				list={list}
 				onEdit={props.canEditSynced && calendar?.writable && !props.locked ? () => setEditing(true) : undefined}
 			/>
 		);
 	}
-	return <EventForm {...props} />;
+	return <EventForm {...props} list={list} />;
 }
 
-function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSynced, special: newSpecial }: Props) {
+function EventForm({
+	day,
+	event,
+	members,
+	onSave,
+	onDelete,
+	onClose,
+	canEditSynced,
+	special: newSpecial,
+	list,
+}: Props & { list: EventList }) {
 	// Closing: a tick (lib/haptics), from the ×, Close or Cancel; Sheet does the same for outside and Escape.
 	const closing = () => {
 		feel('select');
@@ -540,10 +571,13 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 						</div>
 					)}
 					{access.reminders && !event?.busy && (
-						<AlertPick value={alert} onChange={setAlertPick} allDay={allDay} disabled={alertOver} />
+						<>
+							<AlertsHead />
+							<AlertPick value={alert} onChange={setAlertPick} allDay={allDay} disabled={alertOver} />
+						</>
 					)}
 					{event ? (
-						<EventReminders event={event} />
+						<EventReminders event={event} list={list} />
 					) : (
 						<NewEventReminders
 							day={date}

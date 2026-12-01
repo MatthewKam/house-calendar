@@ -145,6 +145,9 @@ const PARENT_ONLY: [method: string, route: string, when?: (req: Req) => boolean]
 	['PUT', '/api/events/:id/special'],
 	// What to bring: changing the list is a parent's; ticking it is anyone's.
 	['PUT', '/api/events/:id/checklist'],
+	['POST', '/api/events/:id/checklist'],
+	['PATCH', '/api/events/:id/checklist/:itemId'],
+	['DELETE', '/api/events/:id/checklist/:itemId'],
 	['POST', '/api/pack-lists'],
 	['PUT', '/api/pack-lists/:id'],
 	['DELETE', '/api/pack-lists/:id'],
