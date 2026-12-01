@@ -192,15 +192,30 @@ export function useSetSpecial() {
 	});
 }
 
-/** What to bring on an event (every repeat of it): the whole list, in order. */
-export function useSetChecklist() {
+/** One change to an event's list, and the list as it is right after. */
+export type ListChange = { id: string; items: ChecklistItem[] } & (
+	| { kind: 'add'; add: Pick<ChecklistItem, 'title' | 'picture'>[] }
+	| { kind: 'change'; itemId: string; patch: { title?: string; picture?: string | null } }
+	| { kind: 'remove'; itemId: string }
+	| { kind: 'tick'; itemId: string; done: boolean }
+);
+
+/** Changes to an event's list (every repeat of it), one thing at a time, sent in the order they're made. */
+export function useChangeEventList() {
 	const qc = useQueryClient();
 	return useMutation({
-		mutationFn: ({ id, items }: { id: string; items: ChecklistItem[] }) =>
-			api.setChecklist(
-				id,
-				items.map((x) => ({ id: x.id, title: x.title, picture: x.picture })),
-			),
+		scope: { id: 'event-list' },
+		mutationFn: (c: ListChange) =>
+			c.kind === 'add'
+				? api.addToChecklist(
+						c.id,
+						c.add.map(({ title, picture }) => ({ title, picture })),
+					)
+				: c.kind === 'change'
+					? api.changeChecklistItem(c.id, c.itemId, c.patch)
+					: c.kind === 'remove'
+						? api.removeChecklistItem(c.id, c.itemId)
+						: api.tickChecklist(c.id, c.itemId, c.done),
 		onMutate: ({ id, items }) =>
 			showNow(qc, [
 				{

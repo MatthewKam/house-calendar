@@ -102,6 +102,21 @@ export const EventPeople = z.strictObject({ memberIds });
 
 /** Ticked or not, this time it happens (PUT /api/events/:id/checklist/:itemId). */
 export const ChecklistTick = z.strictObject({ done: z.boolean() });
+/** Most things on an event's list. */
+export const MOST_ITEMS = 30;
+export const LIST_FULL = `A list holds ${MOST_ITEMS} things at most.`;
+/** More things for an event's list (POST /api/events/:id/checklist). */
+export const ChecklistAdd = z.strictObject({
+	items: z
+		.array(z.strictObject({ title: z.string().min(1).max(80), picture: z.string().max(16).nullable().optional() }))
+		.min(1)
+		.max(MOST_ITEMS),
+});
+/** One of them changed (PATCH /api/events/:id/checklist/:itemId). */
+export const ChecklistPatch = z.strictObject({
+	title: z.string().min(1).max(80).optional(),
+	picture: z.string().max(16).nullable().optional(),
+});
 
 /** One thing to bring. */
 export const ChecklistItem = z.object({

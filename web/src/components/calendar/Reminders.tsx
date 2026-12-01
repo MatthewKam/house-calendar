@@ -21,9 +21,11 @@ import {
 	usePlansAccess,
 	useSpecialReminders,
 } from '../../lib/queries';
-import { firstName } from '../../lib/people';
 import type { CalEvent, ChecklistItem } from '../../lib/types';
-import EventChecklist, { NewEventChecklist } from './EventChecklist';
+import EventChecklist, { type EventList } from './EventChecklist';
+import { MOST_ITEMS } from '../../../../shared/events.ts';
+import { suggestIcon } from '../../lib/emoji';
+import { newId } from '../../lib/queries';
 import { useNow } from '../../lib/useNow';
 import { usePush } from '../../lib/usePush';
 import { Button } from '../ui/Button';
@@ -43,8 +45,8 @@ interface Props {
 	once: boolean;
 	/** How often ("Every year, just for you."). */
 	hint: string;
-	/** On an event: its list, under the heading given. The reminders bring it, for you or another grown-up. */
-	list?: (heading: string) => ReactNode;
+	/** On an event: its list. The reminders bring it, for you or another grown-up. */
+	list?: ReactNode;
 }
 
 /** Why nothing more can be added to a one-off day or event. */
@@ -171,11 +173,6 @@ function ReminderForm(props: FormProps) {
 	const typed = !over && valid && ahead && (event ? open : note.trim()) ? JSON.stringify(input) : null;
 	useEffect(() => onTyped?.(typed && JSON.parse(typed)), [typed]); // eslint-disable-line react-hooks/exhaustive-deps
 
-	// Who it reminds: whoever's being picked, or whoever they're all for.
-	const whose = open ? [forId] : mine.map((r) => (r.setBy ? r.memberId : ''));
-	const one = whose.length && whose.every((id) => id === whose[0]) ? whose[0] : '';
-	const heading = !one || one === me ? 'Remind me to' : `Remind ${firstName(nameOf(one))} to`;
-
 	const form = (
 		<>
 			{!event && <p className={s.none}>{over ? overLabel(props, now) : hint}</p>}
@@ -296,8 +293,11 @@ function ReminderForm(props: FormProps) {
 	);
 
 	return (
-		<section className={`${s.section} ${s.box}`} aria-label={event ? 'Reminders' : 'Your reminders'}>
-			{list ? list(heading) : <h3 className={s.subhead}>Your reminders</h3>}
+		<section
+			className={event ? s.section : `${s.section} ${s.box}`}
+			aria-label={event ? 'Reminders' : 'Your reminders'}
+		>
+			{list ?? <h3 className={s.subhead}>Your reminders</h3>}
 			{mine.length > 0 && (
 				<ul className={s.reminders}>
 					{mine.map((r) => (
@@ -326,7 +326,7 @@ function ReminderForm(props: FormProps) {
 			{event && !open && !over && (
 				<div className={s.addTime}>
 					<Button size="sm" icon="+" onClick={openForm}>
-						{mine.length ? 'Another time' : 'Add a time'}
+						{mine.length ? 'Another alert time' : 'Set an alert time'}
 					</Button>
 				</div>
 			)}
@@ -336,13 +336,17 @@ function ReminderForm(props: FormProps) {
 	);
 }
 
+const ITEMS_HINT = 'These alerts remind you about items for the event';
+
 /**
- * An event's list, and the times it reminds you (or another grown-up) of it, as one box; just the list
- * for anyone who doesn't get reminders here (the wall, a kid's device).
+ * An event's list, and the times it reminds you (or another grown-up) of it; just the list for anyone who
+ * doesn't get reminders here (the wall, a kid's device).
  */
-export function EventReminders({ event, locked }: { event: CalEvent; locked?: boolean }) {
+export function EventReminders({ event, list, locked }: { event: CalEvent; list: EventList; locked?: boolean }) {
 	const access = usePlansAccess();
-	if (!access.reminders || event.busy) return <EventChecklist event={event} locked={locked} />;
+	if (event.busy) return null;
+	const footnote = event.repeats ? 'The same every time it repeats. Ticks start fresh each time.' : undefined;
+	if (!access.reminders) return <EventChecklist list={list} locked={locked} footnote={footnote} />;
 	return (
 		<Reminders
 			planKey={event.planKey}
@@ -351,10 +355,17 @@ export function EventReminders({ event, locked }: { event: CalEvent; locked?: bo
 			start={event.allDay ? undefined : event.start}
 			once={!event.repeats}
 			hint=""
-			list={(heading) => <EventChecklist event={event} locked={locked} heading={heading} />}
+			list={<EventChecklist list={list} locked={locked} hint={ITEMS_HINT} footnote={footnote} />}
 		/>
 	);
 }
+
+const newItem = ({ title, picture }: Pick<ChecklistItem, 'title' | 'picture'>): ChecklistItem => ({
+	id: newId('new'),
+	title,
+	picture,
+	done: false,
+});
 
 /** A new event's list and its reminders: what its form saves with it. */
 export interface NewReminders {
@@ -380,7 +391,7 @@ export function NewEventReminders({
 }) {
 	const access = usePlansAccess();
 	const [items, setItems] = useState<ChecklistItem[]>([]);
-	const [draft, setDraft] = useState<ChecklistItem[] | null>(null);
+	const [words, setWords] = useState('');
 	const [added, setAdded] = useState<Listed[]>([]);
 	const [typed, setTyped] = useState<ReminderInput | null>(null);
 	const status = useAuthStatus().data;
@@ -400,12 +411,28 @@ export function NewEventReminders({
 		})),
 		...(typed ? [typed] : []),
 	];
-	const all = JSON.stringify({ items: draft ?? items, reminders });
+	const all = JSON.stringify({
+		items:
+			words && items.length < MOST_ITEMS
+				? [...items, { id: 'new-typed', title: words, picture: suggestIcon(words), done: false }]
+				: items,
+		reminders,
+	});
 	useEffect(() => onChange(JSON.parse(all)), [all]); // eslint-disable-line react-hooks/exhaustive-deps
-	const list = (heading: string) => (
-		<NewEventChecklist heading={heading} items={items} onChange={setItems} onDraft={setDraft} />
+	const list = (
+		<EventChecklist
+			hint={access.reminders ? ITEMS_HINT : undefined}
+			footnote={repeats ? 'The same every time it repeats.' : undefined}
+			onTyped={setWords}
+			list={{
+				items,
+				add: (more) => setItems((all) => [...all, ...more.map(newItem)]),
+				change: (id, patch) => setItems((all) => all.map((x) => (x.id === id ? { ...x, ...patch } : x))),
+				remove: (id) => setItems((all) => all.filter((x) => x.id !== id)),
+			}}
+		/>
 	);
-	if (!access.reminders) return <section className={`${s.section} ${s.box}`}>{list('☑️ List')}</section>;
+	if (!access.reminders) return list;
 	return (
 		<ReminderForm
 			list={list}

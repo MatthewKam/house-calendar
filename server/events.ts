@@ -8,7 +8,14 @@ import { applyPeople, assignManually } from './people.ts';
 import { cancelDelete, diff, outboxStatus, queueCreate, queueEdit, queueSeries, resolveConflict } from './outbox.ts';
 import type { Viewer } from './auth.ts';
 import { packEvents } from './packLists.ts';
-import { addChecklist, CHECKLIST_SQL, dropChecklist, registerChecklists, toChecklist } from './checklists.ts';
+import {
+	addChecklist,
+	CHECKLIST_SQL,
+	dropChecklist,
+	holdTicks,
+	registerChecklists,
+	toChecklist,
+} from './checklists.ts';
 import {
 	accessFor,
 	eventAccess,
@@ -521,6 +528,12 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				(['title', 'allDay', 'start', 'end', 'location', 'notes', 'repeat'] as const).some((k) => k in req.body)
 			)
 				return reply.code(409).send({ error: PHONE_WAITING });
+			// What's ticked goes along when it's moved.
+			const settleTicks = holdTicks(db);
+			const answer = (id: string) => {
+				settleTicks();
+				return getEvent(id);
+			};
 			const ev: EventFields = {
 				title: req.body.title ?? row.title,
 				memberIds: req.body.memberIds ?? JSON.parse(row.member_ids),
@@ -582,7 +595,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 					.get(row.calendar_id, row.series_id, row.id, next.start) as { id: string } | undefined;
 				const id = moved?.id ?? row.id;
 				if (req.body.memberIds && JSON.stringify(ev.memberIds) !== row.member_ids) assignManually(db, id, ev.memberIds);
-				return getEvent(id);
+				return answer(id);
 			}
 			// How it repeats: from this day on, so `scope` says nothing.
 			const { repeat } = req.body;
@@ -613,7 +626,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				if (req.body.photoId !== undefined) setFlyer(db, done.id, ev.photoId ?? null);
 				if (done.rest || phone) syncedEdits!.soon();
 				else (syncedEdits!.now ?? syncedEdits!.soon)();
-				return getEvent(done.id);
+				return answer(done.id);
 			}
 			if (isWallRepeat(row) && repeat !== undefined) {
 				const problem = db.transaction(() => {
@@ -628,7 +641,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 					return null;
 				})();
 				if (problem) return reply.code(400).send({ error: problem });
-				return getEvent(row.id);
+				return answer(row.id);
 			}
 			if (repeat) {
 				const problem = repeatProblem(repeat, next);
@@ -640,7 +653,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 					if (req.body.memberIds) setWallRepeatPeople(db, row.series_id!, ev.memberIds);
 					if (req.body.photoId !== undefined) setFlyer(db, row.id, ev.photoId ?? null);
 				})();
-				return getEvent(row.id);
+				return answer(row.id);
 			}
 			// (Not one whose rule waits for its phone: it takes no other change till then.)
 			const copies = copiesOf(row).filter((c) => !ruleWaiting(db, c));
@@ -693,7 +706,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 			if (row.calendar_id !== 'local' && req.body.memberIds && JSON.stringify(ev.memberIds) !== row.member_ids) {
 				assignManually(db, row.id, ev.memberIds);
 			}
-			return getEvent(row.id);
+			return answer(row.id);
 		},
 	);
 
