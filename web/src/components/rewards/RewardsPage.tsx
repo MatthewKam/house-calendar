@@ -19,7 +19,7 @@ import { useFolded } from '../../lib/useFolded';
 interface Props {
 	today: string;
 	members: Member[];
-	/** Phones: the bar's + has New jar, so there's no round + at the bottom right. */
+	/** Phones: the bar's + has Add a reward, so there's no round + at the bottom right. */
 	plusInBar?: boolean;
 }
 
@@ -205,7 +205,7 @@ export default function RewardsPage({ today, members, plusInBar }: Props) {
 				)}
 			</div>
 
-			{parent && !plusInBar && <Fab label="New jar" onClick={() => setSheet({})} />}
+			{parent && !plusInBar && <Fab label="Add a reward" onClick={() => setSheet({})} />}
 			{takingBack && (
 				<TakeBackDialog
 					jar={{ id: takingBack.rewardId, title: takingBack.title }}

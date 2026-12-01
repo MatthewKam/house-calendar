@@ -90,7 +90,7 @@ type Open =
 	/** The phone's +: Add to a list, Caught being good. */
 	| { kind: 'list' }
 	| { kind: 'good' }
-	/** New jar, from the +. */
+	/** Add a reward (a new jar), from the +. */
 	| { kind: 'jar' }
 	/** Snap it: its photos, for picking what they are. */
 	| { kind: 'snap'; photos: File[] }

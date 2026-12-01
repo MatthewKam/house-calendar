@@ -41,7 +41,7 @@ const LOOK: Record<QuickKind, { label: string; icon: ReactNode; tint: string; in
 		ink: '#8a5a00',
 	},
 	jar: {
-		label: 'New jar',
+		label: 'Add a reward',
 		icon: line(
 			'M7 3.5h10M8 3.5v3a4 4 0 0 0-2.5 3.7V18A2.5 2.5 0 0 0 8 20.5h8a2.5 2.5 0 0 0 2.5-2.5v-7.8A4 4 0 0 0 16 6.5v-3M5.5 13h13',
 		),
