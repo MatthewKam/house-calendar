@@ -1,3 +1,4 @@
+import type { UploadsUsed } from '../../../shared/uploads.ts';
 import type {
 	AuthenticationResponseJSON,
 	PublicKeyCredentialCreationOptionsJSON,
@@ -88,6 +89,8 @@ import { SERVER, authHeaders, forgetSession, isApp, keepSession, mediaUrl } from
  * else that goes wrong (a bug) is shown as "Something went wrong" instead of its technical message.
  */
 export class SprigError extends Error {}
+/** Refused by an upload limit (server/uploadLimits.ts): trying again straight away won't help. */
+export class UploadRefused extends SprigError {}
 
 /** The words for a problem: its own if it's one to show (SprigError), else the fallback. */
 export const problemText = (err: unknown, fallback = 'Something went wrong.') =>
@@ -510,6 +513,7 @@ export const api = {
 	addMealTheme: (theme: MealThemeFields) => call<Plans>('POST', '/api/meal-themes', theme),
 	editMealTheme: (id: string, theme: MealThemeFields) => call<Plans>('PUT', `/api/meal-themes/${id}`, theme),
 	deleteMealTheme: (id: string) => call<Plans>('DELETE', `/api/meal-themes/${id}`),
+	uploads: () => call<UploadsUsed>('GET', '/api/uploads'),
 	photos: () => call<Photo[]>('GET', '/api/photos'),
 	updatePhoto: (id: string, p: PhotoPatch) => call<Photo>('PATCH', `/api/photos/${id}`, p),
 	deletePhoto: (id: string) => call<void>('DELETE', `/api/photos/${id}`),

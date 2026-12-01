@@ -26,6 +26,7 @@ import { claudeUnderstand } from './capture.ts';
 import { claudeReadRecipe } from './recipes.ts';
 import { claudeDishIdeas, claudeSurprise } from './dishIdeas.ts';
 import { combineStatus } from './sync.ts';
+import { diskOf } from './uploadLimits.ts';
 import { phoneWaker } from './phoneWake.ts';
 import { clearBackupsHourly, s3Bucket } from './backups.ts';
 
@@ -110,6 +111,8 @@ const households = householdRegistry((h) => {
 	let icloud: ReturnType<typeof icloudCalendars> | null = null;
 	const app = buildApp(db, {
 		photosDir: fromStored(dataDir, h.photos_dir),
+		// Not while developing: a nearly full laptop is no reason to refuse a photo.
+		disk: env.NODE_ENV === 'production' ? diskOf(dataDir) : undefined,
 		onServerError: (err, where) => crashes.server(err, { ...where, householdId: h.id }),
 		onUsage: (metric) => usage.count(h.id, metric),
 		onTiming: health.timing,

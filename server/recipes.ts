@@ -3,6 +3,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
+import type { Uploads } from './uploadLimits.ts';
 import { lookup } from 'node:dns/promises';
 import { lookup as lookupCallback, type LookupAddress } from 'node:dns';
 import { Agent, fetch as undiciFetch } from 'undici';
@@ -287,12 +288,17 @@ export function registerRecipes(
 		dir?: string;
 		read?: ReadRecipeFn;
 		/** How links are fetched and their sites' addresses found (replaced in tests). */
+		/** How much may be uploaded (uploadLimits.ts). */
+		uploads: Uploads;
 		fetchImpl?: typeof fetch;
 		resolve?: Resolve;
 	},
 ) {
-	const { dir, read, fetchImpl = publicFetch, resolve = dnsResolve } = opts;
+	const { dir, uploads, read, fetchImpl = publicFetch, resolve = dnsResolve } = opts;
 	const file = (id: string) => join(dir!, `${id}.jpg`);
+	/** How big pictures sent as base64 are. */
+	const bytesOf = (pictures: { data: string }[]) =>
+		pictures.reduce((n, p) => n + Buffer.byteLength(p.data, 'base64'), 0);
 	const images = (recipeId: string) =>
 		(
 			db.prepare('SELECT id, step FROM recipe_images WHERE recipe_id = ? ORDER BY sort_order').all(recipeId) as {
@@ -406,11 +412,17 @@ export function registerRecipes(
 			const { recipe, images: pictures, cover } = req.body;
 			if (pictures.length && !dir)
 				return reply.code(503).send({ error: 'Pictures need a photos folder on the server' });
+			const refused = pictures.length
+				? (uploads.enough('picture', pictures.length) ?? uploads.noRoom(bytesOf(pictures)))
+				: null;
+			if (refused) return reply.code(refused.status).send({ error: refused.error });
 			const id = randomUUID();
 			const ids = pictures.map(() => randomUUID());
 			// The folder is made with the first picture (not before: the album's folder stays as it was).
 			if (pictures.length) mkdirSync(dir!, { recursive: true });
 			pictures.forEach((p, i) => writeFileSync(file(ids[i]), Buffer.from(p.data, 'base64')));
+			uploads.added(bytesOf(pictures));
+			uploads.count('picture', pictures.length);
 			db.transaction(() => {
 				db.prepare('INSERT INTO recipes (id, data, cover_id) VALUES (?, ?, ?)').run(
 					id,
@@ -443,6 +455,7 @@ export function registerRecipes(
 		const pictures = images(req.params.id);
 		db.prepare('DELETE FROM recipes WHERE id = ?').run(req.params.id);
 		if (dir) for (const p of pictures) rmSync(file(p.id), { force: true });
+		uploads.changed();
 		return reply.code(204).send();
 	});
 
@@ -453,6 +466,13 @@ export function registerRecipes(
 		async (req, reply) => {
 			if (!get(req.params.id)) return reply.code(404).send({ error: 'Recipe not found' });
 			if (!dir) return reply.code(503).send({ error: 'Pictures need a photos folder on the server' });
+			const most = uploads.limits.recipePictures;
+			if (images(req.params.id).length + req.body.images.length > most)
+				return reply
+					.code(413)
+					.send({ error: `A recipe can have ${most} pictures at most. Take some out to add more.` });
+			const refused = uploads.enough('picture', req.body.images.length) ?? uploads.noRoom(bytesOf(req.body.images));
+			if (refused) return reply.code(refused.status).send({ error: refused.error });
 			mkdirSync(dir, { recursive: true });
 			const next = (
 				db
@@ -467,6 +487,8 @@ export function registerRecipes(
 				writeFileSync(file(imageId), Buffer.from(p.data, 'base64'));
 				add.run(imageId, req.params.id, next + i, req.body.step);
 			});
+			uploads.added(bytesOf(req.body.images));
+			uploads.count('picture', req.body.images.length);
 			return toRecipe(get(req.params.id)!);
 		},
 	);
@@ -500,6 +522,7 @@ export function registerRecipes(
 			req.params.imageId,
 		);
 		if (dir) rmSync(file(req.params.imageId), { force: true });
+		uploads.changed();
 		return toRecipe(get(req.params.id)!);
 	});
 

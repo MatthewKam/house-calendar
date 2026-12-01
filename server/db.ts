@@ -1297,6 +1297,14 @@ const migrations: Migration[] = [
   DROP TABLE event_alerts;
   ALTER TABLE event_alerts_new RENAME TO event_alerts;
   `,
+	// What was uploaded in the last day, for the daily limits (uploadLimits.ts): deleting one doesn't give it back.
+	`
+  CREATE TABLE uploads (
+    kind TEXT NOT NULL CHECK (kind IN ('picture', 'video')),
+    at   TEXT NOT NULL
+  );
+  CREATE INDEX uploads_kind ON uploads(kind, at);
+  `,
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */

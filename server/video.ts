@@ -20,6 +20,21 @@ interface VideoInfo {
 	seconds: number;
 }
 
+/** A conversion that takes longer than this has got stuck: it's stopped, so the next can have its turn. */
+const MAX_CONVERT_MS = 30 * 60_000;
+/** The same, for looking at a file or taking a frame from it. */
+const MAX_LOOK_MS = 60_000;
+
+let turn = Promise.resolve();
+/**
+ * Runs `job` once every one before it is done: converting is heavy, so the whole server (every household)
+ * does one video at a time. One that fails doesn't hold up the rest.
+ */
+export function inTurn(job: () => Promise<void>): Promise<void> {
+	turn = turn.then(job).catch(() => {});
+	return turn;
+}
+
 /** Reads a video's size and length from what ffmpeg prints about it. */
 export function readInfo(text: string): VideoInfo | null {
 	const d = /Duration: (\d+):(\d+):([\d.]+)/.exec(text);
@@ -51,9 +66,11 @@ const inputOf = (format: 'mov' | 'matroska', file: string) => ['-f', format, '-p
 
 async function info(format: 'mov' | 'matroska', file: string) {
 	// With no output named, ffmpeg describes the file and exits with an error; the description is what we want.
-	const out = await run(ffmpeg!, ['-hide_banner', ...inputOf(format, file)]).catch((e: { stderr?: string }) => ({
-		stderr: e.stderr ?? '',
-	}));
+	const out = await run(ffmpeg!, ['-hide_banner', ...inputOf(format, file)], { timeout: MAX_LOOK_MS }).catch(
+		(e: { stderr?: string }) => ({
+			stderr: e.stderr ?? '',
+		}),
+	);
 	return readInfo(out.stderr);
 }
 
@@ -66,6 +83,8 @@ export async function convertVideo(
 	output: string,
 	thumb: string,
 	onProgress: (f: number) => void = () => {},
+	/** Stops it (the household's closing). */
+	signal?: AbortSignal,
 ): Promise<VideoInfo> {
 	if (!ffmpeg) throw new Error('ffmpeg is missing (npm install ffmpeg-static)');
 	const format = await containerOf(input);
@@ -73,40 +92,44 @@ export async function convertVideo(
 	// How much there is to convert, for the progress.
 	const total = Math.min(MAX_SECONDS, (await info(format, input))?.seconds ?? MAX_SECONDS);
 	await new Promise<void>((resolve, reject) => {
-		const p = spawn(ffmpeg, [
-			'-hide_banner',
-			'-y',
-			...inputOf(format, input),
-			'-t',
-			String(MAX_SECONDS),
-			'-map',
-			'0:v:0',
-			'-an',
-			// Fit inside 1920x1920 (keeping its shape), even sizes (H.264 needs them), 30 fps at most.
-			'-vf',
-			"scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30",
-			'-c:v',
-			'libx264',
-			'-preset',
-			'veryfast',
-			'-crf',
-			'23',
-			'-pix_fmt',
-			'yuv420p',
-			// The index at the front, so it starts playing before it's all downloaded.
-			// No metadata (where it was filmed, the phone, the date): only the picture is kept.
-			'-map_metadata',
-			'-1',
-			'-map_chapters',
-			'-1',
-			'-movflags',
-			'+faststart',
-			// "out_time_us=..." lines as it goes: how much is done.
-			'-progress',
-			'pipe:1',
-			'-nostats',
-			output,
-		]);
+		const p = spawn(
+			ffmpeg,
+			[
+				'-hide_banner',
+				'-y',
+				...inputOf(format, input),
+				'-t',
+				String(MAX_SECONDS),
+				'-map',
+				'0:v:0',
+				'-an',
+				// Fit inside 1920x1920 (keeping its shape), even sizes (H.264 needs them), 30 fps at most.
+				'-vf',
+				"scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30",
+				'-c:v',
+				'libx264',
+				'-preset',
+				'veryfast',
+				'-crf',
+				'23',
+				'-pix_fmt',
+				'yuv420p',
+				// The index at the front, so it starts playing before it's all downloaded.
+				// No metadata (where it was filmed, the phone, the date): only the picture is kept.
+				'-map_metadata',
+				'-1',
+				'-map_chapters',
+				'-1',
+				'-movflags',
+				'+faststart',
+				// "out_time_us=..." lines as it goes: how much is done.
+				'-progress',
+				'pipe:1',
+				'-nostats',
+				output,
+			],
+			{ signal, timeout: MAX_CONVERT_MS, killSignal: 'SIGKILL' },
+		);
 		let errors = '';
 		p.stdout.on('data', (chunk: Buffer) => {
 			const done = /out_time_us=(\d+)/.exec(
@@ -127,19 +150,23 @@ export async function convertVideo(
 	const meta = await info('mov', output);
 	if (!meta) throw new Error("Couldn't read the converted video");
 	// A frame from just in, 480 on its long side, for the album grid (and behind the video while it loads).
-	await run(ffmpeg, [
-		'-hide_banner',
-		'-y',
-		'-ss',
-		String(Math.min(0.5, meta.seconds / 2)),
-		...inputOf('mov', output),
-		'-frames:v',
-		'1',
-		'-vf',
-		"scale='if(gt(iw,ih),480,-2)':'if(gt(iw,ih),-2,480)'",
-		'-q:v',
-		'4',
-		thumb,
-	]);
+	await run(
+		ffmpeg,
+		[
+			'-hide_banner',
+			'-y',
+			'-ss',
+			String(Math.min(0.5, meta.seconds / 2)),
+			...inputOf('mov', output),
+			'-frames:v',
+			'1',
+			'-vf',
+			"scale='if(gt(iw,ih),480,-2)':'if(gt(iw,ih),-2,480)'",
+			'-q:v',
+			'4',
+			thumb,
+		],
+		{ timeout: MAX_LOOK_MS },
+	);
 	return meta;
 }

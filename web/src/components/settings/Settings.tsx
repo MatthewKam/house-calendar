@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useSettingsGroup } from '../../lib/usePage';
-import { useAuthStatus, useCalendars, useLearn, useSettings } from '../../lib/queries';
+import { useAuthStatus, useCalendars, useLearn, useSettings, useUploads } from '../../lib/queries';
 import { dayKey } from '../../lib/dates';
 import { PHONE, PHONE_SIDEWAYS, useMediaQuery } from '../../lib/useMediaQuery';
 import { usePush } from '../../lib/usePush';
@@ -27,6 +27,7 @@ import { Group, Section, SettingsView } from './parts';
 import { InfoButton } from '../ui/InfoButton';
 import { foldArea } from '../../lib/haptics';
 import s from './styles/Settings.module.css';
+import { usedText } from '../../../../shared/uploads.ts';
 import { LEARN_ON } from '../../lib/features';
 
 interface Props {
@@ -61,6 +62,8 @@ export default function Settings({ members, onLeave, onKidMode }: Props) {
 	const hasCalendars = calendarCount > 0;
 	// Which calendar services this server has (null: not set up), and the accounts connected to each.
 	const connections = useQuery({ queryKey: ['connections'], queryFn: api.connections }).data;
+	// How much the family's photos take.
+	const uploads = useUploads().data;
 	const push = usePush();
 	// Both asked every time (hooks can't be skipped).
 	const upright = useMediaQuery(PHONE);
@@ -133,6 +136,13 @@ export default function Settings({ members, onLeave, onKidMode }: Props) {
 				<Section title="Home address" note={homeAddress || 'Not set'}>
 					<HomeAddress />
 				</Section>
+				{uploads && (
+					<Section title="Photo space" note={usedText(uploads)}>
+						<p className={s.hint}>
+							Photos, videos and recipe pictures share this space. Deleting some on the Photos page makes room.
+						</p>
+					</Section>
+				)}
 				{/* A guardian's consent for the children (COPPA): theirs to give, on their own account. */}
 				{auth?.signedIn && auth.kind === 'user' && auth.role === 'guardian' && (
 					<Section

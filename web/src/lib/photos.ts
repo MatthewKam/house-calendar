@@ -1,6 +1,7 @@
-import { SprigError } from './api';
+import { api, SprigError, UploadRefused } from './api';
 import { SERVER, authHeaders, mediaUrl } from './native';
 import type { Photo } from './types';
+import { VIDEO_BYTES, VIDEO_TOO_BIG, VIDEOS_WAITING } from '../../../shared/uploads.ts';
 
 // Getting photos ready in the browser: shrunk to wall size (and a thumbnail) before uploading, so
 // big phone photos upload fast and the Pi never has to process images. Videos go up as they are;
@@ -73,8 +74,22 @@ export async function preparePhoto(file: File): Promise<Prepared> {
 /** Videos the album takes (iPhone .mov, .mp4 and the like). */
 export const isVideo = (f: File) => f.type.startsWith('video/') || /\.(mov|mp4|m4v|webm)$/i.test(f.name);
 
-/** Uploads a video as it is (the server converts it), reporting progress from 0 to 1. */
-export function uploadVideo(file: File, inSlideshow: boolean, onProgress: (f: number) => void): Promise<Photo> {
+/**
+ * Uploads a video as it is (the server converts it), reporting progress from 0 to 1. Only so many of a
+ * household's wait to be converted at once, so a long batch waits its turn here (onWaiting).
+ */
+export async function uploadVideo(
+	file: File,
+	inSlideshow: boolean,
+	onProgress: (f: number) => void,
+	onWaiting: (waiting: boolean) => void,
+): Promise<Photo> {
+	if (file.size > VIDEO_BYTES) throw new UploadRefused(VIDEO_TOO_BIG);
+	while ((await api.photos()).filter((p) => !p.ready).length >= VIDEOS_WAITING) {
+		onWaiting(true);
+		await new Promise((r) => setTimeout(r, 3000));
+	}
+	onWaiting(false);
 	const query = new URLSearchParams({
 		takenAt: new Date(file.lastModified || Date.now()).toISOString(),
 		inSlideshow: String(inSlideshow),
@@ -129,7 +144,8 @@ function send(url: string, type: string, body: Blob, onProgress: (f: number) => 
 				} catch {
 					// Not JSON.
 				}
-				return reject(new SprigError(msg));
+				const refused = xhr.status === 413 || xhr.status === 429;
+				return reject(refused ? new UploadRefused(msg) : new SprigError(msg));
 			}
 			const photo = JSON.parse(xhr.responseText) as Photo;
 			resolve({ ...photo, url: mediaUrl(photo.url), thumbUrl: mediaUrl(photo.thumbUrl) });

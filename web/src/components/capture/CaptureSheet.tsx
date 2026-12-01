@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { NEEDS_INTERNET, useOnline } from '../../lib/useOnline';
-import { api, SprigError } from '../../lib/api';
+import { api, SprigError, UploadRefused } from '../../lib/api';
 import { textOn, UNASSIGNED } from '../../lib/color';
 import ZonePick from '../calendar/ZonePick';
 import { instantIn } from '../../lib/timeZones';
@@ -134,7 +134,7 @@ function needs(c: Card) {
 async function addCard(
 	c: Card,
 	lists: { id: string; title: string }[],
-	flyer?: () => Promise<string>,
+	flyer?: () => Promise<string | null>,
 	calendar: { calendarId?: string } = {},
 ) {
 	const title = c.title.trim();
@@ -295,7 +295,9 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 	const [someAdded, setSomeAdded] = useState(false);
 	const rec = useRef<Listening | null>(null);
 	// The flyer's photo, uploaded once for all its events (and kept if one fails, for trying again).
-	const flyerId = useRef<Promise<string> | null>(null);
+	const flyerId = useRef<Promise<string | null> | null>(null);
+	// No room to keep it: the events are added without it, and that's said.
+	const photoRefused = useRef(false);
 	// Made here rather than in a memo, so a remount (React's dev mode) never keeps a revoked one.
 	const [preview, setPreview] = useState<string | null>(null);
 	useEffect(() => {
@@ -308,6 +310,10 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 		flyerId.current ??= uploadFlyer(photo!).then(
 			(p) => p.id,
 			(e) => {
+				if (e instanceof UploadRefused) {
+					photoRefused.current = true;
+					return null;
+				}
 				flyerId.current = null;
 				throw e;
 			},
@@ -422,7 +428,8 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 		if (added) setSomeAdded(true);
 		if (left.length) setCards(left);
 		else {
-			onAdded(added === 1 ? 'Added 1 thing' : `Added ${added} things`);
+			const what = added === 1 ? 'Added 1 thing' : `Added ${added} things`;
+			onAdded(photoRefused.current ? `${what}, but there wasn't room to keep the flyer's photo` : what);
 			onClose();
 		}
 	}

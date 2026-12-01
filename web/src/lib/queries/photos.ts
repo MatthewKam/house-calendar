@@ -15,6 +15,11 @@ export function usePhotos() {
 	});
 }
 
+/** How much the household has stored (asked afresh each time it's shown). */
+export function useUploads() {
+	return useQuery({ queryKey: ['uploads'], queryFn: api.uploads, staleTime: 0 });
+}
+
 export function usePhotoActions() {
 	const qc = useQueryClient();
 	const refresh = () => qc.invalidateQueries({ queryKey: ['photos'] });
