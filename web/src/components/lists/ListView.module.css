@@ -473,12 +473,9 @@
 	}
 }
 
-/* Phones (upright or on their side): the page runs to the bottom edge; the end of the list stays
-   clear of the home bar. */
-@media (max-width: 959.98px), (max-height: 500px) {
-	.board {
-		padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
-	}
+/* Room at the end, so the last item can scroll up past the round + button (and a phone's home bar). */
+.board {
+	padding-bottom: calc(5rem + env(safe-area-inset-bottom)); /* own: the + button's height and room */
 }
 
 /* Locked (parents only): the color shows, but doesn't open anything. */
@@ -487,7 +484,7 @@
 	opacity: 1;
 }
 
-/* Sprig's own lists: + New list in the page head, ⋯ for a list or an item, when and who under an
+/* Sprig's own lists: New list on the round +, ⋯ for a list or an item, when and who under an
    item's name, and Clear done. */
 .spacer {
 	flex: 1;

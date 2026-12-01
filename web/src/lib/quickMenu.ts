@@ -1,5 +1,5 @@
 /** What the phone's + can add. */
-export type QuickKind = 'event' | 'list' | 'good' | 'task' | 'recipe' | 'photo' | 'snap' | 'say';
+export type QuickKind = 'event' | 'list' | 'good' | 'jar' | 'task' | 'recipe' | 'photo' | 'snap' | 'say';
 
 /** Each page's own action (Today and Settings have none: they show everything). */
 export const PAGE_ACTION: Partial<Record<string, QuickKind>> = {
@@ -8,7 +8,7 @@ export const PAGE_ACTION: Partial<Record<string, QuickKind>> = {
 	lists: 'list',
 	recipes: 'recipe',
 	photos: 'photo',
-	rewards: 'good',
+	rewards: 'jar',
 };
 
 /**

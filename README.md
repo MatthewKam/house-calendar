@@ -117,7 +117,7 @@ time.
   carousel: the week's days as cards, then the days by the hour with one in the middle; swipe or tap a card to move.
   **all-day** folds whole-day events to a thin bar each, on any size (phones start folded).
 - **Lists:** the **Lists** page in the left bar (address ends in `#lists`) has the family's own lists, kept in
-  Sprig (**+ New list**: groceries, to-dos, packing), and your iCloud Reminders if they're connected (see "Connect
+  Sprig (**+** at the bottom right, New list: groceries, to-dos, packing), and your iCloud Reminders if they're connected (see "Connect
   Reminders"). Anyone adds items and ticks them off. On Sprig's lists a parent's **⋯** on an item gives it a day
   (and a time, if it matters) and who it's for: once it's due it shows under **Needs you** on Today, in red when
   late, and alerts phones that have alerts on. **⋯** by a list's name renames or deletes it, and **Clear done** takes ticked items off.

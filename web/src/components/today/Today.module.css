@@ -182,6 +182,12 @@
 	flex-direction: column;
 	gap: var(--space-5);
 }
+/* Room at the end for the round + at the bottom right (phones have the bar's +). */
+@media (min-width: 700.02px) and (min-height: 500.02px) {
+	.scroll {
+		padding-bottom: calc(5rem + env(safe-area-inset-bottom)); /* own: the + button's height and room */
+	}
+}
 /* It scrolls by touch or wheel; no bar beside the cards. */
 .scroll {
 	scrollbar-width: none;

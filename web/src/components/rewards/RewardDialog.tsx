@@ -72,9 +72,9 @@ export default function RewardDialog({ member, reward, today, onClose }: Props) 
 
 	return (
 		<>
-			<Sheet label={reward ? 'Change jar' : 'New reward jar'} onClose={onClose} onSubmit={submit}>
+			<Sheet label={reward ? 'Change jar' : 'Add a reward'} onClose={onClose} onSubmit={submit}>
 				<header className={sheet.head}>
-					<h2 className={sheet.heading}>{reward ? 'Change jar' : 'New reward jar'}</h2>
+					<h2 className={sheet.heading}>{reward ? 'Change jar' : 'Add a reward'}</h2>
 					<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
 				</header>
 				<Field label="What they earn">
