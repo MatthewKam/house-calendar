@@ -260,7 +260,7 @@ function ReminderForm(props: FormProps) {
 				<List>
 					<ListRow
 						title="With the list"
-						detail="Says what's left on it, and stays on Today. Nothing's sent once it's all done."
+						detail="Says what's left on it, and stays on Today. Nothing's sent when it's all done."
 						trailing={<Switch label="With the list" on={pack} onChange={setPack} disabled={over} />}
 					/>
 				</List>
