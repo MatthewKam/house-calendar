@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 
 /**
- * The texture: a grain over the page and over the rows inside cards (list items, tasks, jars, special days) and events (public/textures/, see-through, so it
- * works on any color, light or dark). Picked in Settings, Look and feel, and kept on the device, like the
- * accent (the wall wears the account holder's: the `texture` setting). Cards and bars stay plain, and so does kid mode.
+ * The texture: a grain over the page, over events and the rows inside cards (list items, tasks, jars,
+ * special days), and over buttons filled with the accent. Its pictures (public/textures/) are see-through,
+ * so one works on any color, light or dark. Picked in Settings, Look and feel, and kept on the device, like
+ * the accent (the wall wears the account holder's: the `texture` setting). Cards, bars, other buttons and
+ * kid mode stay plain.
  */
 export const TEXTURES = [
 	['canvas', 'an even grid of fine dots'],
@@ -35,7 +37,7 @@ function load() {
 /** Puts it on the page: the shell (App.module.css) and the lists' items wear these. */
 function apply(id: string) {
 	const root = document.documentElement.style;
-	for (const name of ['--page-texture', '--item-texture']) {
+	for (const name of ['--page-texture', '--item-texture', '--button-texture']) {
 		if (id) root.setProperty(name, textureUrl(id));
 		else root.removeProperty(name);
 	}
@@ -45,13 +47,15 @@ function apply(id: string) {
  * Puts this device's texture on the page as the app opens. The wall passes the household's (undefined
  * until it's known): it wears that, and keeps it for next time.
  */
-export function useTexture(household?: unknown) {
+export function useTexture(kid: boolean, household?: unknown) {
 	useEffect(() => {
+		// Kid mode, its pop-ups too, stays plain.
+		if (kid) return apply('');
 		if (household === undefined) return apply(load());
 		const id = textureOf(household);
 		keep(id);
 		apply(id);
-	}, [household]);
+	}, [kid, household]);
 }
 
 function keep(id: string) {

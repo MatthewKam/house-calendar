@@ -48,7 +48,7 @@
 
 /* Looks: one per job. */
 .primary {
-	background: var(--accent);
+	background: var(--accent) var(--button-texture, none) repeat;
 	color: var(--on-accent);
 }
 .secondary {

@@ -45,7 +45,7 @@
 	text-transform: capitalize;
 }
 .chip[aria-pressed='true'] {
-	background: var(--accent);
+	background: var(--accent) var(--button-texture, none) repeat;
 	border-color: var(--accent);
 	color: var(--on-accent);
 }
@@ -1113,7 +1113,7 @@ button.ideaSearch {
 	gap: var(--space-2);
 }
 .planDate[data-on] {
-	background: var(--accent);
+	background: var(--accent) var(--button-texture, none) repeat;
 	border-color: var(--accent);
 	color: var(--on-accent);
 }
@@ -1414,7 +1414,7 @@ button.ideaSearch {
 	stroke-linejoin: round;
 }
 .viewButton[aria-pressed='true'] {
-	background: var(--accent);
+	background: var(--accent) var(--button-texture, none) repeat;
 	color: var(--on-accent);
 }
 /* Search: an icon first among the filters; tapped, a box across the row under them. */
@@ -1439,7 +1439,7 @@ button.ideaSearch {
 	stroke-linecap: round;
 }
 .searchButton[aria-expanded='true'] {
-	background: var(--accent);
+	background: var(--accent) var(--button-texture, none) repeat;
 	border-color: var(--accent);
 	color: var(--on-accent);
 }

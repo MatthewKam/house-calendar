@@ -349,7 +349,7 @@
 	background: var(--surface);
 }
 .dayOn {
-	background: var(--accent);
+	background: var(--accent) var(--button-texture, none) repeat;
 	color: var(--on-accent);
 	border-color: var(--accent);
 }
