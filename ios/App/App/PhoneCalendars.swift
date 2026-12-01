@@ -468,6 +468,8 @@ enum PhoneCalendarSync {
             guard let from = instant(start), let to = instant(end) else { throw EditError.badTime }
             event.startDate = from
             event.endDate = to
+            // The clock it's kept on, so calendars don't show it on another one. Left out: the one it has.
+            if let zone = (changes["timeZone"] as? String).flatMap(TimeZone.init(identifier:)) { event.timeZone = zone }
         }
     }
 
@@ -522,6 +524,7 @@ enum PhoneCalendarSync {
             "end": e.isAllDay ? day.string(from: max(allDayEnd, start.addingTimeInterval(86_400))) : iso.string(from: end),
             "location": e.location.map { String($0.prefix(1000)) } as Any,
             "notes": e.notes.map { String($0.prefix(20_000)) } as Any,
+            "timeZone": e.isAllDay ? NSNull() : e.timeZone.map { String($0.identifier.prefix(64)) } as Any,
         ]
     }
 

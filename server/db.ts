@@ -1214,6 +1214,10 @@ const migrations: Migration[] = [
     UPDATE reminder_pairs SET gone = CASE WHEN OLD.done THEN 'done' ELSE 'open' END WHERE item_id = OLD.id;
   END;
   `,
+	// The time zone a timed event is kept in ("America/Los_Angeles"); null: not known (UTC, or all day).
+	`
+  ALTER TABLE events ADD COLUMN time_zone TEXT;
+  `,
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */

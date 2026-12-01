@@ -51,6 +51,7 @@ interface SyncedRow {
 	end: string;
 	location: string | null;
 	notes?: string | null;
+	time_zone?: string | null;
 }
 
 export const detailsOf = (r: SyncedRow): Details => ({
@@ -64,16 +65,24 @@ export const detailsOf = (r: SyncedRow): Details => ({
 
 /** Equal as the wall shows them: instants compared as times, so "…00Z" and "….000Z" match. */
 export function same(key: keyof Details, a: Details, b: Details) {
+	// Calendars spell zones their own way (Asia/Calcutta, Asia/Kolkata): the instants say if it was moved.
+	if (key === 'timeZone') return true;
 	if ((key === 'start' || key === 'end') && !a.allDay && !b.allDay) return Date.parse(a[key]) === Date.parse(b[key]);
 	return (a[key] ?? null) === (b[key] ?? null);
 }
 
-/** What differs between two versions; times move together (all day, start and end). */
+/**
+ * What differs between two versions; times move together (all day, start and end, and the time zone
+ * they're in when `to` says one).
+ */
 export function diff(from: Details, to: Details): Partial<Details> {
 	const out: Partial<Details> = {};
 	if (to.title !== from.title) out.title = to.title;
-	if (to.allDay !== from.allDay || !same('start', from, to) || !same('end', from, to)) {
+	const zone = to.allDay ? null : to.timeZone;
+	const zoned = !!zone && zone !== from.timeZone;
+	if (to.allDay !== from.allDay || !same('start', from, to) || !same('end', from, to) || zoned) {
 		Object.assign(out, { allDay: to.allDay, start: to.start, end: to.end });
+		if (zone) out.timeZone = zone;
 	}
 	if ((to.location ?? null) !== (from.location ?? null)) out.location = to.location ?? null;
 	// Notes only when they're being set (a change that doesn't touch them leaves them out).
@@ -370,12 +379,13 @@ export function overlayOutbox(db: DB) {
 	const update = db.prepare(`UPDATE events SET title = COALESCE(@title, title), all_day = COALESCE(@allDay, all_day),
       start = COALESCE(@start, start), end = COALESCE(@end, end),
       location = CASE WHEN @hasLocation THEN @location ELSE location END,
-      notes = CASE WHEN @hasNotes THEN @notes ELSE notes END, sync_state = @syncState
+      notes = CASE WHEN @hasNotes THEN @notes ELSE notes END, time_zone = COALESCE(@timeZone, time_zone),
+      sync_state = @syncState
     WHERE calendar_id = @calendarId AND remote_id = @remoteId`);
 	// A new event isn't in iCloud's snapshot yet, so it's added back after each sync.
 	const insert =
-		db.prepare(`INSERT INTO events (id, calendar_id, title, all_day, start, end, location, notes, remote_id, series_id, sync_state)
-    VALUES (@id, @calendarId, @title, @allDay, @start, @end, @location, @notes, @remoteId, @seriesId, 'pending_create')
+		db.prepare(`INSERT INTO events (id, calendar_id, title, all_day, start, end, location, notes, time_zone, remote_id, series_id, sync_state)
+    VALUES (@id, @calendarId, @title, @allDay, @start, @end, @location, @notes, @timeZone, @remoteId, @seriesId, 'pending_create')
     ON CONFLICT(id) DO NOTHING`);
 	const dropDays = db.prepare(`DELETE FROM events WHERE calendar_id = ? AND series_id = ?
     AND sync_state IN ('pending_create', 'pending_delete') AND remote_id NOT IN (SELECT value FROM json_each(?))`);
@@ -437,6 +447,7 @@ export function overlayOutbox(db: DB) {
 					end: d.end,
 					location: c.location ?? null,
 					notes: c.notes ?? null,
+					timeZone: c.allDay ? null : (c.repeat.timeZone ?? null),
 				});
 				updateDay.run({
 					calendarId: r.calendar_id,
@@ -461,6 +472,7 @@ export function overlayOutbox(db: DB) {
 				end: c.end,
 				location: c.location ?? null,
 				notes: c.notes ?? null,
+				timeZone: c.allDay ? null : (c.timeZone ?? null),
 			});
 		}
 		const f = c as unknown as FutureChange;
@@ -476,6 +488,7 @@ export function overlayOutbox(db: DB) {
 				location: f.location ?? null,
 				hasNotes: 'notes' in f ? 1 : 0,
 				notes: f.notes ?? null,
+				timeZone: f.timeZone ?? null,
 				calendarId: r.calendar_id,
 				remoteId: r.remote_id,
 			});
@@ -502,6 +515,7 @@ export function overlayOutbox(db: DB) {
 					end: d.end,
 					location: day.location,
 					notes: day.notes ?? null,
+					timeZone: day.time_zone ?? null,
 				});
 			for (const d of days)
 				updateDay.run({
@@ -524,6 +538,7 @@ export function overlayOutbox(db: DB) {
 			location: c.location ?? null,
 			hasNotes: 'notes' in c ? 1 : 0,
 			notes: c.notes ?? null,
+			timeZone: c.timeZone ?? null,
 			calendarId: r.calendar_id,
 			remoteId: r.remote_id,
 		});
@@ -671,9 +686,9 @@ export function outboxStatus(
 				return {
 					id: r.id,
 					// Only these are sent if the wall's version is kept; the rest stays as iCloud has it.
-					changed: Object.keys(changes).filter((k) => !['repeat', 'future', 'only'].includes(k)) as Exclude<
+					changed: Object.keys(changes).filter((k) => !['repeat', 'timeZone', 'future', 'only'].includes(k)) as Exclude<
 						keyof Details,
-						'repeat'
+						'repeat' | 'timeZone'
 					>[],
 					mine: { ...before, ...changes },
 					theirs: r.theirs ? (JSON.parse(r.theirs) as Details) : null,

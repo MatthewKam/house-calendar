@@ -46,6 +46,7 @@ describe('expandCalendarData', () => {
 			end: '2026-10-06T14:00:00.000Z',
 			location: null,
 			notes: null,
+			timeZone: 'America/New_York',
 		});
 	});
 

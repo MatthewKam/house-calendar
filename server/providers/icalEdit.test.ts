@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentDetails, deleteOccurrence, editEvent } from './icalEdit.ts';
+import { currentDetails, deleteOccurrence, editEvent, newEvent } from './icalEdit.ts';
 import { expandCalendarData } from './ical.ts';
 
 const NY = [
@@ -177,5 +177,53 @@ describe('editing iCloud events', () => {
 			new Date('2026-10-08T00:00:00Z'),
 		)[0];
 		expect(Date.parse(first.end) - Date.parse(first.start)).toBe(5_400_000);
+	});
+});
+
+describe('time zones', () => {
+	const five = {
+		title: 'Party',
+		allDay: false,
+		start: '2026-12-02T01:00:00.000Z',
+		end: '2026-12-02T02:00:00.000Z',
+		location: null,
+	};
+	const read = (ics: string) => expandCalendarData(ics, HREF, '', new Date('2026-01-01'), new Date('2027-12-31'))[0];
+	const later = { allDay: false, start: '2026-12-03T03:00:00.000Z', end: '2026-12-03T04:00:00.000Z' };
+
+	it("keeps a new one-off in its time zone, with the zone's definition", () => {
+		const out = newEvent('1', { ...five, timeZone: 'America/Los_Angeles' });
+		expect(out).toContain('DTSTART;TZID=America/Los_Angeles:20261201T170000');
+		expect(out).toContain('BEGIN:VTIMEZONE');
+		expect(read(out)).toMatchObject({ start: five.start, end: five.end, timeZone: 'America/Los_Angeles' });
+	});
+
+	it('stays in UTC without one, and has none all day', () => {
+		expect(newEvent('1', five)).toContain('DTSTART:20261202T010000Z');
+		const day = { ...five, allDay: true, start: '2026-12-02', end: '2026-12-03', timeZone: 'America/Los_Angeles' };
+		expect(newEvent('1', day)).not.toContain('TZID');
+	});
+
+	it('keeps the zone an event has when its times change', () => {
+		const out = editEvent(ONE_OFF, HREF, HREF, later);
+		expect(out).toContain('DTSTART;TZID=America/New_York:20261202T220000');
+		expect(read(out)).toMatchObject({ start: later.start, end: later.end });
+		const day = editEvent(WEEKLY, HREF, OCT_13, {
+			allDay: false,
+			start: '2026-10-13T22:00:00.000Z',
+			end: '2026-10-13T23:00:00.000Z',
+		});
+		expect(day).toContain('DTSTART;TZID=America/New_York:20261013T180000');
+	});
+
+	it('gives an event another zone, adding its definition once', () => {
+		const gmt = newEvent('1', five);
+		const once = editEvent(gmt, HREF, HREF, { ...later, timeZone: 'America/Denver' });
+		const twice = editEvent(once, HREF, HREF, { ...later, timeZone: 'America/Denver' });
+		expect(twice).toContain('DTSTART;TZID=America/Denver:20261202T200000');
+		expect(twice.match(/BEGIN:VTIMEZONE/g)).toHaveLength(1);
+		expect(read(twice)).toMatchObject({ start: later.start, timeZone: 'America/Denver' });
+		const moved = editEvent(ONE_OFF, HREF, HREF, { ...later, timeZone: 'America/Denver' });
+		expect(read(moved)).toMatchObject({ start: later.start, timeZone: 'America/Denver' });
 	});
 });

@@ -1,4 +1,5 @@
 import { FREQS, weekday, type Freq, type Repeat } from '../../../../shared/repeat.ts';
+import { deviceZone } from '../../lib/dates';
 import { Chip } from '../ui/Chip';
 import DateInput from '../ui/DateInput';
 import { Input, Select } from '../ui/Field';
@@ -60,15 +61,15 @@ export function repeatProblem(d: RepeatDraft, day: string) {
 	return null;
 }
 
-/** It as it's sent with the event, by this device's clock. */
-export function toRepeat(d: RepeatDraft, day: string): Repeat {
+/** It as it's sent with the event, by this device's clock or the event's own. */
+export function toRepeat(d: RepeatDraft, day: string, timeZone = deviceZone()): Repeat {
 	const days = [...new Set([weekday(day), ...d.days])].sort();
 	return {
 		freq: d.freq,
 		every: everyOf(d),
 		...(d.freq === 'weekly' && days.length > 1 ? { days } : {}),
 		...(d.until ? { until: d.until } : {}),
-		timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+		timeZone,
 	};
 }
 

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { addDays, dayKey, fromDayKey, hhmm, timeLabel, toInstant, longDate } from '../../lib/dates';
+import { addDays, dayKey, deviceZone, fromDayKey, timeLabel, longDate } from '../../lib/dates';
 import { UNASSIGNED } from '../../lib/color';
 import {
 	useCalendars,
@@ -29,6 +29,8 @@ import { Segmented } from '../ui/Segmented';
 import s from './styles/EventDialog.module.css';
 import DateInput, { TimeInput } from '../ui/DateInput';
 import { CalendarPick, useNewEventCalendar } from './CalendarPick';
+import ZonePick from './ZonePick';
+import { clockIn, instantIn } from '../../lib/timeZones';
 import Sheet from '../ui/Sheet';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import { InfoButton } from '../ui/InfoButton';
@@ -318,7 +320,13 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 	const setSpecial = useSetSpecial();
 	// Form starts from the event being edited, or a one-hour slot on the tapped day.
 	// The parent remounts this dialog (via key) for each open, so initial state is enough.
-	const firstDate = event ? (event.allDay ? event.start : dayKey(new Date(event.start))) : day;
+	// Its times are on its own clock; a repeating one's on this device's, as moving it is by the day opened.
+	const firstZone = (!event?.repeats && !event?.allDay && event?.timeZone) || deviceZone();
+	const [zone, setZone] = useState(firstZone);
+	const instant = (d: string, t: string) => instantIn(d, t, zone);
+	const was =
+		event && !event.allDay ? { start: clockIn(event.start, firstZone), end: clockIn(event.end, firstZone) } : null;
+	const firstDate = event ? (was ? was.start.day : event.start) : day;
 	const [title, setTitle] = useState(event?.title ?? '');
 	const [memberIds, setMemberIds] = useState<string[]>(
 		event ? event.memberIds : newSpecial ? [] : members.slice(0, 1).map((m) => m.id),
@@ -328,7 +336,7 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 	// The day it ends: for an all-day event the last day it's on (stored exclusive, shown inclusive), for a
 	// timed one the day of its end time. Several days apart for something that spans them.
 	const [lastDate, setLastDate] = useState(
-		event ? (event.allDay ? dayKey(addDays(fromDayKey(event.end), -1)) : dayKey(new Date(event.end))) : firstDate,
+		event ? (was ? was.end.day : dayKey(addDays(fromDayKey(event.end), -1))) : firstDate,
 	);
 	/** A new start day carries the end along with it, so the event keeps its length. */
 	const setDate = (next: string) => {
@@ -337,8 +345,8 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 		setDateOnly(next);
 		setLastDate(dayKey(addDays(fromDayKey(lastDate), moved)));
 	};
-	const [startTime, setStartTime] = useState(event && !event.allDay ? hhmm(event.start) : '09:00');
-	const [endTime, setEndTime] = useState(event && !event.allDay ? hhmm(event.end) : '10:00');
+	const [startTime, setStartTime] = useState(was?.start.time ?? '09:00');
+	const [endTime, setEndTime] = useState(was?.end.time ?? '10:00');
 	const [location, setLocation] = useState(event?.location ?? '');
 	const [notes, setNotes] = useState(event?.notes ?? '');
 	const [keepPhoto, setKeepPhoto] = useState(true);
@@ -370,7 +378,7 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 	const alertOver =
 		!(event?.repeats && !repeatChanged) &&
 		!newRepeats &&
-		(allDay ? date < dayKey(new Date()) : !!startTime && Date.parse(toInstant(date, startTime)) <= Date.now());
+		(allDay ? date < dayKey(new Date()) : !!startTime && Date.parse(instant(date, startTime)) <= Date.now());
 	// A new event's reminders, saved with it.
 	const [reminders, setReminders] = useState<NonNullable<EventInput['reminders']>>([]);
 	const [specialInfo, setSpecialInfo] = useState(false);
@@ -383,7 +391,7 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 		? 'Add a title'
 		: allDay && lastDate < date
 			? 'It ends before it starts'
-			: !allDay && toInstant(lastDate, endTime) <= toInstant(date, startTime)
+			: !allDay && instant(lastDate, endTime) <= instant(date, startTime)
 				? 'It ends before it starts'
 				: null;
 	const repeatWrong = newRepeats && (!event || repeatChanged) && repeatProblem(repeat, date);
@@ -403,13 +411,19 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 		if (!event && alertNow !== null && !alertOver) where.alert = alertNow;
 		if (event && alertPick !== undefined && alertNow !== savedAlert)
 			setEventAlert.mutate({ id: event.id, key: event.planKey, minutes: alertNow });
-		if (event ? repeatChanged : newRepeats) where.repeat = repeat && toRepeat(repeat, date);
+		if (event ? repeatChanged : newRepeats) where.repeat = repeat && toRepeat(repeat, date, zone);
 		if (!event && reminders.length) where.reminders = reminders;
 		if (event && special !== event.special) setSpecial.mutate({ id: event.id, special });
 		// Notes (an iCloud or Google event's go there too), only when changed; the flyer, when taken off.
 		const nextNotes = notes.trim() || null;
 		if (!event || nextNotes !== (event.notes ?? null)) where.notes = nextNotes;
 		if (!keepPhoto) where.photoId = null;
+		const newTimes =
+			!event ||
+			event.allDay ||
+			Date.parse(instant(date, startTime)) !== Date.parse(event.start) ||
+			Date.parse(instant(lastDate, endTime)) !== Date.parse(event.end) ||
+			zone !== firstZone;
 		const input: EventInput = allDay
 			? {
 					title: t,
@@ -424,9 +438,11 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 					title: t,
 					memberIds,
 					allDay,
-					start: toInstant(date, startTime),
-					end: toInstant(lastDate, endTime),
+					start: instant(date, startTime),
+					end: instant(lastDate, endTime),
 					location: place,
+					// Sent with new times. A repeating one keeps its own.
+					...(newTimes ? { timeZone: event?.repeats ? (event.timeZone ?? zone) : zone } : {}),
 					...where,
 				};
 		if (repeating) setAskScope(input);
@@ -502,6 +518,14 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 						)}
 					</div>
 
+					{!allDay && !event?.repeats && (
+						<ZonePick
+							value={zone}
+							onChange={setZone}
+							start={date && startTime ? instant(date, startTime) : undefined}
+						/>
+					)}
+
 					{problem && title && <div className={s.problem}>{problem}</div>}
 
 					{canRepeat && <RepeatPick value={repeat} onChange={setRepeat} day={date} />}
@@ -521,7 +545,7 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 					) : (
 						<NewEventReminders
 							day={date}
-							start={allDay || !startTime ? undefined : toInstant(date, startTime)}
+							start={allDay || !startTime ? undefined : instant(date, startTime)}
 							repeats={newRepeats}
 							onChange={setReminders}
 						/>

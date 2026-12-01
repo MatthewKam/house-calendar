@@ -104,6 +104,8 @@ export const PhoneEvent = z.strictObject({
 	end: z.union([instant, day]),
 	location: z.string().max(1000).nullable(),
 	notes: z.string().max(20_000).nullable(),
+	/** Timed: the time zone it's kept in (newer app builds). */
+	timeZone: z.string().max(64).nullable().optional(),
 });
 /** A calendar on the phone the person chose to share. */
 export const PhoneCalendar = z.strictObject({

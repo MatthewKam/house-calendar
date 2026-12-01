@@ -171,6 +171,7 @@ export async function forecast(place: Place, fetchImpl: typeof fetch = fetch): P
 		rainChance: Math.round(w.daily.precipitation_probability_max[0] ?? 0),
 		cloudCover: Math.round(w.daily.cloud_cover_mean[0] ?? 0),
 		wind,
+		timeZone: w.timezone,
 		// No hours (the forecast came without them): judged by the day's high and low instead.
 		wear: wearFor(
 			out.length

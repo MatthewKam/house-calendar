@@ -29,6 +29,10 @@ export function realZone(timeZone: string) {
 	}
 }
 
+/** A time zone worth keeping: a real one, and not UTC (which says nothing of where it is). */
+export const knownZone = (timeZone: string | null | undefined) =>
+	timeZone && !/^(Etc\/)?(UTC|GMT|UCT|Zulu|Universal)$/i.test(timeZone) && realZone(timeZone) ? timeZone : null;
+
 /** Why an event can't repeat like that; null when it can. */
 export function repeatProblem(r: Repeat, e: Times) {
 	if (!realZone(r.timeZone)) return 'Unknown time zone';

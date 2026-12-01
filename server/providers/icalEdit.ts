@@ -1,7 +1,7 @@
 import ICAL from 'ical.js';
 import type { Repeat } from '../../shared/repeat.ts';
 import { expandCalendarData } from './ical.ts';
-import { icalZone, rrule, zonedTime } from './repeat.ts';
+import { icalZone, knownZone, rrule, zonedTime } from './repeat.ts';
 
 // Changes to one CalDAV resource (a VCALENDAR) for edits made on the wall. A repeating event is
 // changed one day at a time: that day gets its own copy of the event (an override with a
@@ -16,6 +16,8 @@ export interface Details {
 	location: string | null;
 	/** Its notes (DESCRIPTION). Left out: not being changed. */
 	notes?: string | null;
+	/** Timed: the time zone it's kept in. In a change: the one its new times are in (left out: the one it has). */
+	timeZone?: string | null;
 	/** A new event's only: how it repeats. */
 	repeat?: Repeat;
 }
@@ -93,6 +95,24 @@ function overrideFor(root: ICAL.Component, master: ICAL.Component, vevents: ICAL
 	return copy;
 }
 
+/**
+ * The clock an event's new times are written on: the zone asked for, or the one it has. The zone's
+ * definition is added to the resource if it isn't there. Null: UTC.
+ */
+function clockFor(root: ICAL.Component, target: ICAL.Component, asked: string | null | undefined, start: string) {
+	const tzid = knownZone(asked) ?? (target.getFirstProperty('dtstart')?.getParameter('tzid') as string | undefined);
+	if (!tzid) return null;
+	const there = root.getAllSubcomponents('vtimezone').find((z) => z.getFirstPropertyValue('tzid') === tzid);
+	if (there) {
+		const zone = new ICAL.Timezone(there);
+		return { tzid, time: (iso: string) => ICAL.Time.fromJSDate(new Date(iso), true).convertToZone(zone) };
+	}
+	if (!knownZone(tzid)) return null;
+	const made = icalZone(tzid, new Date(start).getUTCFullYear())!;
+	root.addSubcomponent(made.component);
+	return { tzid, time: (iso: string) => zonedTime(iso, tzid, made.zone) };
+}
+
 /** Returns the resource with the occurrence's details changed. */
 export function editEvent(ics: string, href: string, remoteId: string, changes: Partial<Details>): string {
 	const { root, vevents, master } = load(ics);
@@ -109,10 +129,12 @@ export function editEvent(ics: string, href: string, remoteId: string, changes: 
 		const allDay =
 			changes.allDay ??
 			Boolean(target.getFirstPropertyValue('dtstart') && (target.getFirstPropertyValue('dtstart') as ICAL.Time).isDate);
-		const time = (v: string) => (allDay ? ICAL.Time.fromDateString(v) : ICAL.Time.fromJSDate(new Date(v), true));
+		const clock = allDay ? null : clockFor(root, target, changes.timeZone, changes.start);
+		const time = (v: string) =>
+			allDay ? ICAL.Time.fromDateString(v) : clock ? clock.time(v) : ICAL.Time.fromJSDate(new Date(v), true);
 		for (const name of ['dtstart', 'dtend', 'duration']) target.removeAllProperties(name);
-		target.addProperty(timeProp('dtstart', time(changes.start)));
-		target.addProperty(timeProp('dtend', time(changes.end)));
+		target.addProperty(timeProp('dtstart', time(changes.start), clock?.tzid));
+		target.addProperty(timeProp('dtend', time(changes.end), clock?.tzid));
 	}
 	if (changes.location !== undefined) {
 		// Apple's map pin goes with the old address.
@@ -205,16 +227,17 @@ export function newEvent(uid: string, d: Details): string {
 	ev.updatePropertyWithValue('uid', uid);
 	ev.updatePropertyWithValue('dtstamp', ICAL.Time.fromJSDate(new Date(), true));
 	ev.updatePropertyWithValue('summary', d.title);
-	// One that repeats keeps to its own clock, so it doesn't move when the clocks change.
-	const zoned = d.repeat && !d.allDay ? icalZone(d.repeat.timeZone, new Date(d.start).getUTCFullYear()) : null;
+	// On its own clock, not UTC: calendars say which, and one that repeats doesn't move when the clocks change.
+	const zoneName = d.allDay ? null : (d.repeat?.timeZone ?? knownZone(d.timeZone));
+	const zoned = zoneName ? icalZone(zoneName, new Date(d.start).getUTCFullYear()) : null;
 	if (zoned) root.addSubcomponent(zoned.component);
 	const time = (v: string) =>
 		d.allDay
 			? ICAL.Time.fromDateString(v)
 			: zoned
-				? zonedTime(v, d.repeat!.timeZone, zoned.zone)
+				? zonedTime(v, zoneName!, zoned.zone)
 				: ICAL.Time.fromJSDate(new Date(v), true);
-	const tzid = zoned && d.repeat!.timeZone;
+	const tzid = zoned && zoneName;
 	ev.addProperty(timeProp('dtstart', time(d.start), tzid));
 	ev.addProperty(timeProp('dtend', time(d.end), tzid));
 	if (d.repeat) ev.addPropertyWithValue('rrule', ICAL.Recur.fromString(rrule(d.repeat, d)));

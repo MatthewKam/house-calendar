@@ -3,7 +3,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { NEEDS_INTERNET, useOnline } from '../../lib/useOnline';
 import { api, SprigError } from '../../lib/api';
 import { textOn, UNASSIGNED } from '../../lib/color';
-import { addDays, dayKey, fromDayKey, hhmm, toInstant } from '../../lib/dates';
+import ZonePick from '../calendar/ZonePick';
+import { instantIn } from '../../lib/timeZones';
+import { addDays, dayKey, deviceZone, fromDayKey, hhmm, toInstant } from '../../lib/dates';
 import { isDay } from '../../lib/lists';
 import { flyerTask, flyerType, switchFlyer, type FlyerType } from '../../lib/flyerType';
 import { flyerImage, uploadFlyer } from '../../lib/photos';
@@ -12,7 +14,7 @@ import { alreadyRead, keepRead } from '../../lib/readOnce';
 import { useStop } from '../../lib/useStop';
 import { isApp } from '../../lib/native';
 import { canListen, endedText, listen, listensByItself, type Listening } from '../../lib/speech';
-import { useAuthStatus, useLists } from '../../lib/queries';
+import { useAuthStatus, useHomeZone, useLists } from '../../lib/queries';
 import { HOUSEHOLD, TIMES, type TaskKind } from '../../lib/tasks';
 import { Chip } from '../ui/Chip';
 import { Segmented } from '../ui/Segmented';
@@ -48,6 +50,8 @@ interface Card {
 	/** A flyer's: who it was for as an event, while it's switched to something else. */
 	eventWho?: string[];
 	location: string | null;
+	/** Event: the time zone its times are in. */
+	zone: string;
 	/** Event: other details, from the flyer or what was said. */
 	notes: string;
 }
@@ -71,6 +75,7 @@ function toCard(p: Proposal, id: number): Card {
 		endTime: '',
 		who: [] as string[],
 		location: null,
+		zone: deviceZone(),
 		notes: '',
 	};
 	if (p.kind === 'item') {
@@ -157,13 +162,14 @@ async function addCard(
 		if (!c.time) {
 			await api.addEvent({ title, memberIds: c.who, allDay: true, start: c.day, end: nextDay(endDay), ...extra });
 		} else {
-			const start = toInstant(c.day, c.time);
-			const end = c.endTime ? toInstant(endDay, c.endTime) : '';
+			const start = instantIn(c.day, c.time, c.zone);
+			const end = c.endTime ? instantIn(endDay, c.endTime, c.zone) : '';
 			await api.addEvent({
 				title,
 				memberIds: c.who,
 				allDay: false,
 				start,
+				timeZone: c.zone,
 				...extra,
 				end: end > start ? end : new Date(Date.parse(start) + 3_600_000).toISOString(),
 			});
@@ -390,6 +396,9 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 		setCards((cs) => cs?.map((c) => (c.id === id ? { ...c, ...patch } : c)) ?? null);
 	// Where its events go: the same calendar the event form uses.
 	const target = useNewEventCalendar();
+	// Its time zone shows only when it might not be this device's: it's somewhere, or we're away from home.
+	const homeZone = useHomeZone(!!cards?.some((c) => c.kind === 'event'));
+	const away = !!homeZone && homeZone !== deviceZone();
 	const ready = (cards ?? []).filter((c) => !needs(c));
 
 	async function addAll() {
@@ -660,6 +669,13 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 									)}
 									{c.kind === 'item' && !c.day && <span className={s.note}>No day: just on the list</span>}
 								</div>
+								{c.kind === 'event' && c.time && (c.location || away) && (
+									<ZonePick
+										value={c.zone}
+										onChange={(zone) => set(c.id, { zone })}
+										start={c.day ? instantIn(c.day, c.time, c.zone) : undefined}
+									/>
+								)}
 								{c.kind === 'todo' && c.type === 'daily' && (
 									<>
 										<div className={s.who} role="group" aria-label="Days">

@@ -42,6 +42,7 @@ const detailsOf = (e: RemoteEvent): Details => ({
 	end: e.end,
 	location: e.location ?? null,
 	notes: e.notes ?? null,
+	timeZone: e.timeZone ?? null,
 });
 
 /**
@@ -97,8 +98,15 @@ export function editsForPhone(db: DB, phone: string, events: RemoteEvent[], now 
 				continue;
 			}
 			const changes = JSON.parse(r.changes) as Partial<Details>;
+			// Only its time zone changed (same() passes those over): it has it if it says so.
+			const was = JSON.parse(r.before) as Details | null;
+			const moved =
+				changes.start !== undefined &&
+				(!was || was.start !== changes.start || was.end !== changes.end || was.allDay !== changes.allDay);
 			const has =
-				theirs && (Object.keys(changes) as (keyof Details)[]).every((k) => same(k, theirs, changes as Details));
+				theirs &&
+				(!changes.timeZone || moved || theirs.timeZone === changes.timeZone) &&
+				(Object.keys(changes) as (keyof Details)[]).every((k) => same(k, theirs, changes as Details));
 			if (has) done.run(r.id);
 			else if (changedThere(r, theirs) || (isFuture(r) && ruleChangedThere(db, r))) markConflict(db, r.id, theirs);
 			else hand(r);

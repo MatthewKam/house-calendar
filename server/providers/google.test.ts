@@ -60,6 +60,7 @@ describe('Google events', () => {
 			end: '2026-10-12T17:00:00.000Z',
 			location: '1 Pool Rd, Town',
 			notes: 'Bring goggles',
+			timeZone: null,
 		});
 		expect(
 			toRemoteEvent({

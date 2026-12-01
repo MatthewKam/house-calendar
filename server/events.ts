@@ -41,7 +41,7 @@ import {
 	restoreWallRepeat,
 	setWallRepeatPeople,
 } from './wallRepeats.ts';
-import { repeatProblem } from './providers/repeat.ts';
+import { knownZone, realZone, repeatProblem } from './providers/repeat.ts';
 import { changeEventRule, readEventRule, RuleError } from './rules.ts';
 import { PHONE_WAITING, queuePhoneRule, readPhoneRule, ruleWaiting } from './phoneRules.ts';
 import { setEventAlert } from './eventAlerts.ts';
@@ -58,6 +58,7 @@ interface EventRow {
 	title: string;
 	remote_id: string | null;
 	series_id: string | null;
+	time_zone: string | null;
 	all_day: number;
 	start: string;
 	end: string;
@@ -166,6 +167,7 @@ const toEvent = (r: EventRow): CalEvent => ({
 	start: r.start,
 	end: r.end,
 	syncState: r.sync_state,
+	timeZone: r.time_zone,
 	location: r.location,
 	// One day of a repeating event. (Each of a phone's has a '#'; newer ones say which repeat.)
 	repeats: !!r.remote_id?.includes('#') && r.once !== 1,
@@ -183,6 +185,7 @@ const toEvent = (r: EventRow): CalEvent => ({
 const asBusy = (r: EventRow): CalEvent => ({
 	...toEvent(r),
 	title: 'Busy',
+	timeZone: null,
 	location: null,
 	notes: null,
 	photoUrl: null,
@@ -214,7 +217,10 @@ function dedupe(rows: EventRow[], access?: Map<EventRow, Access>): EventRow[] {
 }
 
 /** An event's own fields, as a new one has them once filled in, or an edit merged with what it had. */
-type EventFields = Omit<EventInput, 'calendarId' | 'visibility' | 'special' | 'reminders' | 'alert' | 'repeat'>;
+type EventFields = Omit<
+	EventInput,
+	'calendarId' | 'visibility' | 'special' | 'reminders' | 'alert' | 'repeat' | 'timeZone'
+>;
 
 function validateTimes(ev: Pick<EventFields, 'allDay' | 'start' | 'end'>): string | null {
 	if (ev.allDay) {
@@ -294,6 +300,8 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 		if (err) return reply.code(400).send({ error: err });
 		if (!allMembersExist(db, ev.memberIds)) return reply.code(400).send({ error: 'Unknown member' });
 		if (!knownPhoto(ev.photoId)) return reply.code(400).send({ error: 'Unknown photo' });
+		if (ev.timeZone && !realZone(ev.timeZone)) return reply.code(400).send({ error: 'Unknown time zone' });
+		const timeZone = ev.allDay ? null : knownZone(ev.timeZone);
 		if (ev.repeat) {
 			if (!canRepeat(db, ev.calendarId ?? 'local'))
 				return reply.code(400).send({ error: "Events in that calendar can't repeat from here yet" });
@@ -329,6 +337,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				end: ev.end,
 				location: ev.location?.trim() || null,
 				notes: ev.notes?.trim() || null,
+				...(timeZone ? { timeZone } : {}),
 				...(ev.repeat ? { repeat: ev.repeat } : {}),
 			});
 			// Who it's for, who sees it, special and the flyer are kept on this display, like any iCloud event's.
@@ -367,7 +376,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				return;
 			}
 			db.prepare(
-				`INSERT INTO events (id, calendar_id, title, all_day, start, end, location, notes, photo_id) VALUES (?, 'local', ?, ?, ?, ?, ?, ?, ?)`,
+				`INSERT INTO events (id, calendar_id, title, all_day, start, end, location, notes, photo_id, time_zone) VALUES (?, 'local', ?, ?, ?, ?, ?, ?, ?, ?)`,
 			).run(
 				id,
 				ev.title.trim(),
@@ -377,6 +386,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				ev.location?.trim() || null,
 				ev.notes?.trim() || null,
 				ev.photoId ?? null,
+				timeZone,
 			);
 			setMembers(id, ev.memberIds);
 			if (req.body.visibility) setVisibility(db, id, req.body.visibility);
@@ -420,7 +430,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 		end: x.end,
 		location: x.location?.trim() || null,
 	});
-	const rowDetails = (r: EventRow) => details({ ...r, allDay: r.all_day === 1 });
+	const rowDetails = (r: EventRow) => ({ ...details({ ...r, allDay: r.all_day === 1 }), timeZone: r.time_zone });
 
 	const RULE_ELSEWHERE = "How it repeats can't be changed here. Change it in its own calendar.";
 	const isPhone = (calendarId: string) =>
@@ -479,7 +489,10 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 			if (err) return reply.code(400).send({ error: err });
 			if (!allMembersExist(db, ev.memberIds)) return reply.code(400).send({ error: 'Unknown member' });
 			if (!knownPhoto(ev.photoId)) return reply.code(400).send({ error: 'Unknown photo' });
-			const next = details(ev);
+			if (req.body.timeZone && !realZone(req.body.timeZone))
+				return reply.code(400).send({ error: 'Unknown time zone' });
+			const timeZone = ev.allDay ? null : knownZone(req.body.timeZone);
+			const next = { ...details(ev), ...(timeZone ? { timeZone } : {}) };
 			// Notes are the opened event's own (not its copies'): changed only when they're being set.
 			const notesChange = req.body.notes === undefined ? {} : { notes: ev.notes ?? null };
 			// A calendar that can't take changes (a phone on an older build, a shared one): only who it's for and the flyer.
@@ -533,7 +546,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				const at = !phone && writable(row.calendar_id) ? ruleStore(row) : null;
 				if (!at && !phone) return reply.code(409).send({ error: RULE_ELSEWHERE });
 				const { title, allDay, start, end, location } = next;
-				const day = { title, allDay, start, end, location, notes: ev.notes ?? null };
+				const day = { title, allDay, start, end, location, notes: ev.notes ?? null, timeZone };
 				const changes = diff({ ...rowDetails(row), notes: row.notes }, day);
 				const changed = Object.keys(changes).length > 0;
 				let done: { id: string; rest: boolean };
@@ -590,8 +603,18 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 				if (r.calendar_id === 'local') {
 					db.prepare(
 						`UPDATE events SET title = ?, all_day = ?, start = ?, end = ?, location = ?,
+                    time_zone = CASE WHEN ? THEN NULL ELSE COALESCE(?, time_zone) END,
                     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`,
-					).run(next.title, next.allDay ? 1 : 0, next.start, next.end, next.location, r.id);
+					).run(
+						next.title,
+						next.allDay ? 1 : 0,
+						next.start,
+						next.end,
+						next.location,
+						next.allDay ? 1 : 0,
+						timeZone,
+						r.id,
+					);
 					// Notes and the flyer belong to the one opened, not its copies.
 					if (r.id === row.id)
 						db.prepare('UPDATE events SET notes = ?, photo_id = ? WHERE id = ?').run(

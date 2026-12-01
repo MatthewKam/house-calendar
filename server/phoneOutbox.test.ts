@@ -71,6 +71,26 @@ function setup() {
 }
 
 describe('changes made in Sprig to a phone calendar', () => {
+	it('hand over a time zone, even when only that changed', async () => {
+		const { call, phoneSends, results, idOf, undoPasses, outbox } = setup();
+		const timeZone = 'America/Los_Angeles';
+		await phoneSends();
+		const { start, end } = swim();
+		const res = await call('PATCH', `/api/events/${idOf('swim')}`, { start, end, timeZone });
+		expect(res.body).toMatchObject({ timeZone });
+		undoPasses();
+		const [edit] = await phoneSends();
+		expect(edit.changes).toMatchObject({ timeZone });
+		expect(Date.parse(edit.changes.start as string)).toBe(Date.parse(start));
+		await results([{ id: edit.id, version: edit.version, saved: true }]);
+		expect(outbox()).toEqual([]);
+		// Saved, with the answer lost: the phone has it, so there's nothing more to do.
+		await call('PATCH', `/api/events/${idOf('swim')}`, { start, end, timeZone: 'America/Denver' });
+		undoPasses();
+		expect(await phoneSends([swim({ timeZone: 'America/Denver' })])).toEqual([]);
+		expect(outbox()).toEqual([]);
+	});
+
 	it('stay read-only when the phone can’t save them (an older build)', async () => {
 		const { call, idOf } = setup();
 		await call('PUT', '/api/phone-calendars/p1?member=matt', sent([swim()], true));
