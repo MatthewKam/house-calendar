@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { api, problemText, type RecipeImage } from '../../lib/api';
 import { useRecipeActions, useRecipeReading } from '../../lib/queries';
 import { fromBase64, pasted, toJpeg } from '../../lib/recipes';
@@ -47,6 +47,7 @@ type Step =
 export default function AddRecipe({
 	dropped,
 	onBack,
+	unfinished,
 	onClose,
 	onAdded,
 }: {
@@ -54,6 +55,8 @@ export default function AddRecipe({
 	dropped?: File[] | null;
 	/** From Snap it: back to its photo, to pick flyer instead or retake it. */
 	onBack?: () => void;
+	/** Kept true while there's something to lose: a draft, one being read, or words pasted. */
+	unfinished?: RefObject<boolean>;
 	onClose: () => void;
 	onAdded: (r: Recipe) => void;
 }) {
@@ -64,6 +67,13 @@ export default function AddRecipe({
 	const [step, setStep] = useState<Step>({ kind: 'source' });
 	const [paste, setPaste] = useState('');
 	const [problem, setProblem] = useState<string | null>(null);
+	useEffect(() => {
+		if (!unfinished) return;
+		unfinished.current = step.kind !== 'source' || !!paste.trim();
+		return () => {
+			unfinished.current = false;
+		};
+	}, [unfinished, step, paste]);
 	const tooLong = paste.trim().length > MAX_PASTE;
 	const pick = useRef<HTMLInputElement>(null);
 
