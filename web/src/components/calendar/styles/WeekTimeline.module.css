@@ -195,6 +195,7 @@
 	white-space: nowrap;
 	background:
 		var(--stripe) left / 0.3rem 100% no-repeat,
+		var(--item-texture, none) repeat,
 		var(--tint);
 }
 /* ‹ it began before this week, › it goes on past it. */
@@ -303,6 +304,7 @@
 	box-shadow: 0 0 0 1px var(--surface);
 	background:
 		var(--stripe) left / 0.3rem 100% no-repeat,
+		var(--item-texture, none) repeat,
 		var(--tint);
 }
 .event:active {

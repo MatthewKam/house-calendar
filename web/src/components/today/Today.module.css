@@ -302,7 +302,7 @@ details > summary.cardHead {
 	border-radius: var(--radius);
 	border: 1px solid var(--c);
 	border-left: 0.35rem solid var(--c);
-	background: var(--surface);
+	background: var(--surface) var(--item-texture, none) repeat;
 	min-height: 3.2rem;
 	box-shadow: var(--shadow-sm);
 }
