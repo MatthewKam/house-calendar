@@ -415,7 +415,7 @@
 /* Add: the list's color once there's something to add, gray until then. Its text is dark on a light color. */
 /* Add: the app's accent on every list (not the list's colour). */
 .add button {
-	background: var(--accent);
+	background: var(--accent) var(--button-texture, none) repeat;
 	color: var(--on-accent);
 	font-weight: var(--weight-semibold);
 	padding: 0 var(--space-5);

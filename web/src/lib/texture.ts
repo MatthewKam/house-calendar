@@ -35,7 +35,7 @@ function load() {
 /** Puts it on the page: the shell (App.module.css) and the lists' items wear these. */
 function apply(id: string) {
 	const root = document.documentElement.style;
-	for (const name of ['--page-texture', '--item-texture']) {
+	for (const name of ['--page-texture', '--item-texture', '--button-texture']) {
 		if (id) root.setProperty(name, textureUrl(id));
 		else root.removeProperty(name);
 	}
@@ -45,13 +45,15 @@ function apply(id: string) {
  * Puts this device's texture on the page as the app opens. The wall passes the household's (undefined
  * until it's known): it wears that, and keeps it for next time.
  */
-export function useTexture(household?: unknown) {
+export function useTexture(kid: boolean, household?: unknown) {
 	useEffect(() => {
+		// Kid mode, its pop-ups too, stays plain.
+		if (kid) return apply('');
 		if (household === undefined) return apply(load());
 		const id = textureOf(household);
 		keep(id);
 		apply(id);
-	}, [household]);
+	}, [kid, household]);
 }
 
 function keep(id: string) {
