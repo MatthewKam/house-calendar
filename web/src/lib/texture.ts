@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 /**
- * The texture: a grain over the page and over the rows inside cards (list items, tasks, jars, special days) (public/textures/, see-through, so it
+ * The texture: a grain over the page and over the rows inside cards (list items, tasks, jars, special days) and events (public/textures/, see-through, so it
  * works on any color, light or dark). Picked in Settings, Look and feel, and kept on the device, like the
  * accent (the wall wears the account holder's: the `texture` setting). Cards and bars stay plain, and so does kid mode.
  */

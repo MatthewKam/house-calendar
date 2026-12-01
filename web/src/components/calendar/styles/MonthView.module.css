@@ -93,11 +93,13 @@
 	white-space: nowrap;
 	background:
 		var(--stripe) left / 0.25rem 100% no-repeat,
+		var(--item-texture, none) repeat,
 		var(--tint);
 }
 .allday {
 	background:
 		var(--stripe) left / 0.25rem 100% no-repeat,
+		var(--item-texture, none) repeat,
 		var(--tint35);
 	font-weight: 600;
 }
