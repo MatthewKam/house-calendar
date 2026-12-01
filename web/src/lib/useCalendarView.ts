@@ -1,14 +1,34 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { addDays, addMonths, dayKey, fromDayKey, monthGridDays, startOfWeek } from './dates';
 import { useSetSetting, useSettings } from './queries';
 import { COMPACT_CALENDAR, useMediaQuery } from './useMediaQuery';
 
 export type View = 'month' | 'week';
 
+const KEPT = 'sprig:calendar-at';
+/** Where this tab's calendar was before a refresh; null when that was on another day, or there's none. */
+export function keptPlace(today: string, kept = read()): { cursor: string; main: string } | null {
+	try {
+		const at = JSON.parse(kept ?? 'null') as { on: string; cursor: string; main: string } | null;
+		const day = (x: unknown) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+		return at && at.on === today && day(at.cursor) && day(at.main) ? { cursor: at.cursor, main: at.main } : null;
+	} catch {
+		return null;
+	}
+}
+function read() {
+	try {
+		return sessionStorage.getItem(KEPT);
+	} catch {
+		return null;
+	}
+}
+
 /**
  * The calendar on screen: Month or Week (saved with the display's settings, so a refresh reopens it),
  * any day inside it (the cursor), its days, the day open in the side panel, the day in the middle of the
  * week below 1040px (its days side by side), and moving between them.
+ * A refresh stays on the same days (until the day's over).
  * At midnight it moves to the new day if the old one was on screen.
  */
 export function useCalendarView(today: string) {
@@ -16,12 +36,13 @@ export function useCalendarView(today: string) {
 	const setSetting = useSetSetting();
 	const view: View = settings.data?.view === 'month' ? 'month' : 'week';
 	// Any day inside the month or week on screen.
-	const [cursor, setCursor] = useState(() => new Date());
+	const [kept] = useState(() => keptPlace(today));
+	const [cursor, setCursor] = useState(() => (kept ? fromDayKey(kept.cursor) : new Date()));
 	// The day shown in the side panel; null when it's closed.
 	const [selected, setSelected] = useState<string | null>(null);
-	// Below 1040px the week shows a day in the middle with the days either side; it opens on today.
+	// Below 1040px the week shows a day in the middle with the days either side; it opens on today (or where it was).
 	const compact = useMediaQuery(COMPACT_CALENDAR);
-	const [main, setMain] = useState(today);
+	const [main, setMain] = useState(kept?.main ?? today);
 	// When Today was last tapped: the week brings the time now to its middle.
 	const [todayAt, setTodayAt] = useState(0);
 	const days = useMemo(
@@ -38,6 +59,14 @@ export function useCalendarView(today: string) {
 		if (selected === shownToday) setSelected(today);
 		if (main === shownToday) setMain(today);
 	}
+	const at = dayKey(cursor);
+	useEffect(() => {
+		try {
+			sessionStorage.setItem(KEPT, JSON.stringify({ on: today, cursor: at, main }));
+		} catch {
+			// No storage: a refresh goes to today.
+		}
+	}, [today, at, main]);
 	// The middle day, kept inside the week on screen (today if it's there, else the week's first day).
 	const has = (key: string) => days.some((d) => dayKey(d) === key);
 	const mainDay = view === 'week' && !has(main) ? (has(today) ? today : dayKey(days[0])) : main;

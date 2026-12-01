@@ -81,6 +81,29 @@ export function useAlertActions() {
 	};
 }
 
+/** A new event as it's shown until it's saved: every part of one, as the pages count on them. */
+export const shownNew = (input: EventInput): CalEvent => ({
+	id: newId('event'),
+	calendarId: input.calendarId ?? 'local',
+	memberIds: input.memberIds ?? [],
+	title: input.title,
+	allDay: input.allDay,
+	start: input.start,
+	end: input.end,
+	syncState: input.calendarId && input.calendarId !== 'local' ? 'pending_create' : 'synced',
+	timeZone: input.timeZone ?? null,
+	location: input.location ?? null,
+	repeats: !!input.repeat,
+	repeat: input.repeat ?? null,
+	visibility: input.visibility ?? 'everyone',
+	special: !!input.special,
+	notes: input.notes ?? null,
+	photoUrl: null,
+	// Its list has its ids once it's saved.
+	checklist: [],
+	planKey: '',
+});
+
 export function useSaveEvent() {
 	const qc = useQueryClient();
 	return useMutation({
@@ -89,11 +112,11 @@ export function useSaveEvent() {
 		onMutate: ({ id, input }) => {
 			const {
 				scope: _scope,
-				calendarId,
+				calendarId: _calendarId,
 				reminders: _reminders,
 				checklist: _checklist,
 				alert: _alert,
-				repeat,
+				repeat: _repeat,
 				...details
 			} = input;
 			return showNow(qc, [
@@ -111,21 +134,7 @@ export function useSaveEvent() {
 											}
 										: e,
 								)
-							: [
-									...list,
-									{
-										...details,
-										id: newId('event'),
-										calendarId: calendarId ?? 'local',
-										location: details.location ?? null,
-										visibility: details.visibility ?? 'everyone',
-										syncState: calendarId && calendarId !== 'local' ? 'pending_create' : 'synced',
-										repeats: !!repeat,
-										repeat: repeat ?? null,
-										// Its list has its ids once it's saved.
-										checklist: [],
-									},
-								],
+							: [...list, shownNew(input)],
 				},
 			]);
 		},

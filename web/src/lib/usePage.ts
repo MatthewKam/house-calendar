@@ -2,7 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import type { Page } from '../components/nav/NavBar';
 import { PHONE } from './useMediaQuery';
 
-/** Pages that live in the address after "#"; the calendar is the plain address. */
+/** Pages, each in the address after "#" (#calendar too, so a phone's refresh stays on it); the plain address is the calendar. */
 const PAGES: Page[] = ['calendar', 'today', 'tasks', 'rewards', 'lists', 'photos', 'recipes', 'settings'];
 
 /**
@@ -43,8 +43,7 @@ const read = (): Page => {
 	const hash = hashParts()[0] as Page;
 	return PAGES.includes(hash) ? hash : 'calendar';
 };
-const address = (page: Page) =>
-	window.location.pathname + window.location.search + (page === 'calendar' ? '' : `#${page}`);
+const address = (page: Page) => `${window.location.pathname}${window.location.search}#${page}`;
 const changed = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
 
 // Back at the start of the links (see go): the nav bar's page takes that step's place.
