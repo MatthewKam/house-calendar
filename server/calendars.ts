@@ -45,7 +45,7 @@ export interface CalendarOptions {
 
 interface CalendarRow {
 	id: string;
-	provider: 'icloud' | 'google';
+	provider: SyncedCalendar['provider'];
 	name: string;
 	color: string | null;
 	member_id: string | null;

@@ -5,6 +5,7 @@ import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
 import type { DB } from './db.ts';
 import { registerMembers } from './members.ts';
+import { registerCalendarApps, type CalendarApps } from './calendarApps.ts';
 import { registerCalendars, type CalendarOptions, type SyncedEdits } from './calendars.ts';
 import { registerPhoneCalendars } from './phoneCalendars.ts';
 import { registerTasks } from './tasks.ts';
@@ -105,6 +106,8 @@ export function buildApp(
 		onServerError?: (err: Error, where: { method: string; route?: string }) => void;
 		/** Told of each change that went through, by route, for the usage log (usage.ts). */
 		onUsage?: (metric: string) => void;
+		/** Other apps' calendars (calendarApps.ts); without it, they're off. */
+		calendarApps?: () => CalendarApps;
 		/** What the household's plan allows (plans.ts); without it, no plan's limits. */
 		plan?: HouseholdPlan;
 		/** Told what each call to Claude took (aiLog.ts). */
@@ -136,6 +139,7 @@ export function buildApp(
 
 	// ---- Synced calendars, sync status and calendar accounts (calendars.ts) --
 	registerCalendars(app, db, opts);
+	if (opts.calendarApps) registerCalendarApps(app, db, opts.calendarApps, opts.plan?.apps);
 	registerPhoneCalendars(app, db);
 
 	registerTasks(app, db);

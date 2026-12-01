@@ -17,6 +17,8 @@ export interface HouseholdPlan {
 	bytes(): number | null;
 	/** The textures it can pick (null: all). */
 	textures(): readonly string[] | null;
+	/** Apps it can have synced into its calendar. */
+	apps(): number | null;
 }
 
 export function plans(
@@ -59,6 +61,7 @@ export function plans(
 				},
 				bytes: () => limits()?.bytes ?? null,
 				textures: () => limits()?.textures ?? null,
+				apps: () => limits()?.apps ?? null,
 			};
 		},
 	};

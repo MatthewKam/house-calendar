@@ -8,6 +8,7 @@ import s from './styles/Plan.module.css';
 const WHAT: [title: string, of: (p: Plan) => string][] = [
 	['AI requests a month', (p) => String(PLANS[p].aiUses)],
 	['Photo space', (p) => sizeText(PLANS[p].bytes)],
+	['Apps on the calendar', (p) => String(PLANS[p].apps)],
 	['Textures', (p) => (PLANS[p].textures ? 'Canvas' : 'All five')],
 ];
 

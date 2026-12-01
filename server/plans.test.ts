@@ -11,7 +11,13 @@ let dir: string;
 beforeEach(() => (dir = mkdtempSync(join(tmpdir(), 'plans-'))));
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-const off: HouseholdPlan = { now: () => null, ai: () => null, bytes: () => null, textures: () => null };
+const off: HouseholdPlan = {
+	now: () => null,
+	ai: () => null,
+	bytes: () => null,
+	textures: () => null,
+	apps: () => null,
+};
 const FREE = { plan: 'free', why: null, subscription: null } as const;
 const CALLS: [string, object][] = [
 	['/api/capture', { text: 'Milk', timeZone: 'UTC' }],
@@ -39,10 +45,12 @@ describe('plans', () => {
 		expect(make(true).ai()).toEqual({ used: 3, limit: 5 });
 		expect(make(true).bytes()).toBe(PLANS.free.bytes);
 		expect(make(true).textures()).toEqual(['canvas']);
+		expect([make(false).apps(), make(true).apps()]).toEqual([null, 5]);
 		accounts.prepare(`UPDATE households SET premium_given_at = 'x'`).run();
 		expect(make(true).ai()).toEqual({ used: 3, limit: 25 });
 		expect(make(true).bytes()).toBe(PLANS.premium.bytes);
 		expect(make(true).textures()).toBe(null);
+		expect(make(true).apps()).toBe(15);
 	});
 });
 

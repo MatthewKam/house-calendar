@@ -16,7 +16,7 @@ const MONTHS_AHEAD = 13;
 /** How syncing is going (shared/calendars.ts). */
 export type { SyncStatus };
 
-function syncWindow(now = new Date()) {
+export function syncWindow(now = new Date()) {
 	return {
 		from: new Date(now.getFullYear(), now.getMonth() - MONTHS_BACK, 1),
 		to: new Date(now.getFullYear(), now.getMonth() + MONTHS_AHEAD, 1),
@@ -259,8 +259,10 @@ export function createSync(
 		status,
 		start(logger: Log) {
 			log = logger;
-			void run();
+			const first = run();
 			timer = setInterval(run, intervalMs);
+			// Resolves once it's synced (or failed to: `status` says).
+			return first;
 		},
 		/** Whether edits made on the wall can be sent to this calendar service. */
 		canWrite: !!writer,
