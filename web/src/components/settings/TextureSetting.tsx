@@ -23,6 +23,7 @@ function Swatches({ value, onPick }: { value: string; onPick: (id: string) => vo
 					role="radio"
 					aria-checked={id === value}
 					className={s.swatch}
+					data-texture={id}
 					onClick={() => onPick(id)}
 				>
 					<span className={s.dot} aria-hidden="true" style={{ '--t': textureUrl(id) } as CSSProperties} />

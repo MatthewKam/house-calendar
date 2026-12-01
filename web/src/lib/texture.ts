@@ -11,6 +11,7 @@ export const TEXTURES = [
 	['paper', 'fine speckle, like paper'],
 	['paper-soft', 'a fainter paper'],
 	['stone', 'scratchy speckle, like stone'],
+	['marble', 'big soft veins, like marble'],
 ] as const;
 
 /** A texture's name as people see it: "Canvas soft", or None. */
