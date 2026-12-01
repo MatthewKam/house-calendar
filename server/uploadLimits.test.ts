@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { inTurn } from './video.ts';
+import { buildApp } from './app.ts';
 import { household } from './testing.ts';
 import { usedText } from '../shared/uploads.ts';
 import type { Disk } from './uploadLimits.ts';
@@ -151,5 +152,39 @@ describe('videos', () => {
 		await inTurn(async () => {});
 		expect((await u.video()).status).toBe(201);
 		await inTurn(async () => {});
+	});
+});
+
+describe('a day', () => {
+	it('takes so many pictures and videos, deleted ones too, and starts afresh a day later', async () => {
+		const u = uploader({ uploadLimits: { perDay: { picture: 3, video: 1 } } });
+		const p = (await u.photo()).body;
+		const recipe = (await u.recipe(1)).body;
+		// Two more would be one too many: neither is added.
+		expect((await u.addTo(recipe.id, 2)).status).toBe(429);
+		expect((await u.addTo(recipe.id, 1)).status).toBe(200);
+		await u.call('DELETE', `/api/photos/${p.id}`);
+		for (const res of [await u.photo(), await u.photo('&flyer=true'), await u.recipe(1), await u.addTo(recipe.id, 1)]) {
+			expect(res.status).toBe(429);
+			expect(res.body.error).toMatch(/pictures for one day \(3 at most\)/);
+		}
+		// Videos have a count of their own, and a recipe without pictures isn't one.
+		expect((await u.video()).status).toBe(201);
+		await inTurn(async () => {});
+		expect((await u.video()).body.error).toMatch(/videos for one day/);
+		expect((await u.recipe(0)).status).toBe(201);
+		// A server that's started again still knows.
+		const again = buildApp(u.db, { photosDir: dir, uploadLimits: { perDay: { picture: 3, video: 1 } } });
+		const send = () =>
+			again.inject({
+				method: 'POST',
+				url: '/api/photos?width=10&height=10',
+				headers: { 'content-type': 'image/jpeg' },
+				payload: JPEG,
+			});
+		expect((await send()).statusCode).toBe(429);
+		u.db.prepare('UPDATE uploads SET at = ?').run(new Date(Date.now() - 86_400_001).toISOString());
+		expect((await send()).statusCode).toBe(201);
+		expect(u.db.prepare('SELECT COUNT(*) AS n FROM uploads').get()).toEqual({ n: 1 });
 	});
 });

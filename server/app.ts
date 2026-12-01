@@ -138,7 +138,7 @@ export function buildApp(
 	registerWeather(app, db, opts.weatherFetch);
 	registerDaily(app, db, opts.dailyFetch);
 	// How much may be uploaded, the album's and recipes' together (uploadLimits.ts).
-	const uploads = uploadLimits({ dir: opts.photosDir, limits: opts.uploadLimits, disk: opts.disk });
+	const uploads = uploadLimits(db, { dir: opts.photosDir, limits: opts.uploadLimits, disk: opts.disk });
 	if (opts.photosDir) registerUploads(app, uploads);
 	if (opts.photosDir) registerPhotos(app, db, opts.photosDir, uploads);
 	registerReminders(app, db, opts.remindersToken, opts.onRemindersChanged);

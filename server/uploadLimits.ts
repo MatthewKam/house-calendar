@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { readdirSync, statfsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import type { DB } from './db.ts';
 import { VIDEO_BYTES, VIDEOS_WAITING, type UploadsUsed } from '../shared/uploads.ts';
 
 // How much may be uploaded: photos, videos and recipe pictures. Every household shares the server's one
@@ -15,6 +16,8 @@ export const UPLOAD_LIMITS = {
 	videoBytes: VIDEO_BYTES,
 	/** A household's videos on their way or waiting to be converted, at most. */
 	videosWaiting: VIDEOS_WAITING,
+	/** Added by a household in a day (24 hours): photos and recipe pictures, and videos. */
+	perDay: { picture: 300, video: 20 },
 };
 export type UploadLimits = typeof UPLOAD_LIMITS;
 
@@ -65,13 +68,32 @@ function storedIn(dir: string): number {
 }
 
 /** What a household may upload. Without `disk`, the disk isn't checked. */
-export function uploadLimits(opts: { dir?: string; limits?: Partial<UploadLimits>; disk?: Disk }) {
+export function uploadLimits(db: DB, opts: { dir?: string; limits?: Partial<UploadLimits>; disk?: Disk }) {
 	const limits = { ...UPLOAD_LIMITS, ...opts.limits };
 	// Counted once, then kept up as files come; counted again after any go (or a video's converted).
 	let known: number | null = null;
 	const used = () => (known ??= opts.dir ? storedIn(opts.dir) : 0);
+	const dayAgo = () => new Date(Date.now() - 86_400_000).toISOString();
 	return {
 		limits,
+		/** Why this many more can't be added today, or null when they can. */
+		enough(kind: 'picture' | 'video', more = 1): Refused | null {
+			const { n } = db.prepare('SELECT COUNT(*) AS n FROM uploads WHERE kind = ? AND at > ?').get(kind, dayAgo()) as {
+				n: number;
+			};
+			if (n + more <= limits.perDay[kind]) return null;
+			return {
+				status: 429,
+				error: `That's a lot of ${kind === 'video' ? 'videos' : 'pictures'} for one day (${limits.perDay[kind]} at most). Add the rest tomorrow.`,
+			};
+		},
+		/** This many were added (those from before the last day are forgotten). */
+		count(kind: 'picture' | 'video', how = 1) {
+			db.prepare('DELETE FROM uploads WHERE at <= ?').run(dayAgo());
+			const add = db.prepare('INSERT INTO uploads (kind, at) VALUES (?, ?)');
+			const at = new Date().toISOString();
+			for (let i = 0; i < how; i++) add.run(kind, at);
+		},
 		used,
 		/** This many more bytes are stored. */
 		added(bytes: number) {

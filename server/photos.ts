@@ -178,11 +178,12 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 				req.query.takenAt && !Number.isNaN(Date.parse(req.query.takenAt))
 					? new Date(req.query.takenAt).toISOString()
 					: null;
-			const refused = uploads.noRoom(body.length);
+			const refused = uploads.enough('picture') ?? uploads.noRoom(body.length);
 			if (refused) return reply.code(refused.status).send({ error: refused.error });
 			const id = randomUUID();
 			writeFileSync(file(id), body);
 			uploads.added(body.length);
+			uploads.count('picture');
 			// New photos go into the screen saver unless the upload says otherwise.
 			const flyer = req.query.flyer === true;
 			db.prepare(
@@ -215,7 +216,7 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 				return reply.code(429).send({
 					error: `${uploads.limits.videosWaiting} videos are still being converted. Try this one again when they're done.`,
 				});
-			const refused = uploads.noRoom(size, 'video');
+			const refused = uploads.enough('video') ?? uploads.noRoom(size, 'video');
 			if (refused) return reply.code(refused.status).send({ error: refused.error });
 			const letGo = uploads.hold(size);
 			coming++;
@@ -253,6 +254,7 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 			db.prepare(
 				`INSERT INTO photos (id, width, height, taken_at, member_id, in_slideshow, kind, ready) VALUES (?, 1, 1, ?, ?, ?, 'video', 0)`,
 			).run(id, takenAt, memberId ?? null, req.query.inSlideshow === false ? 0 : 1);
+			uploads.count('video');
 			convertLater(id);
 			reply.code(201);
 			return toPhoto(get(id)!);

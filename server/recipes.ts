@@ -412,7 +412,9 @@ export function registerRecipes(
 			const { recipe, images: pictures, cover } = req.body;
 			if (pictures.length && !dir)
 				return reply.code(503).send({ error: 'Pictures need a photos folder on the server' });
-			const refused = pictures.length ? uploads.noRoom(bytesOf(pictures)) : null;
+			const refused = pictures.length
+				? (uploads.enough('picture', pictures.length) ?? uploads.noRoom(bytesOf(pictures)))
+				: null;
 			if (refused) return reply.code(refused.status).send({ error: refused.error });
 			const id = randomUUID();
 			const ids = pictures.map(() => randomUUID());
@@ -420,6 +422,7 @@ export function registerRecipes(
 			if (pictures.length) mkdirSync(dir!, { recursive: true });
 			pictures.forEach((p, i) => writeFileSync(file(ids[i]), Buffer.from(p.data, 'base64')));
 			uploads.added(bytesOf(pictures));
+			uploads.count('picture', pictures.length);
 			db.transaction(() => {
 				db.prepare('INSERT INTO recipes (id, data, cover_id) VALUES (?, ?, ?)').run(
 					id,
@@ -463,7 +466,7 @@ export function registerRecipes(
 		async (req, reply) => {
 			if (!get(req.params.id)) return reply.code(404).send({ error: 'Recipe not found' });
 			if (!dir) return reply.code(503).send({ error: 'Pictures need a photos folder on the server' });
-			const refused = uploads.noRoom(bytesOf(req.body.images));
+			const refused = uploads.enough('picture', req.body.images.length) ?? uploads.noRoom(bytesOf(req.body.images));
 			if (refused) return reply.code(refused.status).send({ error: refused.error });
 			mkdirSync(dir, { recursive: true });
 			const next = (
@@ -480,6 +483,7 @@ export function registerRecipes(
 				add.run(imageId, req.params.id, next + i, req.body.step);
 			});
 			uploads.added(bytesOf(req.body.images));
+			uploads.count('picture', req.body.images.length);
 			return toRecipe(get(req.params.id)!);
 		},
 	);
