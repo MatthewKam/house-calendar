@@ -386,18 +386,18 @@ export function useEventAlerts(enabled = true) {
 	return useQuery({ queryKey: keys.eventAlerts, queryFn: api.eventAlerts, enabled });
 }
 
-/** Sets your alert on an event, every time it repeats; null: none. */
+/** One change to your alerts on an event, every time it repeats: a null `was` adds one, null `minutes` takes it off. */
 export function useSetEventAlert() {
 	const qc = useQueryClient();
 	return useMutation({
-		mutationFn: ({ id, minutes }: { id: string; key: string; minutes: number | null }) =>
-			api.setEventAlert(id, minutes),
-		onMutate: ({ key, minutes }) =>
+		mutationFn: ({ id, was, minutes }: { id: string; key: string; was: number | null; minutes: number | null }) =>
+			api.setEventAlert(id, { was, minutes }),
+		onMutate: ({ key, was, minutes }) =>
 			showNow(qc, [
 				{
 					key: keys.eventAlerts,
 					apply: (list: EventAlert[]) => [
-						...list.filter((a) => a.key !== key),
+						...list.filter((a) => a.key !== key || (a.minutes !== was && a.minutes !== minutes)),
 						...(minutes === null ? [] : [{ key, minutes }]),
 					],
 				},

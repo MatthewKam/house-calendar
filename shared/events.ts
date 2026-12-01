@@ -5,7 +5,7 @@
 
 import { z } from 'zod';
 import { Visibility } from './calendars.ts';
-import { AlertMinutes } from './eventAlerts.ts';
+import { AlertMinutes, MOST_ALERTS } from './eventAlerts.ts';
 import { Repeat } from './repeat.ts';
 import { ReminderInput } from './remindBefore.ts';
 
@@ -79,7 +79,8 @@ export const EventInput = z.strictObject({
 		.optional(),
 	/** The grown-up's own reminders on it (specialReminders.ts). */
 	reminders: z.array(ReminderInput).max(20).optional(),
-	/** And their alert on it, minutes before (eventAlerts.ts). */
+	/** And their alerts on it, minutes before (eventAlerts.ts); `alert` is how older apps send their one. */
+	alerts: z.array(AlertMinutes).max(MOST_ALERTS).optional(),
 	alert: AlertMinutes.optional(),
 	/** How it repeats; left out, it's just the once. */
 	repeat: Repeat.optional(),

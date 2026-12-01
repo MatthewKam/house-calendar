@@ -1285,6 +1285,18 @@ const migrations: Migration[] = [
 				sent.run({ was: r.id, now: id });
 			});
 	},
+	// Several alerts on an event, each grown-up.
+	`
+  CREATE TABLE event_alerts_new (
+    member_id TEXT NOT NULL,
+    key       TEXT NOT NULL,
+    minutes   INTEGER NOT NULL,
+    PRIMARY KEY (member_id, key, minutes)
+  );
+  INSERT INTO event_alerts_new SELECT member_id, key, minutes FROM event_alerts;
+  DROP TABLE event_alerts;
+  ALTER TABLE event_alerts_new RENAME TO event_alerts;
+  `,
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */

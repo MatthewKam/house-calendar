@@ -71,7 +71,7 @@ import type {
 	RecipeDraft,
 	RecipeFields,
 } from './types';
-import type { EventAlert } from '../../../shared/eventAlerts.ts';
+import type { EventAlert, EventAlertInput } from '../../../shared/eventAlerts.ts';
 import type { SpecialReminder, SpecialReminderNew } from '../../../shared/specialReminders.ts';
 import type { PackedAway, ToPackEvent } from '../../../shared/events.ts';
 import type { PackList, PackListInput, PackListPatch } from '../../../shared/packLists.ts';
@@ -689,7 +689,7 @@ export const api = {
 
 	/** Your alerts on events (server/eventAlerts.ts). */
 	eventAlerts: () => call<EventAlert[]>('GET', '/api/event-alerts'),
-	setEventAlert: (id: string, minutes: number | null) => call<void>('PUT', `/api/events/${id}/alert`, { minutes }),
+	setEventAlert: (id: string, change: EventAlertInput) => call<void>('PUT', `/api/events/${id}/alert`, change),
 	/** Your reminders on special days (server/specialReminders.ts). */
 	specialReminders: () => call<SpecialReminder[]>('GET', '/api/special-reminders'),
 	addSpecialReminder: (r: SpecialReminderNew) => call<{ id: string }>('POST', '/api/special-reminders', r),
