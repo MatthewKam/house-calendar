@@ -1,6 +1,12 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { afterStart, stillAhead } from '../shared/specialReminders.ts';
+import { openDb } from './db.ts';
+import { copySeries, moveSeries } from './handover.ts';
 import { sendDue, type Alert, type Pusher } from './push.ts';
+import { addReminder } from './specialReminders.ts';
 import { household } from './testing.ts';
 
 // Reminders on events: at a time, with the pack list, for another grown-up.
@@ -318,5 +324,145 @@ describe('a time that was picked', () => {
 		expect(afterStart(null, on, '17:00')).toBe(false);
 		expect(afterStart(dayBefore, on, '19:00')).toBe(false);
 		expect(afterStart(null, { day: on.day }, '23:00')).toBe(false);
+	});
+});
+
+describe('a reminder of one thing on the list', () => {
+	const at = (time: string, days = 1) => ({ before: { amount: days, unit: 'day' }, time });
+
+	it('comes at its own time, with the others due then in one alert, and only they are on Today', async () => {
+		const { as, event, list, remind, send, sent } = await setUp();
+		const ev = await event();
+		const [belt, gi, snack, mat] = await list(ev.id, ['Belt', 'Gi', 'Snack', 'Mat']);
+		for (const x of [belt, gi]) await remind('ann', ev.planKey, { ...at('19:00'), itemId: x.id });
+		await remind('ann', ev.planKey, { ...at('19:00'), itemId: mat.id });
+		await remind('ann', ev.planKey, { before: { amount: 2, unit: 'hour' }, time: null, itemId: snack.id });
+		await as('ann', 'PUT', `/api/events/${ev.id}/checklist/${mat.id}`, { done: true });
+		await send(THURSDAY);
+		await send('2026-11-20T03:01:30Z');
+		expect(sent.map(([, a]) => a.body)).toEqual(['Belt, Gi · Tomorrow · Friday, November 20, 5:30 PM']);
+		vi.setSystemTime(new Date(THURSDAY));
+		const today = (await as('ann', 'GET', '/api/events/to-pack?timeZone=America/Los_Angeles')).body;
+		expect(today[0].due).toEqual([belt.id, gi.id, mat.id]);
+		expect(today[0].checklist).toHaveLength(4);
+		await send('2026-11-20T23:30:30Z');
+		expect(sent.map(([, a]) => a.body)[1]).toMatch(/^Snack · In 2 hours/);
+	});
+
+	it('goes with the thing, and is only of a thing on that list', async () => {
+		const { as, event, list, remind } = await setUp();
+		const ev = await event();
+		const other = await event({ title: 'Swim' });
+		const [belt] = await list(ev.id, ['Belt']);
+		expect((await remind('ann', other.planKey, { itemId: belt.id })).status).toBe(400);
+		expect((await remind('ann', 'date:2026-12-12', { pack: false, itemId: belt.id })).status).toBe(400);
+		await remind('ann', ev.planKey, { itemId: belt.id });
+		expect((await as('ann', 'GET', '/api/special-reminders')).body).toMatchObject([{ itemId: belt.id }]);
+		await as('ann', 'DELETE', `/api/events/${ev.id}/checklist/${belt.id}`);
+		expect((await as('ann', 'GET', '/api/special-reminders')).body).toEqual([]);
+	});
+
+	it('is saved with a new event, for whoever it is for', async () => {
+		const { as, event, send, sent } = await setUp();
+		const ev = (await event({
+			checklist: [
+				{ title: 'Gift', remind: [at('19:00')] },
+				{ title: 'Card', remind: [{ ...at('19:00'), forId: 'bob' }] },
+				{ title: 'Shoes' },
+			],
+		})) as unknown as { checklist: { id: string }[] };
+		expect(ev.checklist).toHaveLength(3);
+		await send(THURSDAY);
+		expect(sent.map(([to, a]) => [to, a.body.split(' · ')[0]])).toEqual([
+			['ann', 'Gift'],
+			['bob', 'Card'],
+		]);
+		expect(
+			(
+				await as('ann', 'POST', '/api/events', {
+					title: 'x',
+					allDay: true,
+					start: '2026-12-01',
+					end: '2026-12-02',
+					checklist: [{ title: 'Gift', remind: [{ before: { amount: 2, unit: 'hour' } }] }],
+				})
+			).status,
+		).toBe(400);
+	});
+
+	it("set by an older app for the whole list, is each thing's", async () => {
+		const { as, event, list, remind, send, sent } = await setUp();
+		const ev = await event();
+		const items = await list(ev.id, ['Belt', 'Gi']);
+		await remind('ann', ev.planKey);
+		const all = (await as('ann', 'GET', '/api/special-reminders')).body as { itemId: string }[];
+		expect(all.map((x) => x.itemId).sort()).toEqual(items.map((x) => x.id).sort());
+		await send(THURSDAY);
+		expect(sent).toHaveLength(1);
+	});
+
+	it('moves and is copied with its thing', async () => {
+		const { db, event, list, remind } = await setUp();
+		const ev = await event();
+		const [belt] = await list(ev.id, ['Belt']);
+		await remind('ann', ev.planKey, { itemId: belt.id });
+		copySeries(db, 'local', ev.id, 'half');
+		const of = (key: string) =>
+			db
+				.prepare(
+					`SELECT c.title, c.series_key AS series FROM special_reminders r LEFT JOIN event_checklist c ON c.id = r.item_id WHERE r.key = ?`,
+				)
+				.all(`series:local:${key}`);
+		expect(of('half')).toEqual([{ title: 'Belt', series: 'half' }]);
+		expect(of(ev.id)).toEqual([{ title: 'Belt', series: ev.id }]);
+		// To one with a list of its own: its Belt.
+		db.prepare(`INSERT INTO event_checklist VALUES ('b2', 'local', 'new', 'belt', NULL, 0)`).run();
+		moveSeries(db, 'local', 'local', [[ev.id, 'new']]);
+		expect(of('new')).toEqual([{ title: 'belt', series: 'new' }]);
+	});
+
+	it('can be saved in a database whose reminders had no notes', () => {
+		const dir = mkdtempSync(join(tmpdir(), 'sprig-db-'));
+		try {
+			const file = join(dir, 'calendar.db');
+			const old = openDb(file, 86);
+			old.exec('ALTER TABLE special_reminders DROP COLUMN note');
+			old.close();
+			const db = openDb(file);
+			addReminder(db, null, 'date:2026-12-12', 'x', { before: null, note: 'Cake' });
+			expect(db.prepare('SELECT note FROM special_reminders').pluck().get()).toBe('Cake');
+			db.close();
+		} finally {
+			rmSync(dir, { recursive: true });
+		}
+	});
+
+	it("was the whole list's before the upgrade: each thing has it, sent where it was", () => {
+		const dir = mkdtempSync(join(tmpdir(), 'sprig-db-'));
+		try {
+			const file = join(dir, 'calendar.db');
+			const old = openDb(file, 86);
+			old.exec(`
+				INSERT INTO event_checklist VALUES ('i1', 'local', 'e', 'Belt', NULL, 0), ('i2', 'local', 'e', 'Gi', NULL, 1);
+				INSERT INTO special_reminders (id, key, name, amount, unit, time, pack) VALUES
+					('r1', 'series:local:e', 'JJ', 1, 'day', '19:00', 1), ('r2', 'series:local:bare', 'Swim', 1, 'day', NULL, 1),
+					('r3', 'date:2026-12-12', 'x', 1, 'day', NULL, 0);
+				INSERT INTO push_devices (id, endpoint, subscription, time_zone) VALUES ('d', 'e', '{}', 'UTC');
+				INSERT INTO push_sent (device_id, key) VALUES ('d', 'special:r1:2026-11-21');
+			`);
+			old.close();
+			const db = openDb(file);
+			expect(db.prepare('SELECT COUNT(*) FROM push_sent').pluck().get()).toBe(2);
+			const rows = db.prepare('SELECT id, item_id, time FROM special_reminders ORDER BY key, item_id').all();
+			expect(rows).toEqual([
+				{ id: 'r3', item_id: null, time: null },
+				{ id: 'r2', item_id: null, time: null },
+				{ id: 'r1', item_id: 'i1', time: '19:00' },
+				{ id: expect.any(String), item_id: 'i2', time: '19:00' },
+			]);
+			db.close();
+		} finally {
+			rmSync(dir, { recursive: true });
+		}
 	});
 });

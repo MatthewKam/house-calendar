@@ -142,8 +142,19 @@
 .box .input:disabled {
 	background-color: var(--surface);
 }
-/* An event's: a time to add, and while adding it, Cancel and Add time. */
-.addTime,
+/* A thing's clock, opened under it (Reminders): its times, when, and Cancel and Set alert. */
+.clock {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+	padding: var(--space-4);
+	margin-bottom: var(--space-3);
+	border-radius: var(--radius);
+	background: var(--bg);
+}
+.clock .reminders li {
+	background: var(--surface);
+}
 .formActions {
 	display: flex;
 	gap: var(--space-3);

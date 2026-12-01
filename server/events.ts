@@ -315,9 +315,10 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 			const viewer = req.raw.viewer;
 			if (viewer && (viewer.role !== 'guardian' || !viewer.memberId)) return [];
 			packEvents(db);
-			return toPack(db, viewer?.memberId ?? null, timeZone, new Date()).map(({ id, later }) => ({
+			return toPack(db, viewer?.memberId ?? null, timeZone, new Date()).map(({ id, later, due }) => ({
 				...getEvent(id),
 				later,
+				due,
 			}));
 		},
 	);
@@ -363,18 +364,24 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 		// what's kept about it moves along: phoneOutbox.ts).
 		const reminders = ev.reminders ?? [];
 		const viewer = req.raw.viewer;
-		if ((reminders.length || ev.alert !== undefined) && viewer && viewer.role !== 'guardian')
+		const remindOf = (ev.checklist ?? []).flatMap((x) => x.remind ?? []);
+		const alerts = ev.alerts ?? (ev.alert === undefined ? [] : [ev.alert]);
+		if ((reminders.length || remindOf.length || alerts.length) && viewer && viewer.role !== 'guardian')
 			return reply.code(403).send({ error: 'Reminders and alerts are for grown-ups' });
-		for (const r of reminders) {
+		for (const r of [...reminders, ...remindOf]) {
 			const problem = reminderProblem(r, !ev.allDay) ?? forProblem(viewer, r.forId, newEventSees(db, ev));
 			if (problem) return reply.code(400).send({ error: problem });
 		}
 		// Its list too, kept the same way.
 		const remind = (id: string) => {
-			addChecklist(db, id, ev.checklist ?? []);
+			const added = addChecklist(db, id, ev.checklist ?? []);
 			const key = getEvent(id)?.planKey;
+			if (key)
+				for (const { id: itemId, item } of added)
+					for (const r of item.remind ?? [])
+						addReminder(db, viewer?.memberId ?? null, key, ev.title.trim(), { ...r, itemId, pack: true });
 			if (key) for (const r of reminders) addReminder(db, viewer?.memberId ?? null, key, ev.title.trim(), r);
-			if (ev.alert !== undefined) setEventAlert(db, viewer?.memberId ?? null, id, ev.alert);
+			for (const minutes of alerts) setEventAlert(db, viewer?.memberId ?? null, id, { was: null, minutes });
 		};
 		if (req.body.calendarId && req.body.calendarId !== 'local') {
 			const cal = db

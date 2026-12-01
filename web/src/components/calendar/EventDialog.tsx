@@ -17,11 +17,11 @@ import { Button, IconButton } from '../ui/Button';
 import TravelInfo from './TravelInfo';
 import type { EventList } from './EventChecklist';
 import { useEventList } from './useEventList';
-import { EventReminders, NewEventReminders, type NewReminders } from './Reminders';
+import { EventReminders, NewEventReminders, type NewReminder } from './Reminders';
 import EventForecast from './EventForecast';
 import AlertPick from './AlertPick';
 import RepeatPick, { fromRepeat, sameRepeat, repeatProblem, toRepeat, type RepeatDraft } from './RepeatPick';
-import { wholeDays } from '../../../../shared/eventAlerts.ts';
+import { alertChanges, wholeDays } from '../../../../shared/eventAlerts.ts';
 import AddressInput from './AddressInput';
 import { PickChip } from '../ui/NameChip';
 import { feel } from '../../lib/haptics';
@@ -140,28 +140,25 @@ function SeenPicker({ value, onChange }: { value: Visibility; onChange: (v: Visi
 	);
 }
 
-/** Over the alerts, in the summary and the form. */
-const AlertsHead = () => (
-	<div>
-		<h3 className={s.sectionTitle}>Alerts</h3>
-		<p className={s.sectionHint}>These alerts remind you about the event</p>
-	</div>
-);
-
-/** Your alert on a synced event's summary: saved as it's picked. */
-function EventAlertPick({ event }: { event: CalEvent }) {
+/** Your alerts on a synced event's summary: each saved as it's picked, or typed and left. */
+function EventAlerts({ event }: { event: CalEvent }) {
 	const access = usePlansAccess();
 	const saved = useEventAlerts(access.reminders).data;
 	const set = useSetEventAlert();
+	// Not saved: back to what there is.
+	const [failed, setFailed] = useState(0);
 	if (!access.reminders || event.busy || !saved) return null;
 	const over =
 		!event.repeats && (event.allDay ? event.start < dayKey(new Date()) : Date.parse(event.start) <= Date.now());
 	return (
 		<>
-			<AlertsHead />
 			<AlertPick
-				value={saved.find((a) => a.key === event.planKey)?.minutes ?? null}
-				onChange={(minutes) => set.mutate({ id: event.id, key: event.planKey, minutes })}
+				key={failed}
+				first={saved.filter((a) => a.key === event.planKey).map((a) => a.minutes)}
+				onSettle={(from, to) => {
+					for (const change of alertChanges(from, to))
+						set.mutate({ id: event.id, key: event.planKey, ...change }, { onError: () => setFailed((n) => n + 1) });
+				}}
 				allDay={event.allDay}
 				disabled={over}
 			/>
@@ -285,7 +282,7 @@ function SyncedEvent({
 				)}
 				<TravelInfo event={event} locked={locked} />
 				<EventForecast event={event} />
-				<EventAlertPick event={event} />
+				<EventAlerts event={event} />
 				<EventReminders event={event} list={list} locked={locked} />
 				<div className={`${sheet.actions} ${onEdit && !draft ? s.closeOrEdit : ''}`}>
 					{onEdit && !draft && <Button onClick={onEdit}>Edit event</Button>}
@@ -397,19 +394,17 @@ function EventForm({
 		: target.chosen === 'local' || !!target.options.find((c) => c.id === target.chosen)?.repeats;
 	const newRepeats = canRepeat && repeat !== null;
 	const repeatChanged = !!event && canRepeat && !sameRepeat(repeat, wasRepeat, date);
-	// Your alert on it: as picked, else as it was. Nothing to pick on a one-off that's started.
+	// Your alerts on it: as picked, else as it was. Nothing to pick on a one-off that's started.
 	const access = usePlansAccess();
 	const savedAlerts = useEventAlerts(!!event && access.reminders).data;
 	const setEventAlert = useSetEventAlert();
-	const [alertPick, setAlertPick] = useState<number | null | undefined>(undefined);
-	const savedAlert = savedAlerts?.find((a) => a.key === event?.planKey)?.minutes ?? null;
-	const alert = alertPick === undefined ? savedAlert : alertPick;
+	const [alerts, setAlerts] = useState<{ from: number[]; to: number[] } | null>(null);
 	const alertOver =
 		!(event?.repeats && !repeatChanged) &&
 		!newRepeats &&
 		(allDay ? date < dayKey(new Date()) : !!startTime && Date.parse(instant(date, startTime)) <= Date.now());
 	// A new event's list and reminders, saved with it.
-	const [reminders, setReminders] = useState<NewReminders>({ items: [], reminders: [] });
+	const [reminders, setReminders] = useState<NewReminder[]>([]);
 	const [specialInfo, setSpecialInfo] = useState(false);
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	// A repeating event asks "this day or every day?" before saving.
@@ -431,21 +426,18 @@ function EventForm({
 		const t = title.trim();
 		const place = location.trim() || null;
 		// Only new events choose a calendar.
-		const where: Pick<
-			EventInput,
-			'calendarId' | 'special' | 'notes' | 'photoId' | 'checklist' | 'reminders' | 'alert' | 'repeat'
-		> = event ? {} : target.forSave();
+		const where: Pick<EventInput, 'calendarId' | 'special' | 'notes' | 'photoId' | 'checklist' | 'alerts' | 'repeat'> =
+			event ? {} : target.forSave();
 		// A new event says it's special when it's made; an existing one changes it on its own.
 		if (!event && special) where.special = true;
 		// Made all day: by the day.
-		const alertNow = alert !== null && allDay ? wholeDays(alert) : alert;
-		if (!event && alertNow !== null && !alertOver) where.alert = alertNow;
-		if (event && alertPick !== undefined && alertNow !== savedAlert)
-			setEventAlert.mutate({ id: event.id, key: event.planKey, minutes: alertNow });
+		const alertsNow = [...new Set((alerts?.to ?? []).map((m) => (allDay ? wholeDays(m) : m)))];
+		if (!event && alertsNow.length && !alertOver) where.alerts = alertsNow;
+		if (event && alerts)
+			for (const change of alertChanges(alerts.from, alertsNow))
+				setEventAlert.mutate({ id: event.id, key: event.planKey, ...change });
 		if (event ? repeatChanged : newRepeats) where.repeat = repeat && toRepeat(repeat, date, zone);
-		if (!event && reminders.reminders.length) where.reminders = reminders.reminders;
-		if (!event && reminders.items.length)
-			where.checklist = reminders.items.map(({ title, picture }) => ({ title, picture }));
+		if (!event && reminders.length) where.checklist = reminders;
 		if (event && special !== event.special) setSpecial.mutate({ id: event.id, special });
 		// Notes (an iCloud or Google event's go there too), only when changed; the flyer, when taken off.
 		const nextNotes = notes.trim() || null;
@@ -570,11 +562,13 @@ function EventForm({
 							</span>
 						</div>
 					)}
-					{access.reminders && !event?.busy && (
-						<>
-							<AlertsHead />
-							<AlertPick value={alert} onChange={setAlertPick} allDay={allDay} disabled={alertOver} />
-						</>
+					{access.reminders && !event?.busy && (!event || savedAlerts) && (
+						<AlertPick
+							first={event ? savedAlerts!.filter((a) => a.key === event.planKey).map((a) => a.minutes) : []}
+							onChange={(from, to) => setAlerts({ from, to })}
+							allDay={allDay}
+							disabled={alertOver}
+						/>
 					)}
 					{event ? (
 						<EventReminders event={event} list={list} />

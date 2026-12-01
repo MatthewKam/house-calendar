@@ -355,6 +355,11 @@ h2.formTitle {
 .whenDays {
 	grid-template-columns: auto auto;
 }
+/* Add an alert. */
+.addAlert {
+	align-self: flex-start;
+	min-height: var(--tap);
+}
 /* Alert: its label, and the pick taking the rest of the line; a custom one's number and unit under it. */
 .pickRow {
 	display: flex;

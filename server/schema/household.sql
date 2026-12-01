@@ -1,4 +1,4 @@
--- A household's database (server/db.ts), at version 87. Written by server/schema.test.ts; don't edit by hand.
+-- A household's database (server/db.ts), at version 89. Written by server/schema.test.ts; don't edit by hand.
 
 CREATE TABLE auth (
     id        INTEGER PRIMARY KEY CHECK (id = 1),
@@ -89,11 +89,11 @@ CREATE TABLE day_notes (
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
   );
 
-CREATE TABLE event_alerts (
+CREATE TABLE "event_alerts" (
     member_id TEXT NOT NULL,
     key       TEXT NOT NULL,
     minutes   INTEGER NOT NULL,
-    PRIMARY KEY (member_id, key)
+    PRIMARY KEY (member_id, key, minutes)
   );
 
 CREATE TABLE event_checklist (
@@ -667,7 +667,7 @@ CREATE TABLE special_reminders (
     name         TEXT NOT NULL,
     note         TEXT,
     created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-  , amount INTEGER, unit TEXT, time TEXT, pack INTEGER NOT NULL DEFAULT 0, set_by TEXT REFERENCES members(id) ON DELETE SET NULL);
+  , amount INTEGER, unit TEXT, time TEXT, pack INTEGER NOT NULL DEFAULT 0, set_by TEXT REFERENCES members(id) ON DELETE SET NULL, item_id TEXT REFERENCES event_checklist(id) ON DELETE CASCADE);
 
 CREATE TABLE sync_refused (
     source TEXT PRIMARY KEY,

@@ -8,6 +8,23 @@ export const StarIcon = ({ className }: { className?: string }) => (
 	</svg>
 );
 
+/** A clock: drawn at its own size and weight, so it shows wherever it's used. */
+export const ClockIcon = () => (
+	<svg
+		{...svg}
+		width="1.3rem"
+		height="1.3rem"
+		fill="none"
+		stroke="currentColor"
+		strokeWidth={1.8}
+		strokeLinecap="round"
+		strokeLinejoin="round"
+	>
+		<circle cx="12" cy="12" r="8.5" />
+		<path d="M12 7.5V12l2.8 2" />
+	</svg>
+);
+
 export const PencilIcon = () => (
 	<svg {...svg}>
 		<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z" />

@@ -4,7 +4,7 @@ import {
 	useId,
 	type InputHTMLAttributes,
 	type ReactNode,
-	type SelectHTMLAttributes,
+	type ComponentProps,
 	type TextareaHTMLAttributes,
 } from 'react';
 import s from './styles/Field.module.css';
@@ -69,7 +69,7 @@ export function TextArea({ className, ...rest }: TextareaHTMLAttributes<HTMLText
 }
 
 /** A pick from a list (a meal, a unit). */
-export function Select({ className, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+export function Select({ className, ...rest }: ComponentProps<'select'>) {
 	const field = useField();
 	return <select className={[s.box, className].filter(Boolean).join(' ')} {...field} {...rest} />;
 }

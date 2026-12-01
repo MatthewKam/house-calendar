@@ -13,6 +13,8 @@ interface Props {
 	label: ReactNode;
 	name: string;
 	items: ChecklistItem[];
+	/** In a card already: no box of its own. */
+	plain?: boolean;
 	/** How much is ticked ("3 of 4 packed"). */
 	count: (items: ChecklistItem[]) => string;
 	/** Beside the heading while changing it ("Every time it repeats"). */
@@ -55,6 +57,7 @@ export default function Checklist({
 	onTick,
 	onSave,
 	extra,
+	plain,
 }: Props) {
 	const [draft, setDraft] = useState<ChecklistItem[] | null>(null);
 	const [typed, setTyped] = useState('');
@@ -72,7 +75,7 @@ export default function Checklist({
 	if (!draft) {
 		if (items.length === 0 && locked) return null;
 		return (
-			<section className={s.box} aria-label={name}>
+			<section className={plain ? s.plain : s.box} aria-label={name}>
 				<div className={s.head}>
 					<span className={s.label}>{label}</span>
 					{items.length > 0 && <span className={s.count}>{count(items)}</span>}
@@ -135,7 +138,7 @@ export default function Checklist({
 	}
 
 	return (
-		<section className={s.box} aria-label={name}>
+		<section className={plain ? s.plain : s.box} aria-label={name}>
 			<div className={s.head}>
 				<span className={s.label}>{label}</span>
 				<span className={s.count}>{editHint}</span>

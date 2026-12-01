@@ -5,7 +5,7 @@
 
 import { z } from 'zod';
 import { Visibility } from './calendars.ts';
-import { AlertMinutes } from './eventAlerts.ts';
+import { AlertMinutes, MOST_ALERTS } from './eventAlerts.ts';
 import { Repeat } from './repeat.ts';
 import { ReminderInput } from './remindBefore.ts';
 
@@ -68,10 +68,19 @@ export const EventInput = z.strictObject({
 	/** A countdown on kid mode's Today (existing ones change it with PUT .../special). */
 	special: z.boolean().optional(),
 	/** What's on its list. */
-	checklist: ChecklistInput.shape.items.optional(),
+	checklist: z
+		.array(
+			ChecklistInput.shape.items.element.extend({
+				/** When its maker (or another grown-up) is reminded of it. */
+				remind: z.array(ReminderInput).max(10).optional(),
+			}),
+		)
+		.max(30)
+		.optional(),
 	/** The grown-up's own reminders on it (specialReminders.ts). */
 	reminders: z.array(ReminderInput).max(20).optional(),
-	/** And their alert on it, minutes before (eventAlerts.ts). */
+	/** And their alerts on it, minutes before (eventAlerts.ts); `alert` is how older apps send their one. */
+	alerts: z.array(AlertMinutes).max(MOST_ALERTS).optional(),
 	alert: AlertMinutes.optional(),
 	/** How it repeats; left out, it's just the once. */
 	repeat: Repeat.optional(),
@@ -219,6 +228,8 @@ export type OutboxStatus = z.infer<typeof OutboxStatus>;
 
 /** An event whose list is on your Today (GET /api/events/to-pack). */
 export type ToPackEvent = CalEvent & {
+	/** The things on it whose time has come (their ids). */
+	due: string[];
 	/** Put away, it's back then (the next reminder, or tomorrow morning); null: it starts before that. */
 	later: string | null;
 };

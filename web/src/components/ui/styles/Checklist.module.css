@@ -1,5 +1,7 @@
 /* A list to tick (what to bring on an event, a day's list): a light box, things to tick, or the list being changed. */
-.box {
+/* plain: in a card already (an event's on Today). */
+.box,
+.plain {
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-3);
@@ -52,6 +54,9 @@
 	border-radius: var(--radius-xs);
 	border: 2px solid var(--line);
 	font-weight: var(--weight-heavy);
+}
+.plain .item {
+	padding-inline: 0;
 }
 .done .tick {
 	background: var(--accent);

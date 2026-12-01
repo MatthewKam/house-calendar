@@ -26,7 +26,7 @@ import {
 // then ("Pick up a present", "Get flowers"). They're theirs alone, and come round every year. Any one
 // day of the calendar takes them too (its key is date:YYYY-MM-DD), just the once, and so does an event
 // (series:…), every time it repeats, also hours before it starts. Each is on the day, or some hours, days,
-// weeks or months before. push.ts sends them, at 8 in the morning on each phone's own clock (or those
+// weeks or months before. One can be of a single thing on an event's list. push.ts sends them, at 8 in the morning on each phone's own clock (or those
 // hours before), or at the time picked. One on an event can come with what's left of its pack list
 // (checklists.ts), and be for another grown-up: those, unlike your own, every grown-up who sees the event
 // sees, with who set it.
@@ -41,6 +41,8 @@ interface Row {
 	note: string | null;
 	time: string | null;
 	pack: number;
+	/** One thing on that list; null: all of it. */
+	item_id: string | null;
 	/** Who set it, when it's for someone else. */
 	set_by: string | null;
 	created_at: string;
@@ -127,9 +129,9 @@ const HOURS: Record<Unit, number> = { hour: 1, day: 24, week: 168, month: 730 };
 const length = (b: Before | null) => (b ? b.amount * HOURS[b.unit] : 0);
 
 /** Why a reminder can't be that long before; null when it can. `timed`: hours before are fine. */
-export function reminderProblem({ before, time, pack, forId }: ReminderInput, timed: boolean, event = true) {
+export function reminderProblem({ before, time, pack, forId, itemId }: ReminderInput, timed: boolean, event = true) {
 	if (before?.unit === 'hour' && time) return 'Hours before have no time of their own';
-	if (!event && (pack || forId)) return "A list, or someone else's reminder, is for events";
+	if (!event && (pack || forId || itemId)) return "A list, or someone else's reminder, is for events";
 	if (before?.unit === 'hour' && !timed) return 'Hours before are for events';
 	if (before && before.amount > MOST[before.unit]) return `At most ${MOST[before.unit]} ${before.unit}s before`;
 	return null;
@@ -169,16 +171,16 @@ export function newEventSees(db: DB, ev: { calendarId?: string; visibility?: Vis
 	return (id: string) => accessFor(asGuardian(id), kids, visibility, ev.memberIds) === 'full';
 }
 
-/** What isn't ticked yet of an event's pack list, for this time it happens. */
-export const leftToPack = (db: DB, eventId: string) => {
+/** What isn't ticked yet of an event's list, or of one thing on it, for this time it happens. */
+export const leftToPack = (db: DB, eventId: string, itemId: string | null = null) => {
 	const items = db
 		.prepare(
-			`SELECT c.title, EXISTS (SELECT 1 FROM event_checklist_ticks t WHERE t.item_id = c.id AND t.occurrence = e.start) AS done
+			`SELECT c.id, c.title, EXISTS (SELECT 1 FROM event_checklist_ticks t WHERE t.item_id = c.id AND t.occurrence = e.start) AS done
       FROM events e JOIN event_checklist c ON c.calendar_id = e.calendar_id AND c.series_key = COALESCE(e.series_id, e.id)
-      WHERE e.id = ? ORDER BY c.sort_order`,
+      WHERE e.id = ? AND (? IS NULL OR c.id = ?) ORDER BY c.sort_order`,
 		)
-		.all(eventId) as { title: string; done: number }[];
-	return { any: items.length > 0, left: items.filter((x) => !x.done).map((x) => x.title) };
+		.all(eventId, itemId, itemId) as { id: string; title: string; done: number }[];
+	return { any: items.length > 0, all: items.map((x) => x.id), left: items.filter((x) => !x.done) };
 };
 
 /**
@@ -197,7 +199,7 @@ function dueToPack(db: DB, memberId: string | null, timeZone: string, now: Date)
     AND calendar_id NOT IN (SELECT id FROM calendars WHERE hidden = 1)
     AND ((all_day = 0 AND start > ?) OR (all_day = 1 AND start >= ?)) AND start < ?`,
 	);
-	const due = new Map<string, string>();
+	const due = new Map<string, { start: string; items: Set<string> }>();
 	const next = new Map<string, number>();
 	for (const r of rows) {
 		const before = beforeOf(r);
@@ -213,20 +215,25 @@ function dueToPack(db: DB, memberId: string | null, timeZone: string, now: Date)
 			const at = hours
 				? Date.parse(e.start) - before.amount * 3_600_000
 				: atLocal(remindDay(e.all_day ? e.start : dayOf(e.start), before), hour, timeZone, minute);
-			if (at <= now.getTime()) due.set(e.id, e.start);
-			else next.set(e.id, Math.min(at, next.get(e.id) ?? Infinity));
+			const { all } = leftToPack(db, e.id, r.item_id);
+			if (!all.length) continue;
+			if (at <= now.getTime()) {
+				const was = due.get(e.id) ?? { start: e.start, items: new Set<string>() };
+				all.forEach((x) => was.items.add(x));
+				due.set(e.id, was);
+			} else next.set(e.id, Math.min(at, next.get(e.id) ?? Infinity));
 		}
 	}
 	const tomorrow = atLocal(addDayKey(today, 1), REMIND_HOUR, timeZone);
 	return [...due]
-		.filter(([id]) => leftToPack(db, id).any && seesEvent(db, memberId, id))
-		.sort((a, b) => a[1].localeCompare(b[1]))
-		.map(([id, start]) => {
+		.filter(([id]) => seesEvent(db, memberId, id))
+		.sort((a, b) => a[1].start.localeCompare(b[1].start))
+		.map(([id, { start, items }]) => {
 			// Until the next reminder, or tomorrow morning: whichever there is before it starts.
 			const allDay = start.length === 10;
 			const ends = allDay ? atLocal(addDayKey(start, 1), 0, timeZone) : Date.parse(start);
 			const at = next.get(id) ?? tomorrow;
-			return { id, start, later: at < ends ? new Date(at).toISOString() : null };
+			return { id, start, due: [...items], later: at < ends ? new Date(at).toISOString() : null };
 		});
 }
 
@@ -259,12 +266,24 @@ export function addReminder(
 	memberId: string | null,
 	key: string,
 	name: string,
-	{ before, note, time, pack, forId }: ReminderInput,
-) {
+	{ before, note, time, pack, forId, itemId }: ReminderInput,
+): string {
+	// Of the whole list (an older app's): of each thing that's on it.
+	if (pack && !itemId) {
+		const ids = (
+			db
+				.prepare(
+					`SELECT id FROM event_checklist WHERE 'series:' || calendar_id || ':' || series_key = ? ORDER BY sort_order`,
+				)
+				.pluck()
+				.all(key) as string[]
+		).map((item) => addReminder(db, memberId, key, name, { before, note, time, pack, forId, itemId: item }));
+		if (ids.length) return ids[0];
+	}
 	const other = !!forId && forId !== memberId;
 	const id = randomUUID();
 	db.prepare(
-		'INSERT INTO special_reminders (id, member_id, key, name, amount, unit, note, time, pack, set_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+		'INSERT INTO special_reminders (id, member_id, key, name, amount, unit, note, time, pack, set_by, item_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
 	).run(
 		id,
 		other ? forId : memberId,
@@ -274,8 +293,9 @@ export function addReminder(
 		before?.unit ?? null,
 		note || null,
 		time ?? null,
-		pack ? 1 : 0,
+		pack || itemId ? 1 : 0,
 		other ? memberId : null,
+		itemId ?? null,
 	);
 	return id;
 }
@@ -334,6 +354,7 @@ export function registerSpecialReminders(app: FastifyInstance, db: DB) {
 				note: r.note,
 				time: r.time,
 				pack: r.pack === 1,
+				itemId: r.item_id,
 				memberId: r.member_id,
 				setBy: r.set_by,
 				mine: (r.member_id ?? '') === mine(req),
@@ -355,6 +376,13 @@ export function registerSpecialReminders(app: FastifyInstance, db: DB) {
 				// Whoever sets it has to see the event too.
 				forProblem(viewer, input.forId, (id) => sees(viewer!.memberId!, key) && sees(id, key));
 			if (problem) return reply.code(400).send({ error: problem });
+			if (
+				input.itemId &&
+				!db
+					.prepare(`SELECT 1 FROM event_checklist WHERE id = ? AND 'series:' || calendar_id || ':' || series_key = ?`)
+					.get(input.itemId, key)
+			)
+				return reply.code(400).send({ error: "It's not on the list any more" });
 			if (isOver(db, key, new Date())) return reply.code(400).send({ error: 'That day has already gone by' });
 			const id = addReminder(db, viewer?.memberId ?? null, key, name, input);
 			reply.code(201);
