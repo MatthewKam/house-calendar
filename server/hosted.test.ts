@@ -1721,6 +1721,28 @@ describe('passkeys', () => {
 		expect((await d.get('/api/members')).status).toBe(200);
 	});
 
+	it('tells Apple the iPhone app may use its passkeys', async () => {
+		const res = await inject(server.handle, { url: '/.well-known/apple-app-site-association' });
+		expect(res.statusCode).toBe(200);
+		expect(res.headers['content-type']).toMatch(/^application\/json/);
+		expect(JSON.parse(res.body)).toEqual({ webcredentials: { apps: ['9B83U78PDK.com.sprigfamily.app'] } });
+	});
+
+	it('gives the iPhone app its session token when it signs in with a passkey', async () => {
+		const { phone } = await saved();
+		const headers = { origin: 'capacitor://localhost' };
+		const asked = await inject(server.handle, { method: 'POST', url: '/api/account/passkeys/signin/options', headers });
+		const { id, options } = JSON.parse(asked.body);
+		const res = await inject(server.handle, {
+			method: 'POST',
+			url: '/api/account/passkeys/signin/verify',
+			headers,
+			payload: { id, response: phone.signIn(options) },
+		});
+		expect(res.statusCode).toBe(200);
+		expect(res.headers['x-session-token']).toBeTruthy();
+	});
+
 	it("refuses a passkey Sprig doesn't know, a copied one that falls behind, and a used challenge", async () => {
 		const { phone } = await saved();
 		expect((await signInWith(phoneWithPasskey())).res.status).toBe(401);

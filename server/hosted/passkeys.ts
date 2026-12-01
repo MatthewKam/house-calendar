@@ -32,6 +32,9 @@ const PROVIDERS: Record<string, string> = {
 	'531126d6-e717-415c-9320-3d9aa6981239': 'Dashlane',
 };
 
+/** The iPhone app, as Apple names it: the team that signs it, then its bundle id. */
+const IOS_APP = '9B83U78PDK.com.sprigfamily.app';
+
 /** A challenge is good for this long, and once. */
 const CHALLENGE_MS = 5 * 60_000;
 /** At most this many waiting at once (each sign-in screen asks for one). */
@@ -105,6 +108,13 @@ export function passkeyRoutes(
 
 	const ownedBy = (userId: string) =>
 		accounts.prepare('SELECT * FROM passkeys WHERE user_id = ? ORDER BY created_at').all(userId) as PasskeyRow[];
+
+	// Read by Apple, so the iPhone app may use this site's passkeys: the app names the site too (Associated
+	// Domains), and a passkey made in the app answers with this site's address, as one from Safari does.
+	// Must be JSON, and not a redirect.
+	app.get('/.well-known/apple-app-site-association', async (_req, reply) =>
+		reply.type('application/json').send({ webcredentials: { apps: [IOS_APP] } }),
+	);
 
 	// ---- Saving one, signed in ----------------------------------------------
 
