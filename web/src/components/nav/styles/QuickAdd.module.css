@@ -29,6 +29,7 @@
 }
 .open {
 	background: var(--text);
+	color: var(--bg);
 	transform: rotate(45deg);
 }
 .open:active {
@@ -53,6 +54,12 @@
 	flex-direction: column;
 	align-items: center;
 	gap: var(--space-3);
+	/* More than fits (big text, a short screen): it scrolls. The padding keeps the shadows from being cut. */
+	box-sizing: border-box;
+	max-height: calc(100dvh - 5.4rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); /* own: above the + */
+	padding: var(--space-3);
+	margin: calc(-1 * var(--space-3)) 0;
+	overflow-y: auto;
 }
 .action {
 	min-width: 15rem;
@@ -106,6 +113,25 @@
 	}
 }
 
+/* From the round + at the bottom right of a page (Fab.module.css): over the faded page while it's open, with
+   the actions above it, along the same edge. A short screen scrolls them. */
+.corner.open {
+	z-index: calc(var(--layer-menu) + 1);
+	background: var(--text);
+	color: var(--bg);
+}
+.corner.open:active {
+	transform: rotate(45deg) scale(0.94);
+}
+.cornerStack {
+	left: auto;
+	right: calc(1.5rem + var(--inset-right));
+	bottom: calc(6rem + env(safe-area-inset-bottom)); /* own: just over the + */
+	max-height: calc(100dvh - 7rem - var(--top-room)); /* own: the room above the + */
+	margin: calc(-1 * var(--space-3));
+	align-items: stretch;
+}
+
 /* A phone on its side: the + sits in the bar on the left, and the actions open beside it in two
    columns (one would run off the short screen). */
 @media (orientation: landscape) and (max-height: 500px) {
@@ -120,5 +146,7 @@
 		display: grid;
 		grid-template-columns: repeat(2, auto);
 		align-content: center;
+		max-height: none;
+		margin: 0;
 	}
 }
