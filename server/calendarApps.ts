@@ -111,7 +111,7 @@ export function calendarApps(
 		syncs.get(row.id)?.stop();
 		const sync = createSync(db, source(row, ics), EVERY_MS);
 		syncs.set(row.id, sync);
-		sync.start(log);
+		return sync.start(log);
 	}
 
 	const upcomingIn = db.prepare(
@@ -158,7 +158,7 @@ export function calendarApps(
 	}
 	const ALREADY = 'That calendar is already added';
 
-	for (const row of rows()) start(row);
+	for (const row of rows()) void start(row);
 
 	return {
 		list: () => rows().map(show),
@@ -194,7 +194,7 @@ export function calendarApps(
 					a.memberId && memberExists(db, a.memberId) ? a.memberId : null,
 				);
 			})();
-			start(rowOf(id)!, ics);
+			await start(rowOf(id)!, ics);
 			return show(rowOf(id)!);
 		},
 		/** null: no such app. A new link's events take the old one's place, keeping what's known by each one's id. */
@@ -218,14 +218,19 @@ export function calendarApps(
 					db.prepare(`UPDATE calendars SET name = ? WHERE provider = 'app' AND remote_id = ?`).run(p.name.trim(), id);
 				}
 			})();
-			if (ics !== undefined) start(rowOf(id)!, ics);
-			return show(rowOf(id)!);
+			if (ics !== undefined) await start(rowOf(id)!, ics);
+			const now = rowOf(id);
+			return now ? show(now) : null;
 		},
 		remove(id: string) {
 			if (!rowOf(id)) return false;
 			syncs.get(id)?.stop();
 			syncs.delete(id);
+			const calendar = calendarOf(id)?.id;
 			db.transaction(() => {
+				// Its events' alerts and reminders are by key, so they don't go with the calendar by themselves.
+				for (const table of calendar ? ['event_alerts', 'special_reminders'] : [])
+					db.prepare(`DELETE FROM ${table} WHERE key LIKE ?`).run(`series:${calendar}:%`);
 				db.prepare('DELETE FROM calendar_apps WHERE id = ?').run(id);
 				db.prepare(`DELETE FROM calendars WHERE provider = 'app' AND remote_id = ?`).run(id);
 				applyPeople(db);

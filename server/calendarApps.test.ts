@@ -166,6 +166,10 @@ describe('calendar apps', () => {
 		await synced(2);
 		await call('PATCH', `/api/calendar-apps/${body.id}`, { name: 'Tigers' });
 		expect((await call('GET', '/api/calendars')).body[0].name).toBe('Tigers');
+		const cal = apps.list()[0].calendarId;
+		const alert = db.prepare('INSERT INTO event_alerts (member_id, key, minutes) VALUES (?, ?, 10)');
+		alert.run('sam', `series:${cal}:g1`);
+		alert.run('sam', 'series:local:other');
 		let open!: () => void;
 		gate.wait = new Promise((r) => (open = r));
 		vi.useFakeTimers({ now: Date.now() + 11 * 60_000, toFake: ['Date'] });
@@ -176,6 +180,7 @@ describe('calendar apps', () => {
 		await pass;
 		expect(db.prepare(`SELECT 1 FROM calendars WHERE provider = 'app'`).all()).toEqual([]);
 		expect(db.prepare('SELECT 1 FROM events').all()).toEqual([]);
+		expect(db.prepare('SELECT key FROM event_alerts').all()).toEqual([{ key: 'series:local:other' }]);
 		expect((await call('DELETE', `/api/calendar-apps/${body.id}`)).status).toBe(404);
 	});
 

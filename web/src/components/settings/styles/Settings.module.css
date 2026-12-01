@@ -851,3 +851,15 @@
 	margin: 0;
 	font-size: var(--text-md);
 }
+
+/* Calendars → Apps: how to get an app's link, and what its link had in it. */
+.steps {
+	padding-left: var(--space-5);
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+}
+.found {
+	margin: 0;
+	font-weight: var(--weight-semibold);
+}

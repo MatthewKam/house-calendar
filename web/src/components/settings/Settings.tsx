@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useSettingsGroup } from '../../lib/usePage';
-import { useAuthStatus, useCalendars, useLearn, useSettings, useUploads } from '../../lib/queries';
+import { useAuthStatus, useCalendarApps, useCalendars, useLearn, useSettings, useUploads } from '../../lib/queries';
 import { dayKey } from '../../lib/dates';
 import { PHONE, PHONE_SIDEWAYS, useMediaQuery } from '../../lib/useMediaQuery';
 import { usePush } from '../../lib/usePush';
@@ -11,6 +11,7 @@ import { DeleteAccount, SignedInAs, SignOut } from './Account';
 import Passkeys from './Passkeys';
 import AlertsSetting, { ALERTS_NOTE } from './AlertsSetting';
 import AppearanceSettings from './AppearanceSettings';
+import CalendarApps from './CalendarApps';
 import CalendarList from './CalendarList';
 import DailyCardSettings from './DailyCardSettings';
 import FamilyMembers from './FamilyMembers';
@@ -62,6 +63,8 @@ export default function Settings({ members, onLeave, onKidMode }: Props) {
 	const hasCalendars = calendarCount > 0;
 	// Which calendar services this server has (null: not set up), and the accounts connected to each.
 	const connections = useQuery({ queryKey: ['connections'], queryFn: api.connections }).data;
+	// The other apps synced in.
+	const apps = useCalendarApps().data?.apps;
 	// How much the family's photos take.
 	const uploads = useUploads().data;
 	const push = usePush();
@@ -154,7 +157,7 @@ export default function Settings({ members, onLeave, onKidMode }: Props) {
 				)}
 			</Group>
 
-			{/* Its own group: the phone's, iCloud's and Google's calendars, and whose each one is. */}
+			{/* Its own group: the phone's, iCloud's, Google's and other apps' calendars, and whose each one is. */}
 			<Group title="Calendars" note={calendarsNote(calendarCount)}>
 				{(isApp || connections?.icloud) && (
 					<Section title="iCloud" note={accountsNote(connections?.icloud?.length ?? 0)}>
@@ -171,6 +174,14 @@ export default function Settings({ members, onLeave, onKidMode }: Props) {
 				{connections?.google && (
 					<Section title="Google Calendar" note={accountsNote(connections.google.length)}>
 						<GoogleCalendars members={members} />
+					</Section>
+				)}
+				{apps && (
+					<Section
+						title="Apps"
+						note={apps.length === 0 ? 'None yet' : apps.length === 1 ? '1 app' : `${apps.length} apps`}
+					>
+						<CalendarApps members={members} />
 					</Section>
 				)}
 				{hasCalendars && (

@@ -1,7 +1,9 @@
+import { fromApp } from '../../lib/calendarApps';
 import { useState, type FormEvent } from 'react';
 import { addDays, dayKey, deviceZone, fromDayKey, timeLabel, longDate } from '../../lib/dates';
 import { UNASSIGNED } from '../../lib/color';
 import {
+	useCalendarApps,
 	useCalendars,
 	useEventAlerts,
 	useEventRule,
@@ -192,8 +194,13 @@ function SyncedEvent({
 		onClose();
 	};
 	// Where it comes from (and where changes go).
-	const google = useCalendars().data?.find((c) => c.id === event.calendarId)?.provider === 'google';
-	const service = google ? 'Google Calendar' : 'iCloud';
+	const calendar = useCalendars().data?.find((c) => c.id === event.calendarId);
+	const google = calendar?.provider === 'google';
+	const isFromApp = calendar?.provider === 'app';
+	const apps = useCalendarApps(isFromApp).data?.apps;
+	const app =
+		calendar && isFromApp ? fromApp(calendar.name, apps?.find((a) => a.calendarId === calendar.id)?.app) : null;
+	const service = app?.from ?? (google ? 'Google Calendar' : 'iCloud');
 	const setPeople = useSetPeople();
 	const setVisibility = useSetVisibility();
 	// Who it's for and who sees it are locked until Edit; Save applies them to every repeat of this event.
@@ -275,9 +282,11 @@ function SyncedEvent({
 						<span className={s.named}>this event can be seen by</span> are kept here and apply every time it repeats.
 						{onEdit
 							? ` Changes to the event itself are sent to ${service}.`
-							: google
-								? ' To change the event itself, use Google Calendar.'
-								: ' To change the event itself, use Calendar on your iPhone or Mac.'}
+							: app
+								? ` ${app.change}`
+								: google
+									? ' To change the event itself, use Google Calendar.'
+									: ' To change the event itself, use Calendar on your iPhone or Mac.'}
 					</p>
 				)}
 				<TravelInfo event={event} locked={locked} />
