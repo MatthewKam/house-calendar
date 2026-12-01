@@ -53,7 +53,8 @@ export default function TexturesPage() {
 	const [marks, setMarks] = useState(readMarks);
 	const [hideDropped, setHideDropped] = useState(false);
 	const [open, setOpen] = useState<string | null>(null);
-	const [copied, setCopied] = useState(false);
+	const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no');
+	const line = useRef<HTMLTextAreaElement>(null);
 	const dialog = useRef<HTMLDialogElement>(null);
 
 	useEffect(() => {
@@ -73,7 +74,7 @@ export default function TexturesPage() {
 	const mark = (t: string, m: Mark) => {
 		const next = { ...marks, [t]: m };
 		setMarks(next);
-		setCopied(false);
+		setCopied('no');
 		try {
 			localStorage.setItem(KEY, JSON.stringify(next));
 		} catch {
@@ -81,6 +82,17 @@ export default function TexturesPage() {
 		}
 	};
 	const summary = `Keep: ${named('keep').join(', ') || 'none'}. Maybe: ${named('maybe').join(', ') || 'none'}. Drop: ${named('drop').join(', ') || 'none'}.`;
+	// Only https and localhost have navigator.clipboard: elsewhere (the Wi-Fi address) the old way, off the box.
+	const copy = async () => {
+		try {
+			await navigator.clipboard.writeText(summary);
+			setCopied('yes');
+		} catch {
+			line.current?.focus();
+			line.current?.select();
+			setCopied(document.execCommand('copy') ? 'yes' : 'failed');
+		}
+	};
 	// The next or the one before, round the end.
 	const step = (by: number) => {
 		const i = shown.findIndex(([t]) => t === open);
@@ -143,23 +155,22 @@ export default function TexturesPage() {
 			<header className={s.bar}>{controls}</header>
 			<main className={s.main}>
 				<div className={s.summary}>
-					<span>{summary}</span>
+					<textarea
+						ref={line}
+						className={s.line}
+						aria-label="Your picks"
+						readOnly
+						rows={3}
+						value={summary}
+						onFocus={(e) => e.currentTarget.select()}
+					/>
 					<Chip pressed={hideDropped} onClick={() => setHideDropped(!hideDropped)}>
 						Hide dropped
 					</Chip>
-					<Button
-						variant="secondary"
-						size="sm"
-						onClick={() =>
-							// Only https and localhost have a clipboard: elsewhere the line above can be read out or copied by hand.
-							navigator.clipboard?.writeText(summary).then(
-								() => setCopied(true),
-								() => setCopied(false),
-							)
-						}
-					>
-						{copied ? 'Copied' : 'Copy picks'}
+					<Button variant="secondary" size="sm" onClick={() => void copy()}>
+						{copied === 'yes' ? 'Copied' : 'Copy picks'}
 					</Button>
+					{copied === 'failed' && <span>Couldn't copy: the words in the box are selected, copy them from there.</span>}
 				</div>
 				<ul className={s.gallery}>
 					{shown.map(([t, what]) => (
