@@ -32,6 +32,8 @@ interface Upload {
 	/** 0 to 1; done at 1. */
 	progress: number;
 	error?: string;
+	/** A video waiting to go up, until some of the ones before it are converted. */
+	waiting?: boolean;
 	/** A video, once uploaded: it stays in the list while the server converts it. */
 	videoId?: string;
 }
@@ -77,11 +79,13 @@ function Converting({ progress }: { progress: number | null }) {
  */
 function UploadStatus({ upload: u, video }: { upload: Upload; video?: Photo }) {
 	const converting = !!u.videoId;
-	const step = !converting
-		? { label: u.progress < 1 && u.progress > 0 ? `Uploading ${Math.round(u.progress * 100)}%` : '', f: u.progress }
-		: video?.ready
-			? { label: 'Ready ✓', f: 1 }
-			: { label: `Converting ${Math.round((video?.progress ?? 0) * 100)}%`, f: video?.progress ?? 0 };
+	const step = u.waiting
+		? { label: 'Waiting for other videos…', f: 0 }
+		: !converting
+			? { label: u.progress < 1 && u.progress > 0 ? `Uploading ${Math.round(u.progress * 100)}%` : '', f: u.progress }
+			: video?.ready
+				? { label: 'Ready ✓', f: 1 }
+				: { label: `Converting ${Math.round((video?.progress ?? 0) * 100)}%`, f: video?.progress ?? 0 };
 	return (
 		<>
 			{step.label && <span className={s.uploadStep}>{step.label}</span>}
@@ -208,7 +212,7 @@ export default function PhotosPage({ onPreview, incoming, onTaken, plusInBar }: 
 				const progress = (f: number) => set(b.key, { progress: Math.min(0.99, f) });
 				// Videos go up as they are (the server converts them); photos are shrunk here first.
 				if (isVideo(b.file)) {
-					const video = await uploadVideo(b.file, toSaver, progress);
+					const video = await uploadVideo(b.file, toSaver, progress, (waiting) => set(b.key, { waiting }));
 					set(b.key, { progress: 1, videoId: video.id });
 				} else {
 					await uploadPhoto(await preparePhoto(b.file), toSaver, progress);

@@ -5,7 +5,9 @@ import {
 	createWriteStream,
 	existsSync,
 	mkdirSync,
+	readdirSync,
 	statSync,
+	rmSync,
 	unlinkSync,
 	writeFileSync,
 } from 'node:fs';
@@ -16,7 +18,8 @@ import type { DB } from './db.ts';
 import { noneOrMember, schemaOf } from './schemas.ts';
 import { PhotoPatch, PhotosDelete, PhotosInSlideshow, PhotoUpload, VideoUpload, type Photo } from '../shared/photos.ts';
 import type { z } from 'zod';
-import { convertVideo } from './video.ts';
+import { convertVideo, inTurn } from './video.ts';
+import { VIDEO_TOO_BIG } from '../shared/uploads.ts';
 import type { Uploads } from './uploadLimits.ts';
 
 // The photo album. Browsers resize photos before uploading (2560px on the long side, plus a small
@@ -40,9 +43,6 @@ interface PhotoRow {
 }
 
 const MAX_BYTES = 20 * 1024 * 1024;
-/** A video as recorded (only its first 45 seconds are kept, but the whole file comes first). */
-const MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
-const TOO_BIG = 'That video is too big (1 GB at most)';
 const isJpeg = (b: Buffer) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 
 /** How far along each video being converted is, 0 to 1 (by id). */
@@ -82,13 +82,32 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 	app.addContentTypeParser(/^video\//, (_req, body, done) => done(null, body));
 	app.addContentTypeParser('application/octet-stream', (_req, body, done) => done(null, body));
 
-	// Converting, one video at a time (it's heavy work for a Pi).
-	let queue = Promise.resolve();
+	// Closing (the server's stopping, or the home's deleted): its videos are left as they are, for next time.
+	const closing = new AbortController();
+	// Before the server waits for what's running.
+	app.addHook('preClose', async () => closing.abort());
+
+	/** Videos on their way up now. */
+	let coming = 0;
+	const waiting = () =>
+		coming +
+		(db.prepare(`SELECT COUNT(*) AS n FROM photos WHERE kind = 'video' AND ready = 0`).get() as { n: number }).n;
+
+	// Converting, one video at a time across the whole server (it's heavy work).
 	function convertLater(id: string) {
-		queue = queue.then(async () => {
+		void inTurn(async () => {
+			// Closed, or deleted while it waited.
+			if (closing.signal.aborted || !get(id)) return;
 			try {
 				converting.set(id, 0);
-				const meta = await convertVideo(upload(id), video(id), file(id, true), (f) => converting.set(id, f));
+				const meta = await convertVideo(
+					upload(id),
+					video(id),
+					file(id, true),
+					(f) => converting.set(id, f),
+					closing.signal,
+				);
+				if (closing.signal.aborted) return;
 				db.prepare('UPDATE photos SET width = ?, height = ?, seconds = ?, has_thumb = 1, ready = 1 WHERE id = ?').run(
 					meta.width,
 					meta.height,
@@ -96,19 +115,23 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 					id,
 				);
 			} catch (err) {
+				if (closing.signal.aborted) return;
 				app.log.warn({ err, id }, "couldn't convert a video; it's removed");
 				removePhoto(id);
 			} finally {
 				converting.delete(id);
 				uploads.changed();
-				try {
-					unlinkSync(upload(id));
-				} catch {
-					// Already gone.
+				if (!closing.signal.aborted) {
+					rmSync(upload(id), { force: true });
+					// Deleted while it converted: what was made of it goes too.
+					if (!get(id)) for (const path of [video(id), file(id, true)]) rmSync(path, { force: true });
 				}
 			}
 		});
 	}
+	// A recording cut off while it was coming up was never listed: it goes.
+	for (const name of readdirSync(dir))
+		if (name.endsWith('.upload') && !get(name.slice(0, -'.upload'.length))) rmSync(join(dir, name), { force: true });
 	// Ones still waiting when the server last stopped: carry on (or drop them if the upload is gone).
 	for (const r of db.prepare(`SELECT id FROM photos WHERE kind = 'video' AND ready = 0`).all() as { id: string }[]) {
 		if (existsSync(upload(r.id))) convertLater(r.id);
@@ -186,11 +209,16 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 			const { memberId } = req.query;
 			if (!noneOrMember(db, memberId)) return reply.code(400).send({ error: 'Unknown member' });
 			// As big as it says it is (or as big as one may be, when it doesn't), before any of it is written.
-			const size = Number(req.headers['content-length']) || MAX_VIDEO_BYTES;
-			if (size > MAX_VIDEO_BYTES) return reply.code(413).send({ error: TOO_BIG });
+			const size = Number(req.headers['content-length']) || uploads.limits.videoBytes;
+			if (size > uploads.limits.videoBytes) return reply.code(413).send({ error: VIDEO_TOO_BIG });
+			if (waiting() >= uploads.limits.videosWaiting)
+				return reply.code(429).send({
+					error: `${uploads.limits.videosWaiting} videos are still being converted. Try this one again when they're done.`,
+				});
 			const refused = uploads.noRoom(size, 'video');
 			if (refused) return reply.code(refused.status).send({ error: refused.error });
 			const letGo = uploads.hold(size);
+			coming++;
 			const id = randomUUID();
 			let bytes = 0;
 			try {
@@ -211,10 +239,11 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 				} catch {
 					// Never written.
 				}
-				if (bytes > size) return reply.code(413).send({ error: TOO_BIG });
+				if (bytes > size) return reply.code(413).send({ error: VIDEO_TOO_BIG });
 				throw err;
 			} finally {
 				letGo();
+				coming--;
 			}
 			if (!bytes) return reply.code(400).send({ error: 'The video was empty' });
 			const takenAt =

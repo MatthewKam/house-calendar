@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
+import { inTurn } from './video.ts';
 import { household } from './testing.ts';
 import { usedText } from '../shared/uploads.ts';
 import type { Disk } from './uploadLimits.ts';
@@ -107,5 +109,47 @@ describe("a household's space", () => {
 	it('is said in words', () => {
 		expect(usedText({ used: 310 * 1024 ** 2, limit: 5 * 1024 ** 3 })).toBe('310 MB of 5 GB used');
 		expect(usedText({ used: 2.1 * 1024 ** 3, limit: 5 * 1024 ** 3 })).toBe('2.1 GB of 5 GB used');
+	});
+});
+
+describe('videos', () => {
+	it('refuses one too big, however it was sent, and keeps nothing of it', async () => {
+		const u = uploader({ uploadLimits: { videoBytes: 1000 } });
+		const res = await u.video(Buffer.alloc(1001));
+		expect(res.status).toBe(413);
+		expect(res.body.error).toMatch(/too big/);
+		// Without saying how big it is: cut off, so there may be no answer to read.
+		const streamed = await u.app
+			.inject({
+				method: 'POST',
+				url: '/api/photos/video',
+				headers: { 'content-type': 'video/mp4' },
+				payload: Readable.from([Buffer.alloc(600), Buffer.alloc(600)]),
+			})
+			.catch(() => null);
+		expect(streamed?.statusCode).not.toBe(201);
+		// And its place in the line isn't kept.
+		expect((await u.video()).status).toBe(201);
+		await inTurn(async () => {});
+		expect(readdirSync(dir)).toEqual([]);
+	});
+
+	it('only so many of a household wait to be converted at once', async () => {
+		const u = uploader({ uploadLimits: { videosWaiting: 2 } });
+		// Held up behind another household's.
+		let done = () => {};
+		const other = inTurn(() => new Promise((r) => (done = r)));
+		expect((await u.video()).status).toBe(201);
+		expect((await u.video()).status).toBe(201);
+		const third = await u.video();
+		expect(third.status).toBe(429);
+		expect(third.body.error).toMatch(/still being converted/);
+		// Photos aren't held up.
+		expect((await u.photo()).status).toBe(201);
+		done();
+		await other;
+		await inTurn(async () => {});
+		expect((await u.video()).status).toBe(201);
+		await inTurn(async () => {});
 	});
 });

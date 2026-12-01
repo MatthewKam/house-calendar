@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from './db.ts';
 import { buildApp } from './app.ts';
-import { containerOf, convertVideo, readInfo } from './video.ts';
+import { containerOf, convertVideo, inTurn, readInfo } from './video.ts';
 
 const ffmpeg = createRequire(import.meta.url)('ffmpeg-static') as string;
 let dir: string;
@@ -60,6 +60,63 @@ describe('convertVideo', () => {
 		expect(meta).toMatchObject({ width: 640, height: 360 });
 		expect(seen.some((f) => f > 0 && f < 1)).toBe(true);
 		expect(seen).toEqual([...seen].sort((a, b) => a - b));
+	}, 60_000);
+});
+
+describe('taking turns', () => {
+	it('converts one at a time, whoever they belong to, and carries on after one fails', async () => {
+		const seen: string[] = [];
+		const job =
+			(name: string, fails = false) =>
+			async () => {
+				seen.push(`${name} starts`);
+				await new Promise((r) => setTimeout(r, 10));
+				seen.push(`${name} ends`);
+				if (fails) throw new Error('no good');
+			};
+		await Promise.all([inTurn(job('a')), inTurn(job('b', true)), inTurn(job('c'))]);
+		expect(seen).toEqual(['a starts', 'a ends', 'b starts', 'b ends', 'c starts', 'c ends']);
+	});
+
+	it('leaves a video waiting when the server stops, and converts it when it starts again', async () => {
+		const photos = join(dir, 'restart');
+		const db = openDb(':memory:');
+		const app = buildApp(db, { photosDir: photos });
+		const added = (
+			await app.inject({
+				method: 'POST',
+				url: '/api/photos/video',
+				headers: { 'content-type': 'video/quicktime' },
+				payload: sample,
+			})
+		).json();
+		await app.close();
+		await inTurn(async () => {});
+		expect(existsSync(join(photos, `${added.id}.upload`))).toBe(true);
+		// One that was cut off on its way up.
+		writeFileSync(join(photos, 'cut-off.upload'), 'half');
+		const again = buildApp(db, { photosDir: photos });
+		expect(existsSync(join(photos, 'cut-off.upload'))).toBe(false);
+		await inTurn(async () => {});
+		expect((await again.inject({ url: '/api/photos' })).json()).toMatchObject([{ id: added.id, ready: true }]);
+	}, 60_000);
+
+	it('keeps nothing of a video deleted while it converts', async () => {
+		const photos = join(dir, 'deleted');
+		const app = buildApp(openDb(':memory:'), { photosDir: photos });
+		const added = (
+			await app.inject({
+				method: 'POST',
+				url: '/api/photos/video',
+				headers: { 'content-type': 'video/quicktime' },
+				payload: sample,
+			})
+		).json();
+		for (let i = 0; i < 200 && !existsSync(join(photos, `${added.id}.mp4`)); i++)
+			await new Promise((r) => setTimeout(r, 10));
+		await app.inject({ method: 'DELETE', url: `/api/photos/${added.id}` });
+		await inTurn(async () => {});
+		expect(readdirSync(photos)).toEqual([]);
 	}, 60_000);
 });
 

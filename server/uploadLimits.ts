@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { readdirSync, statfsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { UploadsUsed } from '../shared/uploads.ts';
+import { VIDEO_BYTES, VIDEOS_WAITING, type UploadsUsed } from '../shared/uploads.ts';
 
 // How much may be uploaded: photos, videos and recipe pictures. Every household shares the server's one
 // disk, and the databases are on it too, so uploads stop well before it's full.
@@ -11,6 +11,10 @@ export const UPLOAD_LIMITS = {
 	diskFull: 0.9,
 	/** What a household's photos, videos and recipe pictures may take, in bytes. */
 	householdBytes: 5 * 1024 ** 3,
+	/** The biggest video, as recorded. */
+	videoBytes: VIDEO_BYTES,
+	/** A household's videos on their way or waiting to be converted, at most. */
+	videosWaiting: VIDEOS_WAITING,
 };
 export type UploadLimits = typeof UPLOAD_LIMITS;
 
