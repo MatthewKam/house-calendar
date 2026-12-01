@@ -1,4 +1,5 @@
 import ICAL from 'ical.js';
+import { knownZone } from './repeat.ts';
 import type { RemoteEvent } from './types.ts';
 
 // Stop walking a recurrence rule after this many occurrences, so a daily event that started
@@ -32,6 +33,12 @@ const locationOf = (c: ICAL.Component) =>
 /** An event's notes (DESCRIPTION), or null. */
 const notesOf = (c: ICAL.Component) => String(c.getFirstPropertyValue('description') ?? '').trim() || null;
 
+/** The time zone a timed event is kept in, or null. */
+const zoneOf = (c: ICAL.Component) => {
+	const tzid = c.getFirstProperty('dtstart')?.getParameter('tzid');
+	return knownZone(typeof tzid === 'string' ? tzid : null);
+};
+
 const cancelled = (c: ICAL.Component) => String(c.getFirstPropertyValue('status') ?? '').toUpperCase() === 'CANCELLED';
 
 /**
@@ -53,7 +60,15 @@ export function expandCalendarData(ics: string, href: string, etag: string, from
 		const endMs = t.allDay ? ICAL.Time.fromDateString(t.end).toJSDate().getTime() : Date.parse(t.end);
 		// Zero-length timed events still show if they start inside the window.
 		if (startMs < to.getTime() && (endMs > from.getTime() || (endMs === startMs && startMs >= from.getTime()))) {
-			out.push({ remoteId, etag, title: title || '(No title)', ...t, location: locationOf(c), notes: notesOf(c) });
+			out.push({
+				remoteId,
+				etag,
+				title: title || '(No title)',
+				...t,
+				location: locationOf(c),
+				notes: notesOf(c),
+				timeZone: t.allDay ? null : zoneOf(c),
+			});
 		}
 	};
 

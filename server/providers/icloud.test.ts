@@ -101,6 +101,7 @@ describe('ICloudSource', () => {
 				end: '2026-10-06T17:00:00.000Z',
 				location: null,
 				notes: null,
+				timeZone: null,
 			},
 		]);
 	});

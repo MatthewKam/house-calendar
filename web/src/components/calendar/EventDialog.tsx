@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { addDays, dayKey, fromDayKey, hhmm, timeLabel, toInstant, longDate } from '../../lib/dates';
+import { addDays, dayKey, deviceZone, fromDayKey, hhmm, timeLabel, toInstant, longDate } from '../../lib/dates';
 import { UNASSIGNED } from '../../lib/color';
 import {
 	useCalendars,
@@ -410,6 +410,11 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 		const nextNotes = notes.trim() || null;
 		if (!event || nextNotes !== (event.notes ?? null)) where.notes = nextNotes;
 		if (!keepPhoto) where.photoId = null;
+		const newTimes =
+			!event ||
+			event.allDay ||
+			Date.parse(toInstant(date, startTime)) !== Date.parse(event.start) ||
+			Date.parse(toInstant(lastDate, endTime)) !== Date.parse(event.end);
 		const input: EventInput = allDay
 			? {
 					title: t,
@@ -427,6 +432,8 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 					start: toInstant(date, startTime),
 					end: toInstant(lastDate, endTime),
 					location: place,
+					// On this device's clock. One that's there keeps its own time zone, if it has one.
+					...(newTimes ? { timeZone: event?.timeZone ?? deviceZone() } : {}),
 					...where,
 				};
 		if (repeating) setAskScope(input);

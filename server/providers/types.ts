@@ -22,6 +22,8 @@ export interface RemoteEvent {
 	location?: string | null;
 	/** Its notes (DESCRIPTION); null when there are none. */
 	notes?: string | null;
+	/** Timed: the time zone it's kept in ("America/Los_Angeles"); null when that's UTC or not known. */
+	timeZone?: string | null;
 }
 
 export interface RemoteCalendar {

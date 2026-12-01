@@ -56,6 +56,9 @@ export const hhmm = (iso: string) => {
 	return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
+/** This device's time zone ("America/Los_Angeles"). */
+export const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 /** Combine a local day and HH:MM into a UTC ISO instant. */
 export const toInstant = (day: string, time: string) => {
 	const [h, m] = time.split(':').map(Number);

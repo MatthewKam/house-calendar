@@ -159,6 +159,24 @@ const writableCalendars = (db: ReturnType<typeof openDb>) =>
 	db.prepare(`SELECT name, writable FROM calendars WHERE provider = 'google' ORDER BY name`).all();
 
 describe('changing Google events from the wall', () => {
+	it('sends the time zone of a new event, and of new times', async () => {
+		const { app, db, google, events, send } = await setup();
+		const { id: calendarId } = db.prepare(`SELECT id FROM calendars WHERE name = 'Alex'`).get() as { id: string };
+		const timeZone = 'America/Los_Angeles';
+		const times = { allDay: false, start: '2026-10-08T00:00:00.000Z', end: '2026-10-08T01:00:00.000Z' };
+		const post = (extra: object) =>
+			app.inject({ method: 'POST', url: '/api/events', payload: { title: 'Party', ...times, calendarId, ...extra } });
+		expect((await post({ timeZone: 'Not/AZone' })).statusCode).toBe(400);
+		const made = await post({ timeZone });
+		expect(made.json()).toMatchObject({ timeZone, start: times.start });
+		const dentist = (await events()).find((e) => e.title === 'Dentist')!;
+		const patch = (payload: object) => app.inject({ method: 'PATCH', url: `/api/events/${dentist.id}`, payload });
+		expect((await patch({ ...times, timeZone })).json()).toMatchObject({ timeZone, start: times.start });
+		expect(await send()).toEqual({ sent: 2, conflicts: 0, failed: 0 });
+		for (const c of google.calls)
+			expect(c.body).toMatchObject({ start: { dateTime: times.start, timeZone }, end: { timeZone } });
+	});
+
 	it('lets the wall change only calendars the person can change, and only once they allowed it', async () => {
 		expect(writableCalendars((await setup()).db)).toEqual([
 			{ name: 'Alex', writable: 1 },

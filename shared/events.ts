@@ -56,6 +56,8 @@ export const EventInput = z.strictObject({
 	alert: AlertMinutes.optional(),
 	/** How it repeats; left out, it's just the once. */
 	repeat: Repeat.optional(),
+	/** Timed: the time zone it's kept in, so calendars don't show it as GMT (one that repeats: its rule's). */
+	timeZone: z.string().max(64).optional(),
 });
 
 /** Changing a repeating iCloud event: just the day opened, or every day. */
@@ -67,6 +69,8 @@ export const EventPatch = z
 		scope: Scope,
 		/** How it repeats, from this day on (kept on this wall only, so far); null: it stops after it. */
 		repeat: Repeat.nullable(),
+		/** The time zone its new times are in; left out, it keeps the one it has. */
+		timeZone: z.string().max(64),
 	})
 	.partial();
 
@@ -122,6 +126,8 @@ export const CalEvent = z.object({
 	end: z.string(),
 	/** synced, or pending_update / pending_delete while a wall edit waits to reach iCloud. */
 	syncState: z.string(),
+	/** Timed: the time zone it's kept in; null when that isn't known (or is UTC). */
+	timeZone: z.string().nullable(),
 	location: z.string().nullable(),
 	/** One day of a repeating iCloud event: edits here change that day only. */
 	repeats: z.boolean(),

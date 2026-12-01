@@ -354,6 +354,7 @@ export default function App() {
 											allDay: ev.allDay,
 											start: ev.start,
 											end: ev.end,
+											...(ev.timeZone ? { timeZone: ev.timeZone } : {}),
 										},
 									}),
 					}),

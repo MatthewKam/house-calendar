@@ -1,5 +1,5 @@
 import { parseRule, fromBasic, untilOf, withUntil } from './rule.ts';
-import { basic, rrule } from './repeat.ts';
+import { basic, knownZone, rrule } from './repeat.ts';
 import type { CalendarSource, EventStore, RemoteCalendar, RemoteEvent } from './types.ts';
 import type { Repeat } from '../../shared/repeat.ts';
 import type { Details } from './icalEdit.ts';
@@ -124,6 +124,7 @@ export function toRemoteEvent(e: GEvent): RemoteEvent | null {
 		end: allDay ? e.end.date! : new Date(e.end.dateTime!).toISOString(),
 		location: e.location?.replace(/\s*\n\s*/g, ', ').trim() || null,
 		notes: e.description?.trim() || null,
+		timeZone: allDay ? null : knownZone(e.start.timeZone),
 	};
 }
 
@@ -149,7 +150,9 @@ function toGoogle(c: Partial<Details>): Record<string, unknown> {
 	if (c.location !== undefined) body.location = c.location;
 	if (c.notes !== undefined) body.description = c.notes;
 	if (c.start !== undefined && c.end !== undefined) {
-		const at = (t: string) => (c.allDay ? { date: t, dateTime: null } : { dateTime: t, date: null });
+		const zone = knownZone(c.timeZone);
+		const at = (t: string) =>
+			c.allDay ? { date: t, dateTime: null } : { dateTime: t, date: null, ...(zone ? { timeZone: zone } : {}) };
 		body.start = at(c.start);
 		body.end = at(c.end);
 	}

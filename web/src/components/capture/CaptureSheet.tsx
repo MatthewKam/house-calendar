@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { NEEDS_INTERNET, useOnline } from '../../lib/useOnline';
 import { api, SprigError } from '../../lib/api';
 import { textOn, UNASSIGNED } from '../../lib/color';
-import { addDays, dayKey, fromDayKey, hhmm, toInstant } from '../../lib/dates';
+import { addDays, dayKey, deviceZone, fromDayKey, hhmm, toInstant } from '../../lib/dates';
 import { isDay } from '../../lib/lists';
 import { flyerTask, flyerType, switchFlyer, type FlyerType } from '../../lib/flyerType';
 import { flyerImage, uploadFlyer } from '../../lib/photos';
@@ -164,6 +164,7 @@ async function addCard(
 				memberIds: c.who,
 				allDay: false,
 				start,
+				timeZone: deviceZone(),
 				...extra,
 				end: end > start ? end : new Date(Date.parse(start) + 3_600_000).toISOString(),
 			});

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { DB } from './db.ts';
 import { syncOnce } from './sync.ts';
+import { knownZone } from './providers/repeat.ts';
 import { gaveWay, handOver, passwordSources } from './handover.ts';
 import { schemaOf } from './schemas.ts';
 import type { CalendarSource, RemoteEvent } from './providers/types.ts';
@@ -160,4 +161,5 @@ const toRemote = (e: PhoneEvent): RemoteEvent => ({
 	end: e.allDay ? e.end : new Date(e.end).toISOString(),
 	location: e.location?.replace(/\s*\n\s*/g, ', ') || null,
 	notes: e.notes || null,
+	timeZone: e.allDay ? null : knownZone(e.timeZone),
 });

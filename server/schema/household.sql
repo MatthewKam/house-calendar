@@ -1,4 +1,4 @@
--- A household's database (server/db.ts), at version 82. Written by server/schema.test.ts; don't edit by hand.
+-- A household's database (server/db.ts), at version 83. Written by server/schema.test.ts; don't edit by hand.
 
 CREATE TABLE auth (
     id        INTEGER PRIMARY KEY CHECK (id = 1),
@@ -193,7 +193,7 @@ CREATE TABLE events (
     sync_state  TEXT NOT NULL DEFAULT 'synced'
                 CHECK (sync_state IN ('synced','pending_create','pending_update','pending_delete')),
     updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-  , series_id TEXT, location TEXT, notes TEXT, photo_id TEXT REFERENCES photos(id) ON DELETE SET NULL);
+  , series_id TEXT, location TEXT, notes TEXT, photo_id TEXT REFERENCES photos(id) ON DELETE SET NULL, time_zone TEXT);
 
 CREATE INDEX events_calendar ON events(calendar_id);
 
