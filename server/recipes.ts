@@ -419,6 +419,7 @@ export function registerRecipes(
 			// The folder is made with the first picture (not before: the album's folder stays as it was).
 			if (pictures.length) mkdirSync(dir!, { recursive: true });
 			pictures.forEach((p, i) => writeFileSync(file(ids[i]), Buffer.from(p.data, 'base64')));
+			uploads.added(bytesOf(pictures));
 			db.transaction(() => {
 				db.prepare('INSERT INTO recipes (id, data, cover_id) VALUES (?, ?, ?)').run(
 					id,
@@ -451,6 +452,7 @@ export function registerRecipes(
 		const pictures = images(req.params.id);
 		db.prepare('DELETE FROM recipes WHERE id = ?').run(req.params.id);
 		if (dir) for (const p of pictures) rmSync(file(p.id), { force: true });
+		uploads.changed();
 		return reply.code(204).send();
 	});
 
@@ -477,6 +479,7 @@ export function registerRecipes(
 				writeFileSync(file(imageId), Buffer.from(p.data, 'base64'));
 				add.run(imageId, req.params.id, next + i, req.body.step);
 			});
+			uploads.added(bytesOf(req.body.images));
 			return toRecipe(get(req.params.id)!);
 		},
 	);
@@ -510,6 +513,7 @@ export function registerRecipes(
 			req.params.imageId,
 		);
 		if (dir) rmSync(file(req.params.imageId), { force: true });
+		uploads.changed();
 		return toRecipe(get(req.params.id)!);
 	});
 

@@ -1,3 +1,4 @@
+import type { UploadsUsed } from '../../../shared/uploads.ts';
 import type {
 	AuthenticationResponseJSON,
 	PublicKeyCredentialCreationOptionsJSON,
@@ -512,6 +513,7 @@ export const api = {
 	addMealTheme: (theme: MealThemeFields) => call<Plans>('POST', '/api/meal-themes', theme),
 	editMealTheme: (id: string, theme: MealThemeFields) => call<Plans>('PUT', `/api/meal-themes/${id}`, theme),
 	deleteMealTheme: (id: string) => call<Plans>('DELETE', `/api/meal-themes/${id}`),
+	uploads: () => call<UploadsUsed>('GET', '/api/uploads'),
 	photos: () => call<Photo[]>('GET', '/api/photos'),
 	updatePhoto: (id: string, p: PhotoPatch) => call<Photo>('PATCH', `/api/photos/${id}`, p),
 	deletePhoto: (id: string) => call<void>('DELETE', `/api/photos/${id}`),

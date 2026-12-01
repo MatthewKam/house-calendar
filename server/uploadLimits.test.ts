@@ -3,6 +3,7 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { household } from './testing.ts';
+import { usedText } from '../shared/uploads.ts';
 import type { Disk } from './uploadLimits.ts';
 
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(996)]);
@@ -72,5 +73,39 @@ describe('a nearly full disk', () => {
 		// Room again.
 		free = 500_000;
 		expect((await u.photo()).status).toBe(201);
+	});
+});
+
+describe("a household's space", () => {
+	it('counts photos, thumbnails and recipe pictures, refuses past the limit, and makes room when some go', async () => {
+		const u = uploader({ uploadLimits: { householdBytes: 4500 } });
+		const used = async () => (await u.call('GET', '/api/uploads')).body;
+		expect(await used()).toEqual({ used: 0, limit: 4500 });
+		const p = (await u.photo()).body;
+		await u.thumb(p.id);
+		// Sent again, a thumbnail takes the first one's place.
+		await u.thumb(p.id);
+		expect((await used()).used).toBe(2000);
+		const recipe = (await u.recipe(1)).body;
+		await u.addTo(recipe.id, 1);
+		expect((await used()).used).toBe(4000);
+		for (const res of [await u.photo(), await u.video(), await u.recipe(1), await u.addTo(recipe.id, 1)]) {
+			expect(res.status).toBe(413);
+			expect(res.body.error).toMatch(/photo space is full/);
+		}
+		await u.call('DELETE', `/api/photos/${p.id}`);
+		expect((await used()).used).toBe(2000);
+		expect((await u.photo()).status).toBe(201);
+		await u.call('DELETE', `/api/recipes/${recipe.id}/images/${recipe.images[0].id}`);
+		expect((await used()).used).toBe(2000);
+		await u.call('DELETE', `/api/recipes/${recipe.id}`);
+		expect((await used()).used).toBe(1000);
+		// The same when counted from the disk by a server that's just started.
+		expect((await uploader().call('GET', '/api/uploads')).body.used).toBe(1000);
+	});
+
+	it('is said in words', () => {
+		expect(usedText({ used: 310 * 1024 ** 2, limit: 5 * 1024 ** 3 })).toBe('310 MB of 5 GB used');
+		expect(usedText({ used: 2.1 * 1024 ** 3, limit: 5 * 1024 ** 3 })).toBe('2.1 GB of 5 GB used');
 	});
 });

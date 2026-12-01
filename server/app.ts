@@ -20,7 +20,7 @@ import { registerPhotos } from './photos.ts';
 import { registerDaily } from './daily.ts';
 import { registerGuard } from './auth.ts';
 import { registerClaudeLimit } from './claudeLimit.ts';
-import { uploadLimits, type Disk, type UploadLimits } from './uploadLimits.ts';
+import { registerUploads, uploadLimits, type Disk, type UploadLimits } from './uploadLimits.ts';
 import { registerPrivacyGuard } from './privacy.ts';
 import { registerReminders } from './reminders.ts';
 import { registerLists } from './lists.ts';
@@ -138,7 +138,8 @@ export function buildApp(
 	registerWeather(app, db, opts.weatherFetch);
 	registerDaily(app, db, opts.dailyFetch);
 	// How much may be uploaded, the album's and recipes' together (uploadLimits.ts).
-	const uploads = uploadLimits({ limits: opts.uploadLimits, disk: opts.disk });
+	const uploads = uploadLimits({ dir: opts.photosDir, limits: opts.uploadLimits, disk: opts.disk });
+	if (opts.photosDir) registerUploads(app, uploads);
 	if (opts.photosDir) registerPhotos(app, db, opts.photosDir, uploads);
 	registerReminders(app, db, opts.remindersToken, opts.onRemindersChanged);
 	registerLists(app, db, opts.liveLists);

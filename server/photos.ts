@@ -100,6 +100,7 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 				removePhoto(id);
 			} finally {
 				converting.delete(id);
+				uploads.changed();
 				try {
 					unlinkSync(upload(id));
 				} catch {
@@ -158,6 +159,7 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 			if (refused) return reply.code(refused.status).send({ error: refused.error });
 			const id = randomUUID();
 			writeFileSync(file(id), body);
+			uploads.added(body.length);
 			// New photos go into the screen saver unless the upload says otherwise.
 			const flyer = req.query.flyer === true;
 			db.prepare(
@@ -186,7 +188,7 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 			// As big as it says it is (or as big as one may be, when it doesn't), before any of it is written.
 			const size = Number(req.headers['content-length']) || MAX_VIDEO_BYTES;
 			if (size > MAX_VIDEO_BYTES) return reply.code(413).send({ error: TOO_BIG });
-			const refused = uploads.noRoom(size);
+			const refused = uploads.noRoom(size, 'video');
 			if (refused) return reply.code(refused.status).send({ error: refused.error });
 			const letGo = uploads.hold(size);
 			const id = randomUUID();
@@ -258,7 +260,9 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 		if (!Buffer.isBuffer(body) || !isJpeg(body)) return reply.code(415).send({ error: 'Thumbnails are JPEG' });
 		const refused = uploads.noRoom(body.length);
 		if (refused) return reply.code(refused.status).send({ error: refused.error });
+		const before = statSync(file(req.params.id, true), { throwIfNoEntry: false })?.size ?? 0;
 		writeFileSync(file(req.params.id, true), body);
+		uploads.added(body.length - before);
 		db.prepare('UPDATE photos SET has_thumb = 1 WHERE id = ?').run(req.params.id);
 		return toPhoto(get(req.params.id)!);
 	});
@@ -297,6 +301,7 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 	function removePhoto(id: string) {
 		const res = db.prepare('DELETE FROM photos WHERE id = ?').run(id);
 		if (!res.changes) return false;
+		uploads.changed();
 		for (const path of [file(id), file(id, true), video(id), upload(id)]) {
 			try {
 				unlinkSync(path);
