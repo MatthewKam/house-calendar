@@ -17,5 +17,5 @@ colour, so one file works on any colour, light or dark.
 
 Use: `background: var(--surface) url('/textures/paper.png') repeat;`
 
-Not used on any screen yet; a later feature will let people pick one. All of them show on the design page
+Not used on any screen yet; a later feature will let people pick one. All of them show on the design page, and on every colour and as whole pages at `/design/textures`
 (`/design` while developing).

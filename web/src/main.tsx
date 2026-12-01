@@ -113,13 +113,20 @@ if (!cookPage && !recipePage && !adminPage) {
 // developing: the built app (the site, the phone app) doesn't have it.
 const DesignPage = import.meta.env.DEV ? lazy(() => import('./components/design/DesignPage')) : null;
 const designPage = DesignPage && location.pathname === '/design';
+// Every texture on every colour, and as whole pages, to pick between them.
+const TexturesPage = import.meta.env.DEV ? lazy(() => import('./components/design/TexturesPage')) : null;
+const texturesPage = TexturesPage && location.pathname === '/design/textures';
 
 createRoot(document.getElementById('app')!).render(
 	<StrictMode>
 		<QueryClientProvider client={queryClient}>
 			{/* The last resort: anything that breaks and isn't caught nearer shows a message with Reload. */}
 			<ErrorBoundary what="Sprig" kind="app">
-				{designPage ? (
+				{texturesPage ? (
+					<Suspense fallback={null}>
+						<TexturesPage />
+					</Suspense>
+				) : designPage ? (
 					<Suspense fallback={null}>
 						<DesignPage />
 					</Suspense>
