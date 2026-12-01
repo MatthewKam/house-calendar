@@ -41,6 +41,9 @@ function apply(id: string) {
 		if (id) root.setProperty(name, textureUrl(id));
 		else root.removeProperty(name);
 	}
+	// Round the switches (the cards' color: white, or dark's own), so they stand clear of the grain.
+	if (id) root.setProperty('--switch-ring', '0 0 0 3px var(--surface)');
+	else root.removeProperty('--switch-ring');
 }
 
 /**
