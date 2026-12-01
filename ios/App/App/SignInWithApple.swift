@@ -1,5 +1,6 @@
 import AuthenticationServices
 import Capacitor
+import Security
 
 // Sign in with Apple through the iPhone's own sheet (Face ID, Hide My Email): Apple's web pop-up doesn't
 // work inside an app. The page gets the same ID token the pop-up gives and sends it to the server as
@@ -8,10 +9,10 @@ import Capacitor
 /** The app's web view, with the plugins that live in the app itself. */
 class AppViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
+        eraseFaceIdPins()
         bridge?.registerPluginInstance(SignInWithApplePlugin())
         bridge?.registerPluginInstance(AppAlertsPlugin())
         bridge?.registerPluginInstance(PhoneCalendarsPlugin())
-        bridge?.registerPluginInstance(FaceIdPinPlugin())
         bridge?.registerPluginInstance(KeepAwakePlugin())
         bridge?.registerPluginInstance(PurchasesPlugin())
         bridge?.registerPluginInstance(PhoneRemindersPlugin())
@@ -21,6 +22,14 @@ class AppViewController: CAPBridgeViewController {
         // their history (a link from one page to another, web/src/lib/usePage.ts), with the page before
         // sliding in under the finger.
         webView?.allowsBackForwardNavigationGestures = true
+    }
+
+    /// Sprig used to keep a grown-up's PIN behind Face ID; it doesn't anymore, so any kept on this device are
+    /// erased (deleting doesn't ask for Face ID). Can go once everyone's app is past the version that does this.
+    private func eraseFaceIdPins() {
+        SecItemDelete([
+            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.sprigfamily.app.pin",
+        ] as CFDictionary)
     }
 }
 
