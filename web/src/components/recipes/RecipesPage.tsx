@@ -32,6 +32,7 @@ import s from './Recipes.module.css';
 import { Segmented } from '../ui/Segmented';
 import { Input, Select } from '../ui/Field';
 import { Button } from '../ui/Button';
+import ConfirmDialog from '../ui/ConfirmDialog';
 
 /**
  * The time there is, and which recipes fit it: up to so many minutes, or the long ones (over an hour). A
@@ -97,19 +98,32 @@ export default function RecipesPage({
 	const [dropped, setDropped] = useState<File[] | null>(null);
 	// Which of them came from Snap it (it can be gone back to).
 	const [fromSnap, setFromSnap] = useState(false);
-	useEffect(() => {
-		if (!snapped) return;
-		setDropped(snapped);
-		setFromSnap(true);
-		setAdding(true);
-		onSnapped?.();
-	}, [snapped, onSnapped]);
-	const takeDrop = useCallback((images: File[]) => {
-		setFromSnap(false);
-		setDropped(images.slice(0, 6));
+	// Pictures that came while a recipe was unfinished in Add a recipe: asking before they replace it.
+	const unfinished = useRef(false);
+	const [waiting, setWaiting] = useState<{ images: File[]; snap: boolean } | null>(null);
+	// Counts the times pictures were taken: each is a fresh Add a recipe, so what was in it never comes back.
+	const [taken, setTaken] = useState(0);
+	const take = useCallback((images: File[], snap: boolean) => {
+		setWaiting(null);
+		setTaken((n) => n + 1);
+		setFromSnap(snap);
+		setDropped(images);
 		setAdding(true);
 	}, []);
-	const notAPicture = useCallback(() => setDropped(null), []);
+	const offer = useCallback(
+		(images: File[], snap: boolean) => {
+			if (unfinished.current) setWaiting({ images, snap });
+			else take(images, snap);
+		},
+		[take],
+	);
+	useEffect(() => {
+		if (!snapped) return;
+		offer(snapped, true);
+		onSnapped?.();
+	}, [snapped, onSnapped, offer]);
+	const takeDrop = useCallback((images: File[]) => offer(images.slice(0, 6), false), [offer]);
+	const notAPicture = useCallback(() => {}, []);
 	const dragging = useImageDrop(parent, takeDrop, notAPicture);
 	// The recipe open; one asked for from elsewhere (the calendar, Today) opens first.
 	const [open, setOpen] = useState<string | null>(takeWanted);
@@ -453,6 +467,8 @@ export default function RecipesPage({
 
 			{adding && (
 				<AddRecipe
+					key={taken}
+					unfinished={unfinished}
 					dropped={dropped}
 					onBack={
 						fromSnap && dropped
@@ -471,6 +487,21 @@ export default function RecipesPage({
 					}}
 					onAdded={(r) => setOpen(r.id)}
 				/>
+			)}
+			{waiting && (
+				<ConfirmDialog
+					title="Leave the recipe you're adding?"
+					confirmLabel="Read the new one"
+					cancelLabel="Keep it"
+					onConfirm={() => take(waiting.images, waiting.snap)}
+					onCancel={() => {
+						setWaiting(null);
+						// Not lost: back at Snap it, for once the recipe's saved or as a flyer.
+						if (waiting.snap) onSnapBack?.(waiting.images);
+					}}
+				>
+					It isn't saved yet. Reading the new {waiting.images.length > 1 ? 'photos' : 'photo'} replaces it.
+				</ConfirmDialog>
 			)}
 			{ideas && (
 				<DishIdeas
