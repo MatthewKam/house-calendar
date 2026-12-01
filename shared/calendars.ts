@@ -11,7 +11,7 @@ import { Repeat } from './repeat.ts';
  */
 export const Visibility = z.enum(['everyone', 'busy', 'private']);
 /** Where a synced calendar comes from. */
-export const Provider = z.enum(['icloud', 'google', 'phone']);
+export const Provider = z.enum(['icloud', 'google', 'phone', 'app']);
 
 /** A change to a synced calendar (PATCH /api/calendars/:id): any of these, at least one. */
 export const CalendarPatch = z

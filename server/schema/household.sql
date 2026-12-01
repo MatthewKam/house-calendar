@@ -1,4 +1,4 @@
--- A household's database (server/db.ts), at version 89. Written by server/schema.test.ts; don't edit by hand.
+-- A household's database (server/db.ts), at version 90. Written by server/schema.test.ts; don't edit by hand.
 
 CREATE TABLE auth (
     id        INTEGER PRIMARY KEY CHECK (id = 1),
@@ -6,9 +6,18 @@ CREATE TABLE auth (
     set_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
   , master_hash TEXT);
 
+CREATE TABLE calendar_apps (
+    id         TEXT PRIMARY KEY,
+    app        TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    link       TEXT NOT NULL,
+    time_zone  TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+
 CREATE TABLE "calendars" (
     id          TEXT PRIMARY KEY,
-    provider    TEXT NOT NULL CHECK (provider IN ('local','google','icloud','phone')),
+    provider    TEXT NOT NULL CHECK (provider IN ('local','google','icloud','phone','app')),
     remote_id   TEXT,
     name        TEXT NOT NULL,
     member_id   TEXT REFERENCES members(id) ON DELETE SET NULL,
@@ -17,8 +26,9 @@ CREATE TABLE "calendars" (
     color       TEXT,
     writable    INTEGER NOT NULL DEFAULT 1,
     source      TEXT,
-    visibility  TEXT NOT NULL DEFAULT 'everyone' CHECK (visibility IN ('everyone','busy','private'))
-  , account TEXT);
+    visibility  TEXT NOT NULL DEFAULT 'everyone' CHECK (visibility IN ('everyone','busy','private')),
+    account     TEXT
+  );
 
 CREATE UNIQUE INDEX calendars_remote ON calendars(provider, remote_id) WHERE remote_id IS NOT NULL;
 

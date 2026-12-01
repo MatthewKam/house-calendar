@@ -27,6 +27,8 @@ const OFF: [string, RegExp][] = [
 	['POST', /^\/api\/photos(\/video)?$/],
 	['POST', /^\/api\/recipes\/[^/]+\/images$/],
 	['POST', /^\/api\/connections\/icloud$/],
+	['*', /^\/api\/calendar-apps\/[^/]+$/],
+	['POST', /^\/api\/calendar-apps$/],
 	['PUT', /^\/api\/phone-calendars\/[^/]+$/],
 	['POST', /^\/api\/lists\/[^/]+\/reminders$/],
 	['PUT', /^\/api\/phone-reminders\/[^/]+$/],

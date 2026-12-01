@@ -247,6 +247,7 @@ function validateTimes(ev: Pick<EventFields, 'allDay' | 'start' | 'end'>): strin
 // Synced events can be changed here only when the calendar service takes edits (iCloud and Google do).
 const READ_ONLY = 'This event comes from iCloud. Change it on your iPhone or Mac.';
 const GOOGLE_READ_ONLY = 'This event comes from Google Calendar. Change it there.';
+const APP_READ_ONLY = "This event comes from another app's calendar. Change it in that app.";
 const PHONE_READ_ONLY =
 	"This event comes from a phone that can't take changes from Sprig yet. Change it on that phone.";
 
@@ -475,11 +476,16 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 	/** A Google calendar Sprig can't change (shared read-only, or connected before it could): changed in Google. */
 	const googleReadOnly = (calendarId: string) =>
 		!!db.prepare(`SELECT 1 FROM calendars WHERE id = ? AND provider = 'google' AND writable = 0`).get(calendarId);
+	/** Another app's calendar, read from its link: changed in the app. */
+	const isApp = (calendarId: string) =>
+		!!db.prepare(`SELECT 1 FROM calendars WHERE id = ? AND provider = 'app'`).get(calendarId);
 	/** Why a calendar that can't take changes can't: a phone's (an older build), or iCloud's. */
 	const readOnlyWhy = (calendarId: string) =>
 		db.prepare(`SELECT 1 FROM calendars WHERE id = ? AND provider = 'phone'`).get(calendarId)
 			? PHONE_READ_ONLY
-			: READ_ONLY;
+			: isApp(calendarId)
+				? APP_READ_ONLY
+				: READ_ONLY;
 	const writable = (calendarId: string) =>
 		!!syncedEdits && !!db.prepare('SELECT 1 FROM calendars WHERE id = ? AND writable = 1').get(calendarId);
 	type Details = { title: string; allDay: boolean; start: string; end: string; location?: string | null };
@@ -727,6 +733,7 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 			const undo = req.query.undo === '1';
 			if (row.calendar_id !== 'local') {
 				if (googleReadOnly(row.calendar_id)) return reply.code(409).send({ error: GOOGLE_READ_ONLY });
+				if (isApp(row.calendar_id)) return reply.code(409).send({ error: APP_READ_ONLY });
 				if (!syncedEdits) return reply.code(409).send({ error: READ_ONLY });
 				if (!writable(row.calendar_id)) return reply.code(409).send({ error: readOnlyWhy(row.calendar_id) });
 				if (ruleWaiting(db, row)) return reply.code(409).send({ error: PHONE_WAITING });

@@ -4,7 +4,7 @@ import type { RemoteEvent } from './types.ts';
 
 // Stop walking a recurrence rule after this many occurrences, so a daily event that started
 // decades ago (or a malformed rule) can't stall a sync.
-const MAX_OCCURRENCES = 20_000;
+export const MAX_OCCURRENCES = 20_000;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const dayOf = (t: ICAL.Time) => `${t.year}-${pad(t.month)}-${pad(t.day)}`;
@@ -25,13 +25,13 @@ function times(start: ICAL.Time, end: ICAL.Time): Pick<RemoteEvent, 'allDay' | '
 }
 
 /** An event's LOCATION on one line (Apple puts the place name and street on separate lines). */
-const locationOf = (c: ICAL.Component) =>
+export const locationOf = (c: ICAL.Component) =>
 	String(c.getFirstPropertyValue('location') ?? '')
 		.replace(/\s*\n\s*/g, ', ')
 		.trim() || null;
 
 /** An event's notes (DESCRIPTION), or null. */
-const notesOf = (c: ICAL.Component) => String(c.getFirstPropertyValue('description') ?? '').trim() || null;
+export const notesOf = (c: ICAL.Component) => String(c.getFirstPropertyValue('description') ?? '').trim() || null;
 
 /** The time zone a timed event is kept in, or null. */
 const zoneOf = (c: ICAL.Component) => {
@@ -39,7 +39,8 @@ const zoneOf = (c: ICAL.Component) => {
 	return knownZone(typeof tzid === 'string' ? tzid : null);
 };
 
-const cancelled = (c: ICAL.Component) => String(c.getFirstPropertyValue('status') ?? '').toUpperCase() === 'CANCELLED';
+export const cancelled = (c: ICAL.Component) =>
+	String(c.getFirstPropertyValue('status') ?? '').toUpperCase() === 'CANCELLED';
 
 /**
  * Turns one CalDAV resource (a VCALENDAR holding an event and any edited occurrences of it)

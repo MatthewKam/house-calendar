@@ -22,6 +22,7 @@ import { plans } from './plans.ts';
 import { askLog } from './claudeLimit.ts';
 import { serverHealth } from './health.ts';
 import { icloudCalendars } from './icloudSync.ts';
+import { calendarApps } from './calendarApps.ts';
 import { loadKey, sealer } from './secrets.ts';
 import { loadVapid, webPusher } from './push.ts';
 import { applePusher } from './apns.ts';
@@ -126,6 +127,7 @@ const households = householdRegistry((h) => {
 	let reminders: ReturnType<typeof syncRunner> | null = null;
 	let google: ReturnType<typeof googleCalendars> | null = null;
 	let icloud: ReturnType<typeof icloudCalendars> | null = null;
+	let apps: ReturnType<typeof calendarApps> | null = null;
 	const app = buildApp(db, {
 		photosDir: fromStored(dataDir, h.photos_dir),
 		// Not while developing: a nearly full laptop is no reason to refuse a photo.
@@ -147,7 +149,8 @@ const households = householdRegistry((h) => {
 			remove: (id) => icloud?.remove(id) ?? Promise.resolve(false),
 			connect: (c) => icloud!.connect(c),
 		},
-		syncNow: () => Promise.all([sync?.now(), google?.now(), icloud?.now()]).then(() => {}),
+		calendarApps: () => apps!,
+		syncNow: () => Promise.all([sync?.now(), google?.now(), icloud?.now(), apps?.now()]).then(() => {}),
 		// Any household can connect iCloud or Google, so edits to its calendars can always be sent back.
 		syncedEdits: {
 			store: (key) => (key === 'icloud' ? sync?.store : (icloud?.store(key) ?? google?.store(key))) ?? null,
@@ -209,6 +212,7 @@ const households = householdRegistry((h) => {
 	}
 	icloud = icloudCalendars(db, { sealer: secrets, log: app.log });
 	icloud.refresh();
+	apps = calendarApps(db, { sealer: secrets, log: app.log });
 	if (legacy && process.platform === 'darwin' && (env.REMINDERS_MAC === '1' || env.REMINDERS_SHORTCUT)) {
 		const minutes = Number(env.REMINDERS_MINUTES ?? env.REMINDERS_SHORTCUT_MINUTES) || 5;
 		reminders =
@@ -236,6 +240,7 @@ const households = householdRegistry((h) => {
 			sync?.stop();
 			google?.stop();
 			icloud?.stop();
+			apps?.stop();
 			reminders?.stop();
 			await app.close();
 			db.close();

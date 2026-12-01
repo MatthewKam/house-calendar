@@ -112,6 +112,8 @@ describe('the demo', () => {
 			['POST', '/api/recipes/read'],
 			['POST', '/api/photos'],
 			['POST', '/api/connections/icloud'],
+			['POST', '/api/calendar-apps'],
+			['POST', '/api/calendar-apps/check'],
 			['POST', '/api/push'],
 			['GET', '/api/account/google/connect'],
 			['PUT', '/api/account/pin'],
