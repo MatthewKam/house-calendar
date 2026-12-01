@@ -319,7 +319,13 @@ describe('the admin page', () => {
 		await tester.post('/api/account/households', { name: 'Test', yourName: 'T' });
 		const alex = await guardian();
 		await pat.post('/api/crash', { message: 'Error: broke', place: 'Today' });
+		accounts
+			.prepare(
+				`INSERT INTO ai_daily SELECT ?, id, 'snap', 3, 2, 9000, 1200, 60000 FROM households WHERE name = 'The Lees'`,
+			)
+			.run(new Date().toISOString().slice(0, 10));
 		const { body } = await alex.get('/api/admin/overview');
+		expect(body.ai).toMatchObject([{ household: 1, kind: 'snap', calls: 3, uses: 2, costMicros: 60000 }]);
 		expect(body.households).toMatchObject([
 			{ number: 1, tag: null, guardians: 1, kids: 0, devices: { user: 1 } },
 			{ number: 2, tag: 'test' },

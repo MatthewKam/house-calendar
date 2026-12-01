@@ -11,7 +11,8 @@ import { isIP } from 'node:net';
 import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DB } from './db.ts';
-import { askOptions, whileWaiting } from './askAi.ts';
+import { askClaude, whileWaiting } from './askAi.ts';
+import type { Billed } from './aiLog.ts';
 import { aiProblem, Plain } from './aiProblem.ts';
 import { schemaOf } from './schemas.ts';
 import {
@@ -42,7 +43,7 @@ type Read = z.infer<typeof Read>;
 export type RecipeInput =
 	{ images: { mediaType: string; data: string }[] } | { page: { url: string; text: string } } | { text: string };
 /** Reads pictures, a page or pasted words into a recipe (Claude; replaced in tests). */
-export type ReadRecipeFn = (input: RecipeInput, signal?: AbortSignal) => Promise<Read>;
+export type ReadRecipeFn = (input: RecipeInput, signal?: AbortSignal, billed?: Billed) => Promise<Read>;
 
 const SYSTEM = `You turn a recipe into a recipe card for a family's recipe book. The recipe comes as pictures (screenshots,
 a photo of a cookbook page; a recipe can run across several pictures, in order), as a web page,
@@ -70,7 +71,7 @@ If it isn't a recipe, give a title saying so and leave the rest empty.`;
 
 /** Claude: reads the pictures, the page or the words. Sent to the Anthropic API. */
 export function claudeReadRecipe(client = new Anthropic()): ReadRecipeFn {
-	return async (input, signal) => {
+	return async (input, signal, billed) => {
 		const content =
 			'images' in input
 				? [
@@ -83,21 +84,20 @@ export function claudeReadRecipe(client = new Anthropic()): ReadRecipeFn {
 				: 'text' in input
 					? `Make a recipe card from this pasted text:\n\n${input.text}`
 					: `Make a recipe card from this page (${input.page.url}):\n\n${input.page.text}`;
-		const response = await client.beta.messages.parse(
+		const answer = await askClaude(
+			client,
 			{
-				model: 'claude-opus-5-5',
-				max_tokens: 16000,
-				output_config: { effort: 'low', format: betaZodOutputFormat(Read) },
-				betas: ['server-side-fallback-2026-07-01'],
-				fallbacks: 'default',
+				kind: 'recipe',
+				maxTokens: 16000,
+				format: betaZodOutputFormat(Read),
 				system: SYSTEM,
-				messages: [{ role: 'user', content }],
+				refused: "Sprig couldn't read that",
+				content,
 			},
-			askOptions(signal),
+			signal,
+			billed,
 		);
-		if (response.stop_reason === 'refusal') throw new Plain("Sprig couldn't read that");
-		if (!response.parsed_output) throw new Error(`Nothing came back (stop reason: ${response.stop_reason})`);
-		return response.parsed_output;
+		return answer;
 	};
 }
 
@@ -287,6 +287,8 @@ export function registerRecipes(
 		/** Where pictures are kept; without it, recipes have none. */
 		dir?: string;
 		read?: ReadRecipeFn;
+		/** Told what each reading took (aiLog.ts). */
+		billed?: Billed;
 		/** How links are fetched and their sites' addresses found (replaced in tests). */
 		/** How much may be uploaded (uploadLimits.ts). */
 		uploads: Uploads;
@@ -372,11 +374,11 @@ export function registerRecipes(
 			const signal = whileWaiting(reply);
 			try {
 				if ('images' in req.body) {
-					const found = await read({ images: req.body.images }, signal);
+					const found = await read({ images: req.body.images }, signal, opts.billed);
 					return { recipe: { ...found.recipe, sourceUrl: null }, cover: found.cover, image: null };
 				}
 				if ('text' in req.body) {
-					const found = await read({ text: req.body.text.trim() }, signal);
+					const found = await read({ text: req.body.text.trim() }, signal, opts.billed);
 					return { recipe: { ...found.recipe, sourceUrl: null }, cover: null, image: null };
 				}
 				const url = req.body.url;
@@ -384,7 +386,11 @@ export function registerRecipes(
 				const html = page.body.toString('utf8');
 				const data = recipeData(html);
 				// The recipe data when the page has it (clean and short), else the page's words.
-				const found = await read({ page: { url, text: data ? JSON.stringify(data) : pageText(html) } }, signal);
+				const found = await read(
+					{ page: { url, text: data ? JSON.stringify(data) : pageText(html) } },
+					signal,
+					opts.billed,
+				);
 				// The page's own photo of the dish, to keep with it.
 				let image: RecipeDraft['image'] = null;
 				const photo = pagePhoto(data, html, url);

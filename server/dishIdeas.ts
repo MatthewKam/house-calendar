@@ -3,8 +3,9 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { DB } from './db.ts';
-import { askOptions, whileWaiting } from './askAi.ts';
-import { aiProblem, Plain } from './aiProblem.ts';
+import { askClaude, whileWaiting } from './askAi.ts';
+import type { Billed } from './aiLog.ts';
+import { aiProblem } from './aiProblem.ts';
 import { schemaOf } from './schemas.ts';
 import { ageRanges, localDay } from './stages.ts';
 import { DishIdea, IdeasRequest, SurprisePick, SurpriseRequest, type RecipeFields } from '../shared/recipes.ts';
@@ -32,7 +33,7 @@ export interface IdeasInput {
 	seen: string[];
 }
 /** Suggests dishes (Claude; replaced in tests). */
-export type IdeasFn = (input: IdeasInput, signal?: AbortSignal) => Promise<DishIdea[]>;
+export type IdeasFn = (input: IdeasInput, signal?: AbortSignal, billed?: Billed) => Promise<DishIdea[]>;
 
 const SYSTEM = `You suggest dishes for a family to cook, for a night they're out of ideas. They'll search for a recipe for
 each one they like, so give dishes, not recipes. kids: the age ranges of
@@ -63,7 +64,7 @@ export interface SurpriseInput {
 	seen: string[];
 }
 /** Picks one dish (Claude; replaced in tests). */
-export type SurpriseFn = (input: SurpriseInput, signal?: AbortSignal) => Promise<SurprisePick>;
+export type SurpriseFn = (input: SurpriseInput, signal?: AbortSignal, billed?: Billed) => Promise<SurprisePick>;
 
 const SURPRISE = `You pick one dish for a family to cook today, suited to the weather: warm and hearty when it's cold or wet,
 light and fresh (or no oven) when it's hot, anything when it's mild. kids: the age ranges of their
@@ -82,43 +83,41 @@ else; no whole nuts, or other choking risks, for a child under 4.
 
 /** Claude: picks the one. Sent to the Anthropic API. */
 export function claudeSurprise(client = new Anthropic()): SurpriseFn {
-	return async (input, signal) => {
-		const response = await client.beta.messages.parse(
+	return async (input, signal, billed) => {
+		const answer = await askClaude(
+			client,
 			{
-				model: 'claude-opus-5-5',
-				max_tokens: 2000,
-				output_config: { effort: 'low', format: betaZodOutputFormat(z.object({ pick: SurprisePick })) },
-				betas: ['server-side-fallback-2026-07-01'],
-				fallbacks: 'default',
+				kind: 'surprise',
+				maxTokens: 2000,
+				format: betaZodOutputFormat(z.object({ pick: SurprisePick })),
 				system: SURPRISE,
-				messages: [{ role: 'user', content: JSON.stringify(input) }],
+				refused: "Couldn't pick one just now",
+				content: JSON.stringify(input),
 			},
-			askOptions(signal),
+			signal,
+			billed,
 		);
-		if (response.stop_reason === 'refusal') throw new Plain("Couldn't pick one just now");
-		if (!response.parsed_output) throw new Error(`Nothing came back (stop reason: ${response.stop_reason})`);
-		return response.parsed_output.pick;
+		return answer.pick;
 	};
 }
 
 /** Claude: picks the dishes. Sent to the Anthropic API. */
 export function claudeDishIdeas(client = new Anthropic()): IdeasFn {
-	return async (input, signal) => {
-		const response = await client.beta.messages.parse(
+	return async (input, signal, billed) => {
+		const answer = await askClaude(
+			client,
 			{
-				model: 'claude-opus-5-5',
-				max_tokens: 4000,
-				output_config: { effort: 'low', format: betaZodOutputFormat(Ideas) },
-				betas: ['server-side-fallback-2026-07-01'],
-				fallbacks: 'default',
+				kind: 'ideas',
+				maxTokens: 4000,
+				format: betaZodOutputFormat(Ideas),
 				system: SYSTEM,
-				messages: [{ role: 'user', content: JSON.stringify(input) }],
+				refused: "Couldn't think of any just now",
+				content: JSON.stringify(input),
 			},
-			askOptions(signal),
+			signal,
+			billed,
 		);
-		if (response.stop_reason === 'refusal') throw new Plain("Couldn't think of any just now");
-		if (!response.parsed_output) throw new Error(`Nothing came back (stop reason: ${response.stop_reason})`);
-		return response.parsed_output.ideas;
+		return answer.ideas;
 	};
 }
 
@@ -172,6 +171,7 @@ export function registerDishIdeas(
 	surprise?: SurpriseFn,
 	/** Chance, from 0 to 1 (replaced in tests). */
 	random: () => number = Math.random,
+	billed?: Billed,
 ) {
 	app.post<{ Body: z.infer<typeof IdeasRequest> }>(
 		'/api/recipes/ideas',
@@ -183,6 +183,7 @@ export function registerDishIdeas(
 				const found = await ideas(
 					{ book, allergies: allergiesOf(db), kids: kidsOf(db), ...req.body },
 					whileWaiting(reply),
+					billed,
 				);
 				// Nothing already in the book or shown, whatever came back.
 				const known = new Set([...book.map((b) => b.title), ...req.body.seen].map((t) => t.toLowerCase()));
@@ -216,6 +217,7 @@ export function registerDishIdeas(
 						...req.body,
 					},
 					whileWaiting(reply),
+					billed,
 				);
 				// A book recipe only by an id that's really there (or its title); a "new" one already in the book is that one.
 				const mine =

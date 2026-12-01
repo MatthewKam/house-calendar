@@ -105,6 +105,14 @@ export function adminRoutes(app: FastifyInstance, accounts: AccountsDB, x: Sessi
 			}
 		}
 
+		const ai = accounts
+			.prepare(
+				`SELECT a.day, h.rowid AS household, a.kind, a.calls, a.uses, a.input_tokens AS inputTokens,
+				   a.output_tokens AS outputTokens, a.cost_micros AS costMicros
+				 FROM ai_daily a JOIN households h ON h.id = a.household_id WHERE a.day >= ? ORDER BY a.day`,
+			)
+			.all(from) as AdminOverview['ai'];
+
 		const signUps = (
 			accounts
 				.prepare(
@@ -171,6 +179,7 @@ export function adminRoutes(app: FastifyInstance, accounts: AccountsDB, x: Sessi
 			signUps,
 			days: [...days.values()],
 			uses: [...uses.values()],
+			ai,
 			crashes,
 		};
 	}

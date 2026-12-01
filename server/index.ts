@@ -17,6 +17,7 @@ import { googleCalendars } from './googleSync.ts';
 import { deleteOldHistory } from './retention.ts';
 import { crashLog } from './crashes.ts';
 import { usageLog } from './usage.ts';
+import { aiLog } from './aiLog.ts';
 import { serverHealth } from './health.ts';
 import { icloudCalendars } from './icloudSync.ts';
 import { loadKey, sealer } from './secrets.ts';
@@ -47,6 +48,10 @@ const crashes = crashLog(accounts);
 // The usage log (usage.ts): counts per household per day, for the admin page.
 const usage = usageLog(accounts);
 usage.start();
+// What asking Claude costs (aiLog.ts): per household per day, for the admin page and the plans' limits to come.
+const ai = aiLog(accounts);
+ai.forgetOld();
+setInterval(() => ai.forgetOld(), 24 * 3_600_000).unref();
 // The server's own health (health.ts): memory, disk, how busy, how fast, syncs behind; for the admin page.
 const health = serverHealth({
 	dataDir,
@@ -115,6 +120,7 @@ const households = householdRegistry((h) => {
 		disk: env.NODE_ENV === 'production' ? diskOf(dataDir) : undefined,
 		onServerError: (err, where) => crashes.server(err, { ...where, householdId: h.id }),
 		onUsage: (metric) => usage.count(h.id, metric),
+		onAi: (call) => ai.record(h.id, call),
 		onTiming: health.timing,
 		sync: () =>
 			combineStatus([...(sync ? [sync.status] : []), ...(google?.statuses() ?? []), ...(icloud?.statuses() ?? [])]),

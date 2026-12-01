@@ -208,6 +208,20 @@ const migrations: string[] = [
     PRIMARY KEY (day, household_id, metric)
   );
   `,
+	// What asking Claude costs (aiLog.ts): counts, tokens and price per household per day, never what was asked.
+	`
+  CREATE TABLE ai_daily (
+    day           TEXT NOT NULL,
+    household_id  TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    kind          TEXT NOT NULL,
+    calls         INTEGER NOT NULL,
+    uses          INTEGER NOT NULL,
+    input_tokens  INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    cost_micros   INTEGER NOT NULL,
+    PRIMARY KEY (day, household_id, kind)
+  );
+  `,
 ];
 
 export function openAccounts(file: string): AccountsDB {

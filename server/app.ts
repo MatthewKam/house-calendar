@@ -19,6 +19,7 @@ import { registerWeather } from './weather.ts';
 import { registerPhotos } from './photos.ts';
 import { registerDaily } from './daily.ts';
 import { registerGuard } from './auth.ts';
+import type { Billed } from './aiLog.ts';
 import { registerClaudeLimit } from './claudeLimit.ts';
 import { registerUploads, uploadLimits, type Disk, type UploadLimits } from './uploadLimits.ts';
 import { registerPrivacyGuard } from './privacy.ts';
@@ -100,6 +101,8 @@ export function buildApp(
 		onServerError?: (err: Error, where: { method: string; route?: string }) => void;
 		/** Told of each change that went through, by route, for the usage log (usage.ts). */
 		onUsage?: (metric: string) => void;
+		/** Told what each call to Claude took (aiLog.ts). */
+		onAi?: Billed;
 		/** Told how long each answer took, by route, for the server health (health.ts). */
 		onTiming?: (route: string, ms: number) => void;
 	} = {},
@@ -149,19 +152,20 @@ export function buildApp(
 	registerEventAlerts(app, db);
 	registerDayPlans(app, db);
 	registerPackLists(app, db);
-	registerCapture(app, db, opts.understand);
+	registerCapture(app, db, opts.understand, opts.onAi);
 	// Recipe pictures sit beside the album's.
 	registerRecipes(app, db, {
 		dir: opts.photosDir && join(opts.photosDir, 'recipes'),
 		uploads,
 		read: opts.readRecipe,
+		billed: opts.onAi,
 		fetchImpl: opts.recipeFetch,
 		resolve: opts.recipeResolve,
 	});
 	registerRecipeShopping(app, db, opts.liveLists);
 	registerCook(app, db, { dir: opts.photosDir && join(opts.photosDir, 'recipes'), live: opts.liveLists });
 	registerRecipeShare(app, db, { dir: opts.photosDir && join(opts.photosDir, 'recipes') });
-	registerDishIdeas(app, db, opts.dishIdeas, opts.surprise, opts.random);
+	registerDishIdeas(app, db, opts.dishIdeas, opts.surprise, opts.random, opts.onAi);
 	registerMeals(app, db);
 	registerLearn(app, db, opts.push);
 

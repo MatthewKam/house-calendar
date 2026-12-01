@@ -9,6 +9,7 @@ import { Tag } from '../ui/Chip';
 import { Button } from '../ui/Button';
 import DayChart, { shortDay } from './DayChart';
 import Health from './Health';
+import AiCosts from './AiCosts';
 import { areaName, areaOf, isAutomatic, routeName } from './features';
 import s from './Admin.module.css';
 
@@ -154,6 +155,7 @@ function Overview({
 					</Card>
 				</div>
 
+				<AiCosts ai={data.ai} counts={counts} today={today} />
 				<Features data={data} counts={counts} />
 				<Crashes crashes={data.crashes} tagOf={tagOf} />
 				<Households households={households} today={today} />

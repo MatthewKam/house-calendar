@@ -3,8 +3,9 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { DB } from './db.ts';
-import { askOptions, whileWaiting } from './askAi.ts';
-import { aiProblem, Plain } from './aiProblem.ts';
+import { askClaude, whileWaiting } from './askAi.ts';
+import type { Billed } from './aiLog.ts';
+import { aiProblem } from './aiProblem.ts';
 import { isDay, schemaOf } from './schemas.ts';
 import { CaptureRequest, type CaptureOn, type Captured, type Proposal } from '../shared/capture.ts';
 import { kidIds } from './privacy.ts';
@@ -76,7 +77,12 @@ export interface CaptureContext {
 /** `tasks`: look for task lists' things too. */
 export type CaptureInput = { text: string; tasks?: boolean } | { image: { mediaType: string; data: string } };
 /** Reads words or a photo into what it asks for (Claude; replaced in tests). */
-export type Understand = (input: CaptureInput, ctx: CaptureContext, signal?: AbortSignal) => Promise<Found>;
+export type Understand = (
+	input: CaptureInput,
+	ctx: CaptureContext,
+	signal?: AbortSignal,
+	billed?: Billed,
+) => Promise<Found>;
 
 /** A card the app shows (shared/capture.ts). */
 export type { Proposal };
@@ -125,42 +131,36 @@ isn't something to add; an empty list is fine.`;
 
 /** Claude: reads the words or the photo. Sent to the Anthropic API. */
 export function claudeUnderstand(client = new Anthropic()): Understand {
-	return async (input, ctx, signal) => {
+	return async (input, ctx, signal, billed) => {
 		const context = JSON.stringify(ctx);
 		const tasks = 'text' in input && !!input.tasks;
-		const response = await client.beta.messages.parse(
+		const answer = await askClaude(
+			client,
 			{
-				model: 'claude-opus-5-5',
-				max_tokens: 8000,
-				output_config: { effort: 'low', format: betaZodOutputFormat(tasks ? FoundTasks : Found) },
-				betas: ['server-side-fallback-2026-07-01'],
-				fallbacks: 'default',
+				kind: 'text' in input ? 'say' : 'snap',
+				maxTokens: 8000,
+				format: betaZodOutputFormat(tasks ? FoundTasks : Found),
 				system: tasks ? SYSTEM_TASKS : SYSTEM,
-				messages: [
-					{
-						role: 'user',
-						content:
-							'text' in input
-								? `${context}\n\nThey said: ${JSON.stringify(input.text)}`
-								: [
-										{
-											type: 'image',
-											source: {
-												type: 'base64',
-												media_type: input.image.mediaType as 'image/jpeg',
-												data: input.image.data,
-											},
-										},
-										{ type: 'text', text: `${context}\n\nThis is a photo they took. Find what to add from it.` },
-									],
-					},
-				],
+				refused: "Sprig couldn't read that",
+				content:
+					'text' in input
+						? `${context}\n\nThey said: ${JSON.stringify(input.text)}`
+						: [
+								{
+									type: 'image',
+									source: {
+										type: 'base64',
+										media_type: input.image.mediaType as 'image/jpeg',
+										data: input.image.data,
+									},
+								},
+								{ type: 'text', text: `${context}\n\nThis is a photo they took. Find what to add from it.` },
+							],
 			},
-			askOptions(signal),
+			signal,
+			billed,
 		);
-		if (response.stop_reason === 'refusal') throw new Plain("Sprig couldn't read that");
-		if (!response.parsed_output) throw new Error(`Nothing came back (stop reason: ${response.stop_reason})`);
-		return response.parsed_output.items;
+		return answer.items;
 	};
 }
 
@@ -336,7 +336,7 @@ const realZone = (tz: string) => {
 	}
 };
 
-export function registerCapture(app: FastifyInstance, db: DB, understand?: Understand) {
+export function registerCapture(app: FastifyInstance, db: DB, understand?: Understand, billed?: Billed) {
 	app.get('/api/capture', async (): Promise<CaptureOn> => ({ on: !!understand }));
 
 	// A grown-up's (auth.ts). A photo comes as base64, shrunk on the phone first.
@@ -376,6 +376,7 @@ export function registerCapture(app: FastifyInstance, db: DB, understand?: Under
 						lists,
 					},
 					whileWaiting(reply),
+					billed,
 				);
 			} catch (err) {
 				req.log.warn({ err }, 'Capture failed');

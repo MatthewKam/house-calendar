@@ -1,6 +1,8 @@
 // What the admin page (web/src/components/admin) gets from GET /api/admin/overview (server/hosted/admin.ts).
 // Households by number only: no names, emails or anything they put in.
 
+import type { AiKind } from './ai.ts';
+
 /** Whose a household is: yours (your own sign-in, or the household from before accounts), one of your test
  *  accounts', App Review's, a site demo, or a real family's (null). */
 export type HouseholdTag = 'you' | 'test' | 'review' | 'demo' | null;
@@ -33,6 +35,20 @@ export interface AdminUse {
 	count: number;
 }
 
+/** One household's AI on one day, by kind: from the AI log (server/aiLog.ts). */
+export interface AdminAi {
+	day: string;
+	household: number;
+	kind: AiKind;
+	/** Answers paid for, and those that could be used (what a plan's limit counts). */
+	calls: number;
+	uses: number;
+	inputTokens: number;
+	outputTokens: number;
+	/** In millionths of a dollar. */
+	costMicros: number;
+}
+
 export interface AdminCrash {
 	id: string;
 	source: 'app' | 'server';
@@ -59,6 +75,8 @@ export interface AdminOverview {
 	days: AdminDay[];
 	/** Changes over the last 30 days, by route and household. */
 	uses: AdminUse[];
+	/** What AI cost. */
+	ai: AdminAi[];
 	crashes: AdminCrash[];
 	/** The server's own health, when it's measured (always, once running). */
 	health: AdminHealth | null;

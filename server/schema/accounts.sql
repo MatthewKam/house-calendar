@@ -1,4 +1,16 @@
--- The accounts database (server/accounts.ts), at version 13. Written by server/schema.test.ts; don't edit by hand.
+-- The accounts database (server/accounts.ts), at version 14. Written by server/schema.test.ts; don't edit by hand.
+
+CREATE TABLE ai_daily (
+    day           TEXT NOT NULL,
+    household_id  TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    kind          TEXT NOT NULL,
+    calls         INTEGER NOT NULL,
+    uses          INTEGER NOT NULL,
+    input_tokens  INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    cost_micros   INTEGER NOT NULL,
+    PRIMARY KEY (day, household_id, kind)
+  );
 
 CREATE TABLE child_consent_log (
     household_id  TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
