@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AccountsDB } from '../accounts.ts';
 import type { AdminFound, AdminOverview, HouseholdTag } from '../../shared/admin.ts';
+import { CLAUDE_LIMITS } from '../claudeLimit.ts';
 import type { ServerOptions, Sessions } from './session.ts';
 
 // The admin page's data (web/src/components/admin): for the one admin, ADMIN_EMAIL, signed in on their own
@@ -113,6 +114,13 @@ export function adminRoutes(app: FastifyInstance, accounts: AccountsDB, x: Sessi
 			)
 			.all(from) as AdminOverview['ai'];
 
+		const aiAsks = accounts
+			.prepare(
+				`SELECT h.rowid AS household, COUNT(*) AS count FROM ai_asks a JOIN households h ON h.id = a.household_id
+				 WHERE a.at > ? GROUP BY h.rowid ORDER BY count DESC, h.rowid`,
+			)
+			.all(new Date(Date.now() - 86_400_000).toISOString()) as AdminOverview['aiAsks'];
+
 		const signUps = (
 			accounts
 				.prepare(
@@ -182,6 +190,8 @@ export function adminRoutes(app: FastifyInstance, accounts: AccountsDB, x: Sessi
 			days: [...days.values()],
 			uses: [...uses.values()],
 			ai,
+			aiAsks,
+			aiPerDay: CLAUDE_LIMITS.perDay,
 			crashes,
 		};
 	}

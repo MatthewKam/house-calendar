@@ -140,7 +140,7 @@ function Overview({
 					</Card>
 				</div>
 
-				<AiCosts ai={data.ai} counts={counts} today={today} />
+				<AiCosts ai={data.ai} asks={data.aiAsks} perDay={data.aiPerDay} counts={counts} today={today} />
 				<Features data={data} counts={counts} />
 				<Crashes crashes={data.crashes} tagOf={tagOf} />
 				<Households households={households} all={data.households} plansOn={data.plansOn} today={today} />

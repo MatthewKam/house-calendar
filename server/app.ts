@@ -21,7 +21,7 @@ import { registerDaily } from './daily.ts';
 import { registerGuard } from './auth.ts';
 import { registerPlanAi, type HouseholdPlan } from './plans.ts';
 import type { Billed } from './aiLog.ts';
-import { asksClaude, registerClaudeLimit } from './claudeLimit.ts';
+import { asksClaude, registerClaudeLimit, type Asks } from './claudeLimit.ts';
 import { registerUploads, uploadLimits, type Disk, type UploadLimits } from './uploadLimits.ts';
 import { registerPrivacyGuard } from './privacy.ts';
 import { registerReminders } from './reminders.ts';
@@ -92,6 +92,8 @@ export function buildApp(
 		recipeResolve?: (host: string) => Promise<{ address: string }[]>;
 		/** How long Shopping and Cooking together's live answers wait for a change, and how often they look (shorter in tests). */
 		liveLists?: { waitMs: number; lookMs: number };
+		/** When this household has asked Claude (claudeLimit.ts); without it, kept in memory. */
+		asks?: Asks;
 		/** How much a household may ask Claude (claudeLimit.ts); tests make it small. */
 		claudeLimits?: { perMinute: number; perDay: number };
 		/** The disk uploads go on (uploadLimits.ts), so they stop before it's full; without it, it isn't checked. */
@@ -123,7 +125,7 @@ export function buildApp(
 	// Asking Claude: a fair amount per household (claudeLimit.ts).
 	// Its plan's month first, so a refusal there isn't counted as asking.
 	if (opts.plan) registerPlanAi(app, opts.plan, asksClaude);
-	registerClaudeLimit(app, opts.claudeLimits);
+	registerClaudeLimit(app, opts.claudeLimits, opts.asks);
 
 	// ---- The family (members.ts) --------------------------------------------
 	registerMembers(app, db, opts);

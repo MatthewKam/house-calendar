@@ -1,4 +1,13 @@
--- The accounts database (server/accounts.ts), at version 15. Written by server/schema.test.ts; don't edit by hand.
+-- The accounts database (server/accounts.ts), at version 16. Written by server/schema.test.ts; don't edit by hand.
+
+CREATE TABLE ai_asks (
+    household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    at           TEXT NOT NULL
+  );
+
+CREATE INDEX ai_asks_at ON ai_asks(at);
+
+CREATE INDEX ai_asks_household ON ai_asks(household_id, at);
 
 CREATE TABLE ai_daily (
     day           TEXT NOT NULL,
