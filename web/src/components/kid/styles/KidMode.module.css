@@ -6,6 +6,9 @@
 	/* Clear of the phone's clock and status bar (installed, the app reaches under them), and iOS's fade
 	   under them: the header starts below them. */
 	--kid-top: var(--top-room);
+	/* This device's texture stays out of kid mode (its jars are the grown-ups' rows). */
+	--page-texture: none;
+	--item-texture: none;
 	padding-top: var(--kid-top);
 	box-sizing: border-box;
 	/* Little fingers press and hold: nothing to highlight, no copy menu or picture preview. */

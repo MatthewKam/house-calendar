@@ -192,7 +192,7 @@
 	align-items: center;
 	gap: var(--space-4);
 	padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
-	background: var(--bg);
+	background: var(--bg) var(--item-texture, none) repeat;
 	border: 1px solid var(--line);
 	border-radius: var(--radius);
 	box-shadow: var(--shadow-sm);
@@ -229,7 +229,7 @@
 	cursor: pointer;
 	border-style: dashed;
 	border-color: color-mix(in srgb, var(--c) 60%, var(--line));
-	background: var(--surface);
+	background: var(--surface) var(--item-texture, none) repeat;
 }
 .picked {
 	border-style: solid;
@@ -409,7 +409,7 @@
 	align-items: center;
 	gap: var(--space-2) var(--space-4);
 	padding: var(--space-3) var(--space-4);
-	background: var(--surface);
+	background: var(--surface) var(--item-texture, none) repeat;
 	border: 1px solid var(--line);
 	border-radius: var(--radius-sm);
 	box-shadow: var(--shadow-sm);
@@ -417,7 +417,9 @@
 /* Full, waiting to be redeemed: gold. */
 .givenList li.earned {
 	padding-block: var(--space-2);
-	background: linear-gradient(160deg, var(--warn-bg) 0%, color-mix(in srgb, var(--star) 35%, var(--surface)) 100%);
+	background:
+		var(--item-texture, none) repeat,
+		linear-gradient(160deg, var(--warn-bg) 0%, color-mix(in srgb, var(--star) 35%, var(--surface)) 100%);
 	border-color: var(--warn-line);
 }
 .givenList li.missedRow {
