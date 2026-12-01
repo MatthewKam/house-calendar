@@ -31,8 +31,11 @@ function whenFrom(event: Pick<CalEvent, 'allDay' | 'start'>, today: string) {
 	return event.allDay ? named : `${named}, ${timeLabel(event.start)}`;
 }
 
+/** The things on it whose time has come. */
+const dueOf = (e: ToPackEvent) => (e.checklist ?? []).filter((x) => e.due?.includes(x.id));
+
 /**
- * What you're to pack: a card for each event whose reminder with the pack list has come, to tick off
+ * What you're to pack: a card for each event with things whose time has come (their own clocks), to tick off
  * here. What's left carries over until the event starts. One packed while Today's open stays until
  * it's left, so a wrong tick can be taken back.
  */
@@ -58,10 +61,11 @@ export default function ToPack({
 	if (!access.reminders) return null;
 	const shown = events.filter((e) => {
 		// (A new event shows in every list of them for a moment, before it's saved: it has no list yet.)
-		if (!e.checklist?.length) return false;
+		const due = dueOf(e);
+		if (!due.length) return false;
 		if (e.allDay ? e.start < today : Date.parse(e.start) <= now.getTime()) return false;
 		const key = `${e.id} ${e.start}`;
-		if (e.checklist.some((x) => !x.done)) seen.current.add(key);
+		if (due.some((x) => !x.done)) seen.current.add(key);
 		return seen.current.has(key);
 	});
 	/** "today, 7:00 PM", "Thursday, December 3, 7:00 PM". */
@@ -93,7 +97,10 @@ export default function ToPack({
 			{shown
 				.filter((e) => !gone.some((a) => a.event.id === e.id))
 				.map((e) => {
-					const mine = reminders.filter((r) => r.mine && r.pack && r.key === e.planKey);
+					const due = dueOf(e);
+					const mine = reminders.filter(
+						(r) => r.mine && r.pack && r.key === e.planKey && (!r.itemId || e.due.includes(r.itemId)),
+					);
 					const by = members.find((m) => mine.some((r) => r.setBy === m.id));
 					const notes = [...mine.map((r) => r.note), by && `From ${firstName(by.name)}`].filter(Boolean);
 					return (
@@ -109,7 +116,8 @@ export default function ToPack({
 							<Checklist
 								label={e.title}
 								name={`List for ${e.title}`}
-								items={e.checklist}
+								plain
+								items={due}
 								count={listDone}
 								editHint=""
 								footnote={[...new Set(notes)].join(' · ') || undefined}
@@ -121,7 +129,7 @@ export default function ToPack({
 								onSave={() => {}}
 								extra={
 									e.later &&
-									e.checklist.some((x) => !x.done) && (
+									due.some((x) => !x.done) && (
 										<Button
 											variant="link"
 											className={s.packLater}

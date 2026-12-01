@@ -23,6 +23,8 @@ export const ReminderInput = z.strictObject({
 		.optional(),
 	/** On an event: with what's left of its pack list. */
 	pack: z.boolean().optional(),
+	/** On an event: one thing on its list (its id), rather than all of it. */
+	itemId: z.string().nullable().optional(),
 	/** On an event: the grown-up it's for, when not the one setting it. */
 	forId: z.string().nullable().optional(),
 });

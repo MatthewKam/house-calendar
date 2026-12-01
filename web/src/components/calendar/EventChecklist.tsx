@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { LIST_FULL, MOST_ITEMS } from '../../../../shared/events.ts';
 import { suggestIcon } from '../../lib/emoji';
 import { feel } from '../../lib/haptics';
@@ -6,6 +6,7 @@ import { usePackLists } from '../../lib/queries';
 import type { ChecklistItem } from '../../lib/types';
 import { Button, IconButton } from '../ui/Button';
 import { Input } from '../ui/Field';
+import { ClockIcon } from '../ui/icons';
 import IconPicker from '../ui/IconPicker';
 import PackLists from './PackLists';
 import s from './styles/EventChecklist.module.css';
@@ -58,6 +59,16 @@ export interface EventList {
 	tick?: (id: string, done: boolean) => void;
 }
 
+/** When each thing's reminded of: its clock (Reminders.tsx). */
+export interface Clocks {
+	/** Its times, in words ("Alert 1 day before, 7:00 PM"). */
+	times: (itemId: string) => string[];
+	/** Nothing more can be set (the event's over): a clock only where there's a time to take off. */
+	over: boolean;
+	/** What its clock opens, under it. */
+	open: (item: ChecklistItem, onDone: () => void) => ReactNode;
+}
+
 /**
  * An event's reminders: the things to bring or do for it. Tick one off for this time (anyone can), or (not
  * locked) tap its words to change it, or add another. Nothing here waits for a Save: what's typed counts
@@ -69,8 +80,11 @@ export default function EventChecklist({
 	hint,
 	footnote,
 	onTyped,
+	clocks,
 }: {
 	list: EventList;
+	/** Left out: no reminders here (the wall, a kid's device). */
+	clocks?: Clocks;
 	locked?: boolean;
 	/** Under the heading. */
 	hint?: string;
@@ -82,6 +96,7 @@ export default function EventChecklist({
 	const { items } = list;
 	const [adding, setAdding] = useState(false);
 	const [editing, setEditing] = useState<string | null>(null);
+	const [clock, setClock] = useState<string | null>(null);
 	const [more, setMore] = useState(false);
 	const saved = usePackLists(!locked).data ?? [];
 	const full = items.length >= MOST_ITEMS;
@@ -126,21 +141,43 @@ export default function EventChecklist({
 										{x.done ? '✓' : ''}
 									</span>
 								</button>
-								{locked ? (
-									<span className={s.words}>
-										<Words item={x} />
-									</span>
-								) : (
-									<button
-										type="button"
-										className={s.words}
-										aria-label={`Change ${x.title}`}
-										disabled={!!list.tick && isNew(x)}
-										onClick={() => setEditing(x.id)}
-									>
-										<Words item={x} />
-									</button>
-								)}
+								<div className={s.body}>
+									<div className={s.line}>
+										{locked ? (
+											<span className={s.words}>
+												<Words item={x} />
+											</span>
+										) : (
+											<button
+												type="button"
+												className={s.words}
+												aria-label={`Change ${x.title}`}
+												disabled={!!list.tick && isNew(x)}
+												onClick={() => setEditing(x.id)}
+											>
+												<Words item={x} />
+											</button>
+										)}
+										{clocks && (!clocks.over || clocks.times(x.id).length > 0) && (
+											<IconButton
+												label={`When to be reminded: ${x.title}`}
+												icon={<ClockIcon />}
+												className={clocks.times(x.id).length ? s.clockOn : undefined}
+												aria-expanded={clock === x.id}
+												// Once it's saved, its times can be.
+												disabled={!!list.tick && isNew(x)}
+												onClick={() => setClock(clock === x.id ? null : x.id)}
+											/>
+										)}
+									</div>
+									{clock !== x.id &&
+										clocks?.times(x.id).map((t) => (
+											<span key={t} className={s.time}>
+												{t}
+											</span>
+										))}
+									{clock === x.id && clocks?.open(x, () => setClock(null))}
+								</div>
 							</li>
 						),
 					)}
@@ -177,7 +214,7 @@ function Words({ item }: { item: ChecklistItem }) {
 }
 
 /** Runs `save` when this goes away too (the sheet closed by its ×, Escape or a tap outside). */
-function useOnLeave(save: () => void) {
+export function useOnLeave(save: () => void) {
 	const latest = useRef(save);
 	latest.current = save;
 	useEffect(() => () => latest.current(), []);
