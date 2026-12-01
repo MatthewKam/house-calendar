@@ -7,10 +7,10 @@ import { useEffect, useState } from 'react';
  */
 export const TEXTURES = [
 	['canvas', 'an even grid of fine dots'],
-	['paper', 'fine speckle, like paper'],
-	['stone', 'scratchy speckle, like stone'],
 	['canvas-soft', 'a fainter canvas'],
+	['paper', 'fine speckle, like paper'],
 	['paper-soft', 'a fainter paper'],
+	['stone', 'scratchy speckle, like stone'],
 ] as const;
 
 /** A texture's name as people see it: "Canvas soft", or None. */
