@@ -235,6 +235,17 @@ export function useToPack(enabled = true) {
 	});
 }
 
+/** Putting one away until later, and back (Undo). */
+export function usePackLater() {
+	const qc = useQueryClient();
+	const refresh = () => qc.invalidateQueries({ queryKey: keys.toPack });
+	return {
+		// Not fetched again: it stays where it was, saying when it's back, until Today's left.
+		later: useMutation({ mutationFn: (id: string) => api.packLater(id, deviceZone()) }),
+		now: useMutation({ mutationFn: api.packNow, onSettled: refresh }),
+	};
+}
+
 /** Saved pack lists (server/packLists.ts). */
 export function usePackLists(enabled = true) {
 	return useQuery({ queryKey: keys.packLists, queryFn: api.packLists, enabled });

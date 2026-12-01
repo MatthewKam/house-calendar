@@ -185,7 +185,7 @@ export const leftToPack = (db: DB, eventId: string) => {
  * The events someone's to pack for now: a reminder of theirs with the pack list has come, and the event
  * hasn't started (an all-day one's first day isn't over). What's left carries over until then.
  */
-export function toPack(db: DB, memberId: string | null, timeZone: string, now: Date): string[] {
+function dueToPack(db: DB, memberId: string | null, timeZone: string, now: Date) {
 	const rows = db
 		.prepare(`SELECT * FROM special_reminders WHERE pack = 1 AND COALESCE(member_id, '') = ?`)
 		.all(memberId ?? '') as Row[];
@@ -198,6 +198,7 @@ export function toPack(db: DB, memberId: string | null, timeZone: string, now: D
     AND ((all_day = 0 AND start > ?) OR (all_day = 1 AND start >= ?)) AND start < ?`,
 	);
 	const due = new Map<string, string>();
+	const next = new Map<string, number>();
 	for (const r of rows) {
 		const before = beforeOf(r);
 		const [hour, minute] = r.time ? r.time.split(':').map(Number) : [REMIND_HOUR, 0];
@@ -213,12 +214,43 @@ export function toPack(db: DB, memberId: string | null, timeZone: string, now: D
 				? Date.parse(e.start) - before.amount * 3_600_000
 				: atLocal(remindDay(e.all_day ? e.start : dayOf(e.start), before), hour, timeZone, minute);
 			if (at <= now.getTime()) due.set(e.id, e.start);
+			else next.set(e.id, Math.min(at, next.get(e.id) ?? Infinity));
 		}
 	}
+	const tomorrow = atLocal(addDayKey(today, 1), REMIND_HOUR, timeZone);
 	return [...due]
 		.filter(([id]) => leftToPack(db, id).any && seesEvent(db, memberId, id))
 		.sort((a, b) => a[1].localeCompare(b[1]))
-		.map(([id]) => id);
+		.map(([id, start]) => {
+			// Until the next reminder, or tomorrow morning: whichever there is before it starts.
+			const allDay = start.length === 10;
+			const ends = allDay ? atLocal(addDayKey(start, 1), 0, timeZone) : Date.parse(start);
+			const at = next.get(id) ?? tomorrow;
+			return { id, start, later: at < ends ? new Date(at).toISOString() : null };
+		});
+}
+
+/** Those, but for the ones put away until later. */
+export function toPack(db: DB, memberId: string | null, timeZone: string, now: Date) {
+	const away = db
+		.prepare('SELECT until FROM pack_later WHERE member_id = ? AND event_id = ? AND occurrence = ?')
+		.pluck();
+	return dueToPack(db, memberId, timeZone, now).filter(
+		(e) => !(((away.get(memberId ?? '', e.id, e.start) as string | undefined) ?? '') > now.toISOString()),
+	);
+}
+
+/** Puts one away on someone's Today until later; answers until when (null: it isn't there, or there's no later). */
+export function packLater(db: DB, memberId: string | null, eventId: string, timeZone: string, now: Date) {
+	const e = dueToPack(db, memberId, timeZone, now).find((x) => x.id === eventId);
+	if (!e?.later) return null;
+	db.prepare('INSERT OR REPLACE INTO pack_later (member_id, event_id, occurrence, until) VALUES (?, ?, ?, ?)').run(
+		memberId ?? '',
+		e.id,
+		e.start,
+		e.later,
+	);
+	return e.later;
 }
 
 /** Adds a reminder on `key` (called `name`), just for that person; answers with its id. */

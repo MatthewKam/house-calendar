@@ -73,6 +73,7 @@ import type {
 } from './types';
 import type { EventAlert } from '../../../shared/eventAlerts.ts';
 import type { SpecialReminder, SpecialReminderNew } from '../../../shared/specialReminders.ts';
+import type { PackedAway, ToPackEvent } from '../../../shared/events.ts';
 import type { PackList, PackListInput, PackListPatch } from '../../../shared/packLists.ts';
 import type { DayPlans, DayTick } from '../../../shared/dayPlans.ts';
 import type { LiveRecipeShopping, RecipeShopping } from '../../../shared/shopping.ts';
@@ -516,8 +517,11 @@ export const api = {
 		call<{ changed: number }>('POST', '/api/photos/slideshow', { ids, inSlideshow }),
 	deletePhotos: (ids: string[]) => call<{ deleted: number }>('POST', '/api/photos/delete', { ids }),
 
+	/** Puts an event's list away on your Today until later, or back. */
+	packLater: (id: string, timeZone: string) => call<PackedAway>('POST', `/api/events/${id}/later`, { timeZone }),
+	packNow: (id: string) => call<void>('DELETE', `/api/events/${id}/later`),
 	/** The events you're to pack for now (your reminders with the pack list). */
-	toPack: (timeZone: string) => call<CalEvent[]>('GET', `/api/events/to-pack?${new URLSearchParams({ timeZone })}`),
+	toPack: (timeZone: string) => call<ToPackEvent[]>('GET', `/api/events/to-pack?${new URLSearchParams({ timeZone })}`),
 	events: (from: Date, to: Date, fromDay: string, toDay: string) =>
 		call<CalEvent[]>(
 			'GET',

@@ -121,6 +121,10 @@ export const EventRule = z.object({
 	why: z.string().nullable(),
 });
 
+/** Where an event's list can be put away until (POST /api/events/:id/later). */
+export const PackedAway = z.object({ until: z.string() });
+export type PackedAway = z.infer<typeof PackedAway>;
+
 /** An event as the server gives it back. */
 export const CalEvent = z.object({
 	id: z.string(),
@@ -197,3 +201,9 @@ export type EventRule = z.infer<typeof EventRule>;
 export type CalEvent = z.infer<typeof CalEvent>;
 export type EventDetails = z.infer<typeof EventDetails>;
 export type OutboxStatus = z.infer<typeof OutboxStatus>;
+
+/** An event whose list is on your Today (GET /api/events/to-pack). */
+export type ToPackEvent = CalEvent & {
+	/** Put away, it's back then (the next reminder, or tomorrow morning); null: it starts before that. */
+	later: string | null;
+};

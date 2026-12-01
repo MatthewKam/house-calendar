@@ -243,6 +243,35 @@ describe("what's to pack, on Today", () => {
 		expect(await ask(as, 'bob', '2026-11-21T01:30:00Z')).toEqual([]);
 	});
 
+	it('is put away until the next reminder, or tomorrow morning, for that person and that date', async () => {
+		const { as, event, list, remind } = await setUp();
+		const tz = { timeZone: 'America/Los_Angeles' };
+		const ev = await event();
+		await list(ev.id, ['Belt', 'Gi']);
+		await remind('ann', ev.planKey, { before: { amount: 2, unit: 'day' } });
+		await remind('ann', ev.planKey);
+		await remind('ann', ev.planKey, { forId: 'bob', before: { amount: 2, unit: 'day' } });
+		const later = (id: string) => as(id, 'POST', `/api/events/${ev.id}/later`, tz);
+		// Not there yet: nothing to put away.
+		expect((await later('ann')).status).toBe(409);
+		// Wednesday 8 PM: Ann's is back with Thursday's reminder, Bob's (he has no other) Thursday at 8 AM.
+		const wednesday = '2026-11-19T04:00:00Z';
+		expect(await ask(as, 'ann', wednesday)).toMatchObject([{ later: '2026-11-20T03:00:00.000Z' }]);
+		expect((await later('ann')).body).toEqual({ until: '2026-11-20T03:00:00.000Z' });
+		expect(await ask(as, 'ann', wednesday)).toEqual([]);
+		expect(await ask(as, 'bob', wednesday)).toMatchObject([{ later: '2026-11-19T16:00:00.000Z' }]);
+		expect((await later('kid')).status).toBe(403);
+		// Undo, and away again.
+		expect((await as('ann', 'DELETE', `/api/events/${ev.id}/later`)).status).toBe(204);
+		expect(await ask(as, 'ann', wednesday)).toHaveLength(1);
+		await later('ann');
+		expect(await ask(as, 'ann', '2026-11-20T02:59:00Z')).toEqual([]);
+		expect(await ask(as, 'ann', THURSDAY)).toHaveLength(1);
+		// Friday morning, the event that evening: there's no later.
+		expect(await ask(as, 'ann', '2026-11-20T18:00:00Z')).toMatchObject([{ later: null }]);
+		expect((await later('ann')).status).toBe(409);
+	});
+
 	it('keeps an all-day event through its first day, and one far ahead from when its reminder came', async () => {
 		const { as, event, list, remind } = await setUp();
 		const trip = await event({ title: 'Zoo', allDay: true, start: '2026-11-20', end: '2026-11-22' });
