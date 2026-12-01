@@ -46,8 +46,8 @@ Leaving it needs a grown-up's PIN.
 The week by the hour, with today outlined and the time now marked. Events show in each person's colour, split when
 they're shared. Things that take a whole day sit in a strip at the top (Grandma's weekend is one bar across three
 days), and the strip folds away on busy weeks. **iCloud** and **Google** calendars sync in. An event with an address
-gets the drive time and a **Leave by** alert, and Sprig's own events can carry a "what to bring" checklist and the
-weather where they are.
+gets the drive time and a **Leave by** alert, and Sprig's own events can carry a pack list (saved ones join an
+event by a word in its title) and the weather where they are.
 
 ![The week by the hour](docs/media/calendar-week.jpg)
 

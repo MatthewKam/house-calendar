@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { DB } from './db.ts';
 import { schemaOf } from './schemas.ts';
+import { markPacked } from './packLists.ts';
 import { ChecklistInput, ChecklistTick, type CalEvent, type ChecklistItem } from '../shared/events.ts';
 import type { z } from 'zod';
 
@@ -21,6 +22,7 @@ export const toChecklist = (json: string): ChecklistItem[] =>
 /** Takes a deleted wall event's checklist with it (a wall event's series is itself). */
 export function dropChecklist(db: DB, eventId: string) {
 	db.prepare(`DELETE FROM event_checklist WHERE calendar_id = 'local' AND series_key = ?`).run(eventId);
+	db.prepare(`DELETE FROM event_packed WHERE calendar_id = 'local' AND series_key = ?`).run(eventId);
 }
 
 /** Checklist routes; `getEvent` answers with the event as the events routes do. */
@@ -63,6 +65,7 @@ export function registerChecklists(app: FastifyInstance, db: DB, getEvent: (id: 
 						).run(randomUUID(), ev.calendar_id, ev.key, title, picture, i);
 					}
 				});
+				markPacked(db, ev.calendar_id, ev.key);
 				for (const id of had) if (!keep.has(id)) db.prepare('DELETE FROM event_checklist WHERE id = ?').run(id);
 			})();
 			return getEvent(req.params.id);

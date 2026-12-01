@@ -7,6 +7,7 @@ import { isDay, allMembersExist, schemaOf } from './schemas.ts';
 import { applyPeople, assignManually } from './people.ts';
 import { cancelDelete, diff, outboxStatus, queueCreate, queueEdit, queueSeries, resolveConflict } from './outbox.ts';
 import type { Viewer } from './auth.ts';
+import { packEvents } from './packLists.ts';
 import { CHECKLIST_SQL, dropChecklist, registerChecklists, toChecklist } from './checklists.ts';
 import {
 	accessFor,
@@ -270,6 +271,8 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 		{ schema: { querystring: schemaOf(EventRange) } },
 		async (req) => {
 			const { from, to, fromDay, toDay } = req.query;
+			// Saved pack lists join the events that call for one.
+			packEvents(db);
 			const rows = db
 				.prepare(
 					`${EVENT_SELECT}

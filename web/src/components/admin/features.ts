@@ -24,6 +24,7 @@ const AREAS: Record<string, string> = {
 	'day-plans': 'Day plans',
 	'special-reminders': 'Special-day reminders',
 	checklists: 'Checklists',
+	'pack-lists': 'Pack lists',
 	calendars: 'Calendars',
 	connections: 'Calendar connections',
 	reminders: 'Reminders',

@@ -31,6 +31,8 @@ interface Props {
 	onTick: (item: ChecklistItem, done: boolean) => void;
 	/** The whole list, in order; new items have no id from the server yet. */
 	onSave: (items: ChecklistItem[]) => void;
+	/** Under the items, while they're not being changed (saved lists). */
+	extra?: ReactNode;
 }
 
 /**
@@ -51,6 +53,7 @@ export default function Checklist({
 	icons,
 	onTick,
 	onSave,
+	extra,
 }: Props) {
 	const [draft, setDraft] = useState<ChecklistItem[] | null>(null);
 	const [typed, setTyped] = useState('');
@@ -101,6 +104,7 @@ export default function Checklist({
 					</ul>
 				)}
 				{items.length > 0 && footnote && <p className={s.note}>{footnote}</p>}
+				{extra}
 			</section>
 		);
 	}

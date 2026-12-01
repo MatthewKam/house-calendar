@@ -3,6 +3,7 @@ import { suggestIcon } from '../../lib/emoji';
 import { useSetChecklist, useTickChecklist } from '../../lib/queries';
 import type { CalEvent, ChecklistItem } from '../../lib/types';
 import Checklist from '../ui/Checklist';
+import PackLists from './PackLists';
 
 /** Pictures to start from: what goes in a bag for a class, a game or a trip. */
 const BRING_ICONS = [
@@ -35,7 +36,7 @@ export const packed = (list: ChecklistItem[]) => {
 };
 
 /**
- * What to bring to an event: tick things off for this time (anyone can), or (not locked) change the
+ * An event's pack list: tick things off for this time (anyone can), or (not locked) change the
  * list, which is the same every time it repeats. Saves straight away, apart from the event's own Save.
  */
 export default function EventChecklist({ event, locked }: { event: CalEvent; locked?: boolean }) {
@@ -43,10 +44,18 @@ export default function EventChecklist({ event, locked }: { event: CalEvent; loc
 	const save = useSetChecklist();
 	// The sheet was opened with the event as it was then: the list as it is now is kept here.
 	const [list, setList] = useState(event.checklist);
+	const saveList = (items: ChecklistItem[]) => {
+		setList(items);
+		// The saved list has the new ones' ids, to tick them by.
+		save.mutate(
+			{ id: event.id, items },
+			{ onSuccess: (saved) => setList(saved.checklist), onError: () => setList(list) },
+		);
+	};
 	return (
 		<Checklist
-			label="🎒 What to bring"
-			name="What to bring"
+			label="🎒 Pack list"
+			name="Pack list"
 			items={list}
 			count={packed}
 			editHint="Every time it repeats"
@@ -60,14 +69,8 @@ export default function EventChecklist({ event, locked }: { event: CalEvent; loc
 				setList(list.map((y) => (y.id === x.id ? { ...y, done } : y)));
 				tick.mutate({ id: event.id, itemId: x.id, done }, { onError: () => setList(list) });
 			}}
-			onSave={(items) => {
-				setList(items);
-				// The saved list has the new ones' ids, to tick them by.
-				save.mutate(
-					{ id: event.id, items },
-					{ onSuccess: (saved) => setList(saved.checklist), onError: () => setList(list) },
-				);
-			}}
+			onSave={saveList}
+			extra={!locked && <PackLists items={list} busy={save.isPending} onUse={saveList} />}
 		/>
 	);
 }

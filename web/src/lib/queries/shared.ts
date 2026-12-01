@@ -125,4 +125,5 @@ export const keys = {
 	specialReminders: ['specialReminders'] as const,
 	eventAlerts: ['eventAlerts'] as const,
 	dayPlans: ['dayPlans'] as const,
+	packLists: ['packLists'] as const,
 };

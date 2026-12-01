@@ -137,6 +137,17 @@ export function moveSeries(db: DB, from: string, to: string, pairs: [string, str
 		`UPDATE event_checklist SET calendar_id = @to, series_key = @b WHERE calendar_id = @from AND series_key = @a
        AND NOT EXISTS (SELECT 1 FROM event_checklist WHERE calendar_id = @to AND series_key = @b)`,
 	);
+	// One someone made (or took off) wins over one the other copy was given by itself (packLists.ts).
+	const giveWay = db.prepare(
+		`DELETE FROM event_checklist WHERE calendar_id = @to AND series_key = @b
+       AND EXISTS (SELECT 1 FROM event_packed WHERE calendar_id = @to AND series_key = @b AND auto = 1)
+       AND EXISTS (SELECT 1 FROM event_packed WHERE calendar_id = @from AND series_key = @a AND auto = 0)`,
+	);
+	const packed = db.prepare(
+		`UPDATE OR REPLACE event_packed SET calendar_id = @to, series_key = @b
+       WHERE calendar_id = @from AND series_key = @a AND (auto = 0 OR NOT EXISTS
+         (SELECT 1 FROM event_packed p WHERE p.calendar_id = @to AND p.series_key = @b))`,
+	);
 	const notes = db.prepare('UPDATE OR IGNORE day_notes SET key = @n WHERE key = @o');
 	const list = db.prepare(
 		'UPDATE day_list SET key = @n WHERE key = @o AND NOT EXISTS (SELECT 1 FROM day_list WHERE key = @n)',
@@ -145,7 +156,9 @@ export function moveSeries(db: DB, from: string, to: string, pairs: [string, str
 	const alerts = db.prepare('UPDATE OR IGNORE event_alerts SET key = @n WHERE key = @o');
 	for (const [a, b] of pairs) {
 		for (const t of tables) t.run({ from, to, a, b });
+		giveWay.run({ from, to, a, b });
 		checklist.run({ from, to, a, b });
+		packed.run({ from, to, a, b });
 		const keys = { o: `series:${from}:${a}`, n: `series:${to}:${b}` };
 		notes.run(keys);
 		list.run(keys);
@@ -171,7 +184,17 @@ export function copySeries(db: DB, calendarId: string, a: string, b: string) {
 	};
 	copy('event_people', 'series_id', a, b);
 	for (const t of ['event_privacy', 'event_special', 'event_flyers']) copy(t, 'series_key', a, b);
+	// The new half may have been given a list by itself already (packLists.ts): the first half's, when it's
+	// settled, goes in its place.
+	const at = { c: calendarId, a, b };
+	for (const t of ['event_checklist', 'event_packed'])
+		db.prepare(
+			`DELETE FROM ${t} WHERE calendar_id = @c AND series_key = @b
+         AND EXISTS (SELECT 1 FROM event_packed WHERE calendar_id = @c AND series_key = @b AND auto = 1)
+         AND EXISTS (SELECT 1 FROM event_packed WHERE calendar_id = @c AND series_key = @a)`,
+		).run(at);
 	copy('event_checklist', 'series_key', a, b, true);
+	copy('event_packed', 'series_key', a, b);
 	const [from, to] = [`series:${calendarId}:${a}`, `series:${calendarId}:${b}`];
 	copy('event_alerts', 'key', from, to);
 	copy('special_reminders', 'key', from, to, true);

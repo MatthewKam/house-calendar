@@ -380,7 +380,7 @@ export function restoreWallRepeat(db: DB, row: { id: string; series_id: string |
 
 /** Takes one away for good, with everything kept about it. */
 export function forgetWallRepeat(db: DB, id: string) {
-	for (const t of ['event_privacy', 'event_special', 'event_flyers', 'event_checklist'])
+	for (const t of ['event_privacy', 'event_special', 'event_flyers', 'event_checklist', 'event_packed'])
 		db.prepare(`DELETE FROM ${t} WHERE calendar_id = 'local' AND series_key = ?`).run(id);
 	for (const t of ['event_alerts', 'special_reminders'])
 		db.prepare(`DELETE FROM ${t} WHERE key = ?`).run(`series:local:${id}`);
