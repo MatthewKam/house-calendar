@@ -142,6 +142,15 @@
 .box .input:disabled {
 	background-color: var(--surface);
 }
+/* An event's: a time to add, and while adding it, Cancel and Add time. */
+.addTime,
+.formActions {
+	display: flex;
+	gap: var(--space-3);
+}
+.formActions {
+	justify-content: flex-end;
+}
 /* When: On the day or Before, and how long before (a number, then hours, days, weeks or months). */
 .whenRow {
 	display: flex;

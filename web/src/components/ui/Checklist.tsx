@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { suggestIcon } from '../../lib/emoji';
 import type { ChecklistItem } from '../../lib/types';
 import IconPicker from './IconPicker';
@@ -13,6 +13,10 @@ interface Props {
 	label: ReactNode;
 	name: string;
 	items: ChecklistItem[];
+	/** Inside a box already: none of its own. */
+	flat?: boolean;
+	/** Told what's being changed and not saved yet (null: nothing), for a form that saves it all at once. */
+	onDraft?: (items: ChecklistItem[] | null) => void;
 	/** While it's empty, just + Add item, without the heading. */
 	bare?: boolean;
 	/** How much is ticked ("3 of 4 packed"). */
@@ -30,7 +34,8 @@ interface Props {
 	itemLabel: string;
 	/** Pictures to start from. */
 	icons: string[];
-	onTick: (item: ChecklistItem, done: boolean) => void;
+	/** Left out: nothing to tick yet (a new event's). */
+	onTick?: (item: ChecklistItem, done: boolean) => void;
 	/** The whole list, in order; new items have no id from the server yet. */
 	onSave: (items: ChecklistItem[]) => void;
 	/** Under the items, while they're not being changed (saved lists). */
@@ -57,16 +62,29 @@ export default function Checklist({
 	onSave,
 	extra,
 	bare,
+	flat,
+	onDraft,
 }: Props) {
 	const [draft, setDraft] = useState<ChecklistItem[] | null>(null);
 	const [typed, setTyped] = useState('');
 	// Which draft row's picture is being picked.
 	const [picking, setPicking] = useState<number | null>(null);
 
+	// Something typed but not added yet counts too. New ones get their ids from the server.
+	const whole =
+		draft &&
+		[
+			...draft,
+			...(typed.trim() ? [{ id: 'new-typed', title: typed.trim(), picture: suggestIcon(typed), done: false }] : []),
+		].filter((x) => x.title.trim());
+	const unsaved = JSON.stringify(whole);
+	useEffect(() => onDraft?.(JSON.parse(unsaved)), [unsaved]); // eslint-disable-line react-hooks/exhaustive-deps
+	const box = flat ? s.flat : s.box;
+
 	if (!draft) {
 		if (items.length === 0 && locked) return null;
 		return (
-			<section className={s.box} aria-label={name}>
+			<section className={box} aria-label={name}>
 				<div className={s.head}>
 					{(items.length > 0 || !bare) && <span className={s.label}>{label}</span>}
 					{items.length > 0 && <span className={s.count}>{count(items)}</span>}
@@ -90,10 +108,10 @@ export default function Checklist({
 									type="button"
 									className={`${s.item} ${x.done ? s.done : ''}`}
 									aria-pressed={x.done}
-									disabled={busy}
+									disabled={busy || !onTick}
 									onClick={() => {
 										feel(x.done ? 'select' : 'done');
-										onTick(x, !x.done);
+										onTick?.(x, !x.done);
 									}}
 								>
 									<span className={s.tick} aria-hidden="true">
@@ -128,22 +146,14 @@ export default function Checklist({
 		}
 	};
 	function done() {
-		// Something typed but not added yet counts too. New ones get their ids from the server.
-		onSave(
-			[
-				...draft!,
-				...(typed.trim()
-					? [{ id: `new-${Date.now()}`, title: typed.trim(), picture: suggestIcon(typed), done: false }]
-					: []),
-			].filter((x) => x.title.trim()),
-		);
+		onSave(whole!);
 		setDraft(null);
 		setTyped('');
 		setPicking(null);
 	}
 
 	return (
-		<section className={s.box} aria-label={name}>
+		<section className={box} aria-label={name}>
 			<div className={s.head}>
 				<span className={s.label}>{label}</span>
 				<span className={s.count}>{editHint}</span>

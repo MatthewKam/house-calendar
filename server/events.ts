@@ -8,7 +8,7 @@ import { applyPeople, assignManually } from './people.ts';
 import { cancelDelete, diff, outboxStatus, queueCreate, queueEdit, queueSeries, resolveConflict } from './outbox.ts';
 import type { Viewer } from './auth.ts';
 import { packEvents } from './packLists.ts';
-import { CHECKLIST_SQL, dropChecklist, registerChecklists, toChecklist } from './checklists.ts';
+import { addChecklist, CHECKLIST_SQL, dropChecklist, registerChecklists, toChecklist } from './checklists.ts';
 import {
 	accessFor,
 	eventAccess,
@@ -221,7 +221,7 @@ function dedupe(rows: EventRow[], access?: Map<EventRow, Access>): EventRow[] {
 /** An event's own fields, as a new one has them once filled in, or an edit merged with what it had. */
 type EventFields = Omit<
 	EventInput,
-	'calendarId' | 'visibility' | 'special' | 'reminders' | 'alert' | 'repeat' | 'timeZone'
+	'calendarId' | 'visibility' | 'special' | 'checklist' | 'reminders' | 'alert' | 'repeat' | 'timeZone'
 >;
 
 function validateTimes(ev: Pick<EventFields, 'allDay' | 'start' | 'end'>): string | null {
@@ -336,7 +336,9 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 			const problem = reminderProblem(r, !ev.allDay) ?? forProblem(viewer, r.forId, newEventSees(db, ev));
 			if (problem) return reply.code(400).send({ error: problem });
 		}
+		// Its list too, kept the same way.
 		const remind = (id: string) => {
+			addChecklist(db, id, ev.checklist ?? []);
 			const key = getEvent(id)?.planKey;
 			if (key) for (const r of reminders) addReminder(db, viewer?.memberId ?? null, key, ev.title.trim(), r);
 			if (ev.alert !== undefined) setEventAlert(db, viewer?.memberId ?? null, id, ev.alert);

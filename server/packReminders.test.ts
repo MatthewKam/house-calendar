@@ -138,6 +138,25 @@ describe('a reminder with the pack list', () => {
 	});
 });
 
+describe('a new event', () => {
+	it('brings its list and its times, saved with it', async () => {
+		const { as, event, send, sent } = await setUp();
+		await as('ann', 'POST', '/api/pack-lists', { name: 'JJ', words: ['jiu jitsu'], items: [{ title: 'Gi' }] });
+		const ev = await event({
+			checklist: [{ title: ' Buy a gift ', picture: '🎁' }, { title: '  ' }],
+			reminders: [
+				{ before: { amount: 2, unit: 'day' }, time: '19:00', pack: true },
+				{ before: { amount: 1, unit: 'day' }, time: '19:00', pack: true },
+			],
+		});
+		expect(ev).toMatchObject({ checklist: [{ title: 'Buy a gift', picture: '🎁', done: false }] });
+		await send('2026-11-19T03:00:30Z');
+		await send(THURSDAY);
+		// The list that was made: not the saved one its title calls for.
+		expect(sent.map(([, a]) => a.body.split(' · ')[0])).toEqual(['Buy a gift', 'Buy a gift']);
+	});
+});
+
 describe('a reminder for another grown-up', () => {
 	it('shows to both, with who set it, and either takes it off; your own stay yours', async () => {
 		const { as, event, remind } = await setUp();

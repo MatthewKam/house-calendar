@@ -1,8 +1,11 @@
 /* A list to tick (what to bring on an event, a day's list): a light box, things to tick, or the list being changed. */
-.box {
+.box,
+.flat {
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-3);
+}
+.box {
 	padding: var(--space-4) var(--space-5);
 	border-radius: var(--radius);
 	background: var(--bg);

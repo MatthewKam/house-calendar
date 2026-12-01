@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { dateOfKey } from '../../../../shared/dayPlans.ts';
 import {
 	MOST,
@@ -21,15 +21,15 @@ import {
 	usePlansAccess,
 	useSpecialReminders,
 } from '../../lib/queries';
-import type { CalEvent } from '../../lib/types';
+import { firstName } from '../../lib/people';
+import type { CalEvent, ChecklistItem } from '../../lib/types';
+import EventChecklist, { NewEventChecklist } from './EventChecklist';
 import { useNow } from '../../lib/useNow';
 import { usePush } from '../../lib/usePush';
 import { Button } from '../ui/Button';
 import { TimeInput } from '../ui/DateInput';
 import { Select } from '../ui/Field';
-import { List, ListRow } from '../ui/ListRow';
 import { Segmented } from '../ui/Segmented';
-import Switch from '../ui/Switch';
 import s from './styles/DayPlans.module.css';
 
 interface Props {
@@ -43,8 +43,8 @@ interface Props {
 	once: boolean;
 	/** How often ("Every year, just for you."). */
 	hint: string;
-	/** On an event: who it's for and the pack list are offered. */
-	event?: boolean;
+	/** On an event: its list, under the heading given. The reminders bring it, for you or another grown-up. */
+	list?: (heading: string) => ReactNode;
 }
 
 /** Why nothing more can be added to a one-off day or event. */
@@ -58,17 +58,17 @@ function overLabel({ day, start, planKey }: Pick<FormProps, 'day' | 'start' | 'p
 /**
  * Your reminders on a day or an event: on the day, or a number of hours, days, weeks or months before,
  * and what to do then ("Pick up a present"), as alerts on your phone (server/specialReminders.ts). Just
- * yours, but an event's can be for another grown-up, and come with its pack list.
+ * yours. An event's are one box with its list, which is what they say to do: each a time that brings
+ * what's left on it, for you or another grown-up.
  */
 export default function Reminders(props: Props) {
-	const { planKey, name, event } = props;
+	const { planKey, name } = props;
 	const mine = (useSpecialReminders().data ?? []).filter((r) => r.key === planKey);
 	const { add, remove } = useChangeSpecialReminders();
 	return (
 		<ReminderForm
 			{...props}
 			mine={mine}
-			event={event}
 			onAdd={(r, done) => add.mutate({ key: planKey, name, ...r }, { onSuccess: done })}
 			onRemove={(id) => remove.mutate(id)}
 			adding={add.isPending}
@@ -83,6 +83,8 @@ type Listed = Pick<SpecialReminder, 'id' | 'before' | 'note'> & Partial<SpecialR
 /** An evening before's time, for packing the bag. */
 const PACK_TIME = '19:00';
 const MORNING = `${String(REMIND_HOUR).padStart(2, '0')}:00`;
+/** "1 day before, 7:00 PM". */
+const whenLabel = (r: Listed) => `${beforeLabel(r.before)}${r.time ? `, ${clock(r.time)}` : ''}`;
 /** "7:00 PM", from HH:MM. */
 const clock = (time: string) => timeLabel(`2000-01-01T${time}`);
 
@@ -101,15 +103,20 @@ interface FormProps extends Omit<Props, 'planKey' | 'name'> {
 
 /** The reminders there are, each with ×, and the form to add one. */
 function ReminderForm(props: FormProps) {
-	const { mine, onAdd, onRemove, adding, error, onTyped, start, once, hint, event } = props;
+	const { mine, onAdd, onRemove, adding, error, onTyped, start, once, hint, list } = props;
+	const event = !!list;
+	// An event's form is open only while a time's being added.
+	const [open, setOpen] = useState(!event);
 	const now = useNow();
 	const push = usePush();
 	// Hours only for an event with a time.
 	const units = UNITS.filter((u) => u !== 'hour' || !!start);
 	// Just the once: it opens on one that's still to come, and with none left, all of it's disabled.
 	const first = once ? firstAhead(props, now) : undefined;
-	const over = once && first === undefined;
-	const [onTheDay, setOnTheDay] = useState(first === null);
+	// An event's are open until it starts (an all-day one's, its day): a time can be picked.
+	const over =
+		once && (event ? (start ? Date.parse(start) <= now.getTime() : props.day < dayKey(now)) : first === undefined);
+	const [onTheDay, setOnTheDay] = useState(first === null || (once && event && !first));
 	const [amount, setAmount] = useState('1');
 	const [pickedUnit, setUnit] = useState<Unit>(first?.unit ?? 'day');
 	// Hours picked, then made all day.
@@ -121,11 +128,10 @@ function ReminderForm(props: FormProps) {
 	const members = useMembers().data ?? [];
 	const others = event ? members.filter((m) => m.guardian && m.id !== me) : [];
 	const [forId, setFor] = useState('');
-	const [pack, setPack] = useState(false);
-	// Packing the night before opens on the evening, until a time's picked.
+	// The evening before, to get things ready, until a time's picked.
 	const [pickedTime, setTime] = useState<string | null>(null);
 	const hours = !onTheDay && unit === 'hour';
-	const time = pickedTime ?? (pack && !onTheDay ? PACK_TIME : MORNING);
+	const time = pickedTime ?? (event && !onTheDay ? PACK_TIME : MORNING);
 	// 8 is what there is without one.
 	const sendTime = hours || time === MORNING ? null : time;
 	const nameOf = (id: string | null | undefined) =>
@@ -141,54 +147,38 @@ function ReminderForm(props: FormProps) {
 		before,
 		note: note.trim() || null,
 		time: sendTime,
-		...(event ? { pack, forId: forId || null } : {}),
+		...(event ? { pack: true, forId: forId || null } : {}),
 	};
 
+	/** Opened on the evening before, else the day itself: by the event's day as it is now. */
+	function openForm() {
+		const dayBefore: Before = { amount: 1, unit: 'day' };
+		setOnTheDay(once && !stillAhead(dayBefore, props, new Date(), PACK_TIME));
+		setAmount('1');
+		setUnit('day');
+		setOpen(true);
+	}
 	function addIt() {
 		if (over || !valid || !ahead || (once && !stillAhead(before, props, new Date(), sendTime))) return;
 		onAdd(input, () => {
 			setNote('');
-			setPack(false);
+			if (event) setOpen(false);
 			setFor('');
 			setTime(null);
 		});
 	}
 	// Words typed but not added yet.
-	const typed = !over && valid && ahead && (note.trim() || pack) ? JSON.stringify(input) : null;
+	const typed = !over && valid && ahead && (event ? open : note.trim()) ? JSON.stringify(input) : null;
 	useEffect(() => onTyped?.(typed && JSON.parse(typed)), [typed]); // eslint-disable-line react-hooks/exhaustive-deps
 
-	return (
-		<section className={`${s.section} ${s.box}`} aria-label={event ? 'Reminders' : 'Your reminders'}>
-			<h3 className={s.subhead}>{event ? 'Reminders' : 'Your reminders'}</h3>
-			{mine.length > 0 && (
-				<ul className={s.reminders}>
-					{mine.map((r) => (
-						<li key={r.id}>
-							<span className={s.what}>
-								<span className={s.title}>
-									{r.pack ? `☑️ The list${r.note ? `: ${r.note}` : ''}` : (r.note ?? 'Reminder')}
-								</span>
-								<span className={s.when}>
-									{beforeLabel(r.before)}
-									{r.time && `, ${clock(r.time)}`}
-									{r.memberId && r.setBy && ` · for ${nameOf(r.memberId)}, set by ${nameOf(r.setBy)}`}
-								</span>
-							</span>
-							{(r.mine !== false || r.setBy === me) && (
-								<button
-									type="button"
-									className={s.remove}
-									aria-label={`Take off ${r.note ?? 'the reminder'}, ${beforeLabel(r.before).toLowerCase()}`}
-									onClick={() => onRemove(r.id)}
-								>
-									×
-								</button>
-							)}
-						</li>
-					))}
-				</ul>
-			)}
-			<p className={s.none}>{over ? overLabel(props, now) : hint}</p>
+	// Who it reminds: whoever's being picked, or whoever they're all for.
+	const whose = open ? [forId] : mine.map((r) => (r.setBy ? r.memberId : ''));
+	const one = whose.length && whose.every((id) => id === whose[0]) ? whose[0] : '';
+	const heading = !one || one === me ? 'Remind me to' : `Remind ${firstName(nameOf(one))} to`;
+
+	const form = (
+		<>
+			{!event && <p className={s.none}>{over ? overLabel(props, now) : hint}</p>}
 			<div className={s.whenRow}>
 				<Segmented
 					className={s.whenBar}
@@ -256,35 +246,37 @@ function ReminderForm(props: FormProps) {
 					</div>
 				)}
 			</div>
-			{event && (
-				<List>
-					<ListRow
-						title="With the list"
-						detail="Says what's left on it, and stays on Today. Nothing's sent when it's all done."
-						trailing={<Switch label="With the list" on={pack} onChange={setPack} disabled={over} />}
+			{event ? (
+				<div className={s.formActions}>
+					<Button variant="quiet" onClick={() => setOpen(false)}>
+						Cancel
+					</Button>
+					<Button variant="primary" onClick={addIt} disabled={!valid || !ahead || !!adding}>
+						Add time
+					</Button>
+				</div>
+			) : (
+				<div className={s.addRow}>
+					<input
+						className={s.input}
+						value={note}
+						disabled={over}
+						onChange={(e) => setNote(e.target.value)}
+						onKeyDown={(e) => {
+							if (e.key === 'Enter') {
+								e.preventDefault();
+								addIt();
+							}
+						}}
+						maxLength={200}
+						placeholder="What to do then? (Pick up a present)"
+						aria-label="What to do then"
 					/>
-				</List>
+					<Button variant="primary" className={s.add} onClick={addIt} disabled={over || !valid || !ahead || !!adding}>
+						Add
+					</Button>
+				</div>
 			)}
-			<div className={s.addRow}>
-				<input
-					className={s.input}
-					value={note}
-					disabled={over}
-					onChange={(e) => setNote(e.target.value)}
-					onKeyDown={(e) => {
-						if (e.key === 'Enter') {
-							e.preventDefault();
-							addIt();
-						}
-					}}
-					maxLength={200}
-					placeholder="What to do then? (Pick up a present)"
-					aria-label="What to do then"
-				/>
-				<Button variant="primary" className={s.add} onClick={addIt} disabled={over || !valid || !ahead || !!adding}>
-					Add
-				</Button>
-			</div>
 			{!over && !amountOk && (
 				<p className={s.problem}>
 					From 1 to {MOST[unit]} {unit}s before.
@@ -292,7 +284,6 @@ function ReminderForm(props: FormProps) {
 			)}
 			{!over && late && <p className={s.problem}>That's after it starts.</p>}
 			{!over && valid && !late && !ahead && <p className={s.problem}>That time has already gone by.</p>}
-			{error && <p className={s.problem}>{error}</p>}
 			{forId && (
 				<p className={s.none}>
 					Comes as an alert on {nameOf(forId)}'s phone, if alerts are on there. The other grown-ups can see it.
@@ -301,34 +292,79 @@ function ReminderForm(props: FormProps) {
 			{!over && !forId && push.state !== 'on' && push.state !== 'loading' && (
 				<p className={s.none}>Reminders come as alerts: turn them on in Settings → Notifications on your phone.</p>
 			)}
+		</>
+	);
+
+	return (
+		<section className={`${s.section} ${s.box}`} aria-label={event ? 'Reminders' : 'Your reminders'}>
+			{list ? list(heading) : <h3 className={s.subhead}>Your reminders</h3>}
+			{mine.length > 0 && (
+				<ul className={s.reminders}>
+					{mine.map((r) => (
+						<li key={r.id}>
+							<span className={s.what}>
+								<span className={s.title}>{r.pack ? `⏰ ${whenLabel(r)}` : (r.note ?? 'Reminder')}</span>
+								<span className={s.when}>
+									{[r.pack ? r.note : whenLabel(r)].filter(Boolean).join('')}
+									{r.memberId && r.setBy && ` · for ${nameOf(r.memberId)}, set by ${nameOf(r.setBy)}`}
+								</span>
+							</span>
+							{(r.mine !== false || r.setBy === me) && (
+								<button
+									type="button"
+									className={s.remove}
+									aria-label={`Take off ${r.note ?? 'the reminder'}, ${beforeLabel(r.before).toLowerCase()}`}
+									onClick={() => onRemove(r.id)}
+								>
+									×
+								</button>
+							)}
+						</li>
+					))}
+				</ul>
+			)}
+			{event && !open && !over && (
+				<div className={s.addTime}>
+					<Button size="sm" icon="+" onClick={openForm}>
+						{mine.length ? 'Another time' : 'Add a time'}
+					</Button>
+				</div>
+			)}
+			{open && !(event && over) && form}
+			{error && <p className={s.problem}>{error}</p>}
 		</section>
 	);
 }
 
-/** Your reminders on an event (every time it repeats), for a guardian on their own device. */
-export function EventReminders({ event }: { event: CalEvent }) {
+/**
+ * An event's list, and the times it reminds you (or another grown-up) of it, as one box; just the list
+ * for anyone who doesn't get reminders here (the wall, a kid's device).
+ */
+export function EventReminders({ event, locked }: { event: CalEvent; locked?: boolean }) {
 	const access = usePlansAccess();
-	if (!access.reminders || event.busy) return null;
+	if (!access.reminders || event.busy) return <EventChecklist event={event} locked={locked} />;
 	return (
 		<Reminders
-			event
 			planKey={event.planKey}
 			name={event.title}
 			day={event.allDay ? event.start : dayKey(new Date(event.start))}
 			start={event.allDay ? undefined : event.start}
 			once={!event.repeats}
-			hint={
-				event.repeats
-					? 'Every time it repeats, just for you unless you pick someone else.'
-					: 'Just for you, unless you pick someone else.'
-			}
+			hint=""
+			list={(heading) => <EventChecklist event={event} locked={locked} heading={heading} />}
 		/>
 	);
 }
 
+/** A new event's list and its reminders: what its form saves with it. */
+export interface NewReminders {
+	items: ChecklistItem[];
+	reminders: ReminderInput[];
+}
+
 /**
- * A new event's reminders, kept in its form until it's saved (they go with it). `onChange` gets the ones
- * added, and one typed but not added yet.
+ * A new event's list and reminders, kept in its form until it's saved (they go with it). `onChange` gets
+ * what's been added, and what's being added still.
  */
 export function NewEventReminders({
 	day,
@@ -340,9 +376,11 @@ export function NewEventReminders({
 	start?: string;
 	/** It repeats: a time gone by still comes round. */
 	repeats: boolean;
-	onChange: (reminders: ReminderInput[]) => void;
+	onChange: (added: NewReminders) => void;
 }) {
 	const access = usePlansAccess();
+	const [items, setItems] = useState<ChecklistItem[]>([]);
+	const [draft, setDraft] = useState<ChecklistItem[] | null>(null);
 	const [added, setAdded] = useState<Listed[]>([]);
 	const [typed, setTyped] = useState<ReminderInput | null>(null);
 	const status = useAuthStatus().data;
@@ -352,7 +390,7 @@ export function NewEventReminders({
 	const kept = added.filter((r) =>
 		repeats ? !!start || r.before?.unit !== 'hour' : stillAhead(r.before, { day, start }, now, r.time),
 	);
-	const all = JSON.stringify([
+	const reminders = [
 		...kept.map(({ before, note, time, pack, setBy, memberId }) => ({
 			before,
 			note,
@@ -361,20 +399,20 @@ export function NewEventReminders({
 			forId: setBy ? memberId : null,
 		})),
 		...(typed ? [typed] : []),
-	]);
+	];
+	const all = JSON.stringify({ items: draft ?? items, reminders });
 	useEffect(() => onChange(JSON.parse(all)), [all]); // eslint-disable-line react-hooks/exhaustive-deps
-	if (!access.reminders) return null;
+	const list = (heading: string) => (
+		<NewEventChecklist heading={heading} items={items} onChange={setItems} onDraft={setDraft} />
+	);
+	if (!access.reminders) return <section className={`${s.section} ${s.box}`}>{list('☑️ List')}</section>;
 	return (
 		<ReminderForm
-			event
+			list={list}
 			day={day}
 			start={start}
 			once={!repeats}
-			hint={
-				repeats
-					? 'Every time it repeats, just for you unless you pick someone else.'
-					: 'Just for you, unless you pick someone else.'
-			}
+			hint=""
 			mine={kept}
 			onAdd={(r, done) => {
 				setAdded([

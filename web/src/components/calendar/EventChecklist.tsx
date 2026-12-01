@@ -41,7 +41,16 @@ export const listDone = (list: ChecklistItem[]) => {
  * An event's list (what to bring, a gift to buy): tick things off for this time (anyone can), or (not locked) change the
  * list, which is the same every time it repeats. Saves straight away, apart from the event's own Save.
  */
-export default function EventChecklist({ event, locked }: { event: CalEvent; locked?: boolean }) {
+export default function EventChecklist({
+	event,
+	locked,
+	heading,
+}: {
+	event: CalEvent;
+	locked?: boolean;
+	/** In a box with its reminders (EventReminders), under this heading. */
+	heading?: string;
+}) {
 	const tick = useTickChecklist();
 	const save = useSetChecklist();
 	// The sheet was opened with the event as it was then: the list as it is now is kept here.
@@ -56,9 +65,10 @@ export default function EventChecklist({ event, locked }: { event: CalEvent; loc
 	};
 	return (
 		<Checklist
-			label="☑️ List"
+			label={heading ?? '☑️ List'}
 			name="List"
-			bare
+			bare={!heading}
+			flat={!!heading}
 			items={list}
 			count={listDone}
 			editHint="Every time it repeats"
@@ -74,6 +84,36 @@ export default function EventChecklist({ event, locked }: { event: CalEvent; loc
 			}}
 			onSave={saveList}
 			extra={!locked && <PackLists items={list} busy={save.isPending} onUse={saveList} />}
+		/>
+	);
+}
+
+/** A new event's list, kept in its form until it's saved. `onDraft`: what's being typed, not saved yet. */
+export function NewEventChecklist({
+	heading,
+	items,
+	onChange,
+	onDraft,
+}: {
+	heading: string;
+	items: ChecklistItem[];
+	onChange: (items: ChecklistItem[]) => void;
+	onDraft: (items: ChecklistItem[] | null) => void;
+}) {
+	return (
+		<Checklist
+			label={heading}
+			name="List"
+			flat
+			items={items}
+			count={() => ''}
+			editHint=""
+			placeholder="Add an item, e.g. snack or gift"
+			itemLabel="List item"
+			icons={BRING_ICONS}
+			onSave={onChange}
+			onDraft={onDraft}
+			extra={<PackLists items={items} busy={false} onUse={onChange} />}
 		/>
 	);
 }

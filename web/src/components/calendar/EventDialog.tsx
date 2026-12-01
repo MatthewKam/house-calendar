@@ -15,8 +15,7 @@ import type { CalEvent, EventInput, Member, Scope, Visibility } from '../../lib/
 import { PencilIcon } from '../ui/icons';
 import { Button, IconButton } from '../ui/Button';
 import TravelInfo from './TravelInfo';
-import EventChecklist from './EventChecklist';
-import { EventReminders, NewEventReminders } from './Reminders';
+import { EventReminders, NewEventReminders, type NewReminders } from './Reminders';
 import EventForecast from './EventForecast';
 import AlertPick from './AlertPick';
 import RepeatPick, { fromRepeat, sameRepeat, repeatProblem, toRepeat, type RepeatDraft } from './RepeatPick';
@@ -221,8 +220,7 @@ function SyncedEvent({
 				<TravelInfo event={event} locked={locked} />
 				<EventForecast event={event} />
 				<EventAlertPick event={event} />
-				<EventChecklist event={event} locked={locked} />
-				<EventReminders event={event} />
+				<EventReminders event={event} locked={locked} />
 				{draft ? (
 					<>
 						<WhoPicker members={members} value={draft} onChange={setDraft} />
@@ -379,8 +377,8 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 		!(event?.repeats && !repeatChanged) &&
 		!newRepeats &&
 		(allDay ? date < dayKey(new Date()) : !!startTime && Date.parse(instant(date, startTime)) <= Date.now());
-	// A new event's reminders, saved with it.
-	const [reminders, setReminders] = useState<NonNullable<EventInput['reminders']>>([]);
+	// A new event's list and reminders, saved with it.
+	const [reminders, setReminders] = useState<NewReminders>({ items: [], reminders: [] });
 	const [specialInfo, setSpecialInfo] = useState(false);
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	// A repeating event asks "this day or every day?" before saving.
@@ -402,8 +400,10 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 		const t = title.trim();
 		const place = location.trim() || null;
 		// Only new events choose a calendar.
-		const where: Pick<EventInput, 'calendarId' | 'special' | 'notes' | 'photoId' | 'reminders' | 'alert' | 'repeat'> =
-			event ? {} : target.forSave();
+		const where: Pick<
+			EventInput,
+			'calendarId' | 'special' | 'notes' | 'photoId' | 'checklist' | 'reminders' | 'alert' | 'repeat'
+		> = event ? {} : target.forSave();
 		// A new event says it's special when it's made; an existing one changes it on its own.
 		if (!event && special) where.special = true;
 		// Made all day: by the day.
@@ -412,7 +412,9 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 		if (event && alertPick !== undefined && alertNow !== savedAlert)
 			setEventAlert.mutate({ id: event.id, key: event.planKey, minutes: alertNow });
 		if (event ? repeatChanged : newRepeats) where.repeat = repeat && toRepeat(repeat, date, zone);
-		if (!event && reminders.length) where.reminders = reminders;
+		if (!event && reminders.reminders.length) where.reminders = reminders.reminders;
+		if (!event && reminders.items.length)
+			where.checklist = reminders.items.map(({ title, picture }) => ({ title, picture }));
 		if (event && special !== event.special) setSpecial.mutate({ id: event.id, special });
 		// Notes (an iCloud or Google event's go there too), only when changed; the flyer, when taken off.
 		const nextNotes = notes.trim() || null;
@@ -552,8 +554,6 @@ function EventForm({ day, event, members, onSave, onDelete, onClose, canEditSync
 					)}
 
 					<WhoPicker members={members} value={memberIds} onChange={setMemberIds} />
-					{/* What to bring: saved as it's changed, apart from Save (a new event gets one once it's added). */}
-					{event && <EventChecklist event={event} />}
 
 					<CalendarPick target={target} className={s.calendarPick} />
 
