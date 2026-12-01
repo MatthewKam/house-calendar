@@ -78,7 +78,9 @@ export const CHILD_NOT_KEPT = [
 /** How it's used, and by whom. */
 export const CHILD_USE = [
 	'Only to run Sprig for your family, seen only by your household',
-	"Never sold, never used for ads, and a child's device can't use Sprig's AI features",
-	'Handled only by the services Sprig runs on (our host, backups, and email for codes)',
+	"Never sold, never used for ads, and a child's device can't use Sprig's AI features without a guardian's PIN",
+	'Kept on our host and its backups, and sent only to the services that do a job for it, all named in our privacy page',
+	"With Say it and flyers, Anthropic's AI gets your family's names and who's a child, and anything about them in what a guardian says or snaps",
+	"With Dish ideas and Surprise me, it gets allergies and children's age ranges, like 4–6, never with a name, birthday or exact age",
 	'Activity over 2 years old is deleted; removing a child deletes everything about them',
 ];

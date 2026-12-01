@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { household } from './testing.ts';
+import { bornYearsAgo, household } from './testing.ts';
 import type { IdeasInput, SurpriseInput } from './dishIdeas.ts';
 
 const RECIPE = {
@@ -43,6 +43,7 @@ describe('dish ideas', () => {
 		expect(asked[0]).toEqual({
 			book: [{ title: 'Bulgogi', kinds: ['dinner', 'beef', 'korean'], rating: 5 }],
 			allergies: ['peanuts'],
+			kids: [],
 			time: '30 min',
 			kind: null,
 			ask: 'kid friendly',
@@ -101,6 +102,29 @@ describe('dish ideas', () => {
 		});
 		answer = { ...idea('Fish tacos'), recipeId: 'made-up' };
 		expect((await call('POST', '/api/recipes/surprise', ask)).body.pick).toMatchObject({ recipeId: null });
+	});
+
+	it("sends the children's age ranges, never an age, birthday or name", async () => {
+		const asked: (IdeasInput | SurpriseInput)[] = [];
+		const { call } = household(
+			[
+				{ id: 'alex', name: 'Alex', birthdate: bornYearsAgo(38) },
+				{ id: 'mia', name: 'Mia', birthdate: bornYearsAgo(5) },
+				{ id: 'leo', name: 'Leo', birthdate: bornYearsAgo(2) },
+				{ id: 'zoe', name: 'Zoe', birthdate: bornYearsAgo(3) },
+			],
+			{
+				dishIdeas: async (i) => (asked.push(i), []),
+				surprise: async (i) => (asked.push(i), { ...idea('Soup'), recipeId: null }),
+			},
+		);
+		await call('POST', '/api/recipes/ideas', { time: null, kind: null, ask: null, seen: [] });
+		await call('POST', '/api/recipes/surprise', { time: null, kind: null, ask: null, weather: null, seen: [] });
+		expect(asked).toHaveLength(2);
+		for (const a of asked) {
+			expect(a.kids).toEqual(['under 4', '4–6']);
+			expect(JSON.stringify(a)).not.toMatch(/Alex|Mia|Leo|Zoe|birth|-01-01/);
+		}
 	});
 
 	it('says so when ideas are off', async () => {
