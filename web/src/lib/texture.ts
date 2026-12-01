@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 
 /**
  * The texture: a grain over the page, over events and the rows inside cards (list items, tasks, jars,
- * special days), and over buttons filled with the accent. Its pictures (public/textures/) are see-through,
- * so one works on any color, light or dark. Picked in Settings, Look and feel, and kept on the device, like
- * the accent (the wall wears the account holder's: the `texture` setting). Cards, bars, other buttons and
- * kid mode stay plain.
+ * special days), over the nav's picked item, and over buttons filled with the accent. Its pictures
+ * (public/textures/) are see-through, so one works on any color, light or dark. Picked in Settings, Look
+ * and feel, and kept on the device, like the accent (the wall wears the account holder's: the `texture`
+ * setting). Cards, bars, other buttons and kid mode stay plain.
  */
 export const TEXTURES = [
 	['canvas', 'an even grid of fine dots'],
@@ -41,9 +41,16 @@ function apply(id: string) {
 		if (id) root.setProperty(name, textureUrl(id));
 		else root.removeProperty(name);
 	}
-	// Round the switches (the cards' color: white, or dark's own), so they stand clear of the grain.
-	if (id) root.setProperty('--switch-ring', '0 0 0 3px var(--surface)');
-	else root.removeProperty('--switch-ring');
+	const edges = {
+		// Round the switches (the cards' color: white, or dark's own), so they stand clear of the grain.
+		'--switch-ring': '0 0 0 3px var(--surface)',
+		// Round the nav's picked item: the accent, as the bar is the cards' color. Inside it, so nothing clips it.
+		'--nav-ring': 'inset 0 0 0 3px var(--accent)',
+	};
+	for (const [name, edge] of Object.entries(edges)) {
+		if (id) root.setProperty(name, edge);
+		else root.removeProperty(name);
+	}
 }
 
 /**

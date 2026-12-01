@@ -175,7 +175,7 @@ CSS can't use variables in a media query, so write the query out and keep it exa
 
 ## Textures
 
-Tiling background textures live in `web/public/textures/` (its README lists each). They're see-through grey grain, so one works over any colour, light or dark. People pick one in Settings (`lib/texture.ts`), so never name a file: use `var(--page-texture, none)` on the page, `var(--item-texture, none)` on a row inside a card or an event, and `var(--button-texture, none)` on a button filled with the accent, as in `background: var(--accent) var(--button-texture, none) repeat;`. Cards, bars, other buttons and kid mode stay plain.
+Tiling background textures live in `web/public/textures/` (its README lists each). They're see-through grey grain, so one works over any colour, light or dark. People pick one in Settings (`lib/texture.ts`), so never name a file: use `var(--page-texture, none)` on the page, `var(--item-texture, none)` on a row inside a card, an event or the nav's picked item, and `var(--button-texture, none)` on a button filled with the accent, as in `background: var(--accent) var(--button-texture, none) repeat;`. Cards, bars, other buttons and kid mode stay plain.
 
 ## Kids' screens
 
