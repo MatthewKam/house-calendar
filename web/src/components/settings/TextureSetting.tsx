@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react';
-import { TEXTURES, textureName, textureUrl, useTextureSetting } from '../../lib/texture';
+import { TEXTURES, textureName, textureOf, textureUrl, useTextureSetting } from '../../lib/texture';
+import { useAuthStatus, useSetSetting, useSettings } from '../../lib/queries';
 import { Button } from '../ui/Button';
 import { Segmented } from '../ui/Segmented';
 import Sheet from '../ui/Sheet';
@@ -34,17 +35,36 @@ function Swatches({ value, onPick }: { value: string; onPick: (id: string) => vo
 
 /** Look and feel's texture: a tap puts it on; Preview tries them on a few made-up screens first. */
 export default function TextureSetting() {
-	const [texture, setTexture] = useTextureSetting();
+	const auth = useAuthStatus().data;
+	const settings = useSettings().data;
+	const setSetting = useSetSetting();
+	const [texture, setMine] = useTextureSetting();
+	const wall = auth?.signedIn && auth.role === 'wall' ? auth : null;
+	const holder = !!auth?.signedIn && auth.holder && auth.role === 'guardian';
+	const setTexture = (id: string) => {
+		setMine(id);
+		if (holder) setSetting.mutate({ key: 'texture', value: id });
+	};
 	// What the preview is wearing (null: it's closed).
 	const [trying, setTrying] = useState<string | null>(null);
 	const [view, setView] = useState<View>('today');
+	if (wall) {
+		return (
+			<Section title="Texture" note={textureName(textureOf(settings?.texture))}>
+				<p className={s.note}>The wall wears {wall.holderName ?? 'the account holder'}'s texture.</p>
+			</Section>
+		);
+	}
 	return (
 		<Section title="Texture" note={textureName(texture)}>
 			<Swatches value={texture} onPick={setTexture} />
 			<Button variant="secondary" onClick={() => setTrying(texture)}>
 				Preview
 			</Button>
-			<p className={s.note}>Behind every page and on list items, on this device. Kid mode stays plain.</p>
+			<p className={s.note}>
+				Behind every page and on list items, on this device. Kid mode stays plain.
+				{holder && ' The wall wears yours too.'}
+			</p>
 			{trying !== null && (
 				<Sheet label="Preview textures" className={s.preview} onClose={() => setTrying(null)}>
 					<Segmented label="Screen" options={[...VIEWS]} value={view} onChange={setView} tabs />

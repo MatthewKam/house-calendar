@@ -12,6 +12,7 @@ import { List, ListRow } from '../ui/ListRow';
 import Switch from '../ui/Switch';
 import { TEXTURES, textureUrl } from '../../lib/texture';
 import { readTokens, type Group, type Token } from './tokens';
+import { DROPPED_TEXTURES } from './droppedTextures';
 import s from './Design.module.css';
 
 // The design page (/design, only while developing: main.tsx): every shared name in app.css and every
@@ -240,7 +241,7 @@ export default function DesignPage() {
 							}
 						>
 							<ul className={s.grid}>
-								{TEXTURES.map(([name, what]) => (
+								{[...TEXTURES, ...DROPPED_TEXTURES].map(([name, what]) => (
 									<li key={name} className={s.shape}>
 										<span className={s.texture} style={v('--texture', textureUrl(name))} />
 										<span className={s.name}>

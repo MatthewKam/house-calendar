@@ -216,7 +216,8 @@ export default function App() {
 	useTheme(!!kidView);
 	// The wall wears the household's accent (the account holder's pick); everything else its own.
 	useAccent(signedIn?.role === 'wall' && settings.data ? (settings.data.accent ?? null) : undefined);
-	useTexture();
+	// And its texture, the same way.
+	useTexture(signedIn?.role === 'wall' && settings.data ? (settings.data.texture ?? null) : undefined);
 	// Leaving: a kid's own device unlocks for a parent (and comes back when it locks again); anywhere
 	// else a guardian's PIN turns it off. Never just a tap, even when every PIN has gone since it started
 	// (cleared, or its guardian's account deleted): then it waits for a guardian to set one. Only a home

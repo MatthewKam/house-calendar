@@ -17,5 +17,5 @@ colour, so one file works on any colour, light or dark.
 
 Use: `background: var(--surface) url('/textures/paper.png') repeat;`
 
-People pick one in Settings, Look and feel (`web/src/lib/texture.ts`). All of them show on the design page, and on every colour and as whole pages at `/design/textures`
+Five can be picked (canvas, canvas-soft, paper, paper-soft, stone; the rest were tried and dropped) in Settings, Look and feel (`web/src/lib/texture.ts`). All of them show on the design page, and on every colour and as whole pages at `/design/textures`
 (`/design` while developing).

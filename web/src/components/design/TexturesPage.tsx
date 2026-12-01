@@ -6,6 +6,7 @@ import { Chip } from '../ui/Chip';
 import { Segmented } from '../ui/Segmented';
 import { PARTS, TextureScene, VIEWS, type Ground, type Part, type View } from '../settings/TextureScene';
 import { TEXTURES, textureUrl } from '../../lib/texture';
+import { DROPPED_TEXTURES } from './droppedTextures';
 import s from './Textures.module.css';
 
 // Every texture on every colour and as whole pages (/design/textures, only while developing), to pick
@@ -42,7 +43,8 @@ const grounds = (dark: boolean): Ground[] => [
 	}),
 ];
 
-const ALL = [['', 'no texture, to compare'], ...TEXTURES] as [string, string][];
+const EVERY = [...TEXTURES, ...DROPPED_TEXTURES];
+const ALL = [['', 'no texture, to compare'], ...EVERY] as [string, string][];
 const nameOf = (t: string) => t || 'None';
 
 export default function TexturesPage() {
@@ -69,7 +71,7 @@ export default function TexturesPage() {
 	const all = grounds(theme === 'dark');
 	const ground = all.find((g) => g.id === groundId) ?? all[0];
 	const shown = ALL.filter(([t]) => !(hideDropped && marks[t] === 'drop'));
-	const named = (m: Mark) => TEXTURES.map(([t]) => t).filter((t) => marks[t] === m);
+	const named = (m: Mark) => EVERY.map(([t]) => t).filter((t) => marks[t] === m);
 
 	const mark = (t: string, m: Mark) => {
 		const next = { ...marks, [t]: m };
