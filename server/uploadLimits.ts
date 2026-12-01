@@ -10,8 +10,11 @@ import { VIDEO_BYTES, VIDEOS_WAITING, type UploadsUsed } from '../shared/uploads
 export const UPLOAD_LIMITS = {
 	/** Uploads are refused when they'd leave the disk fuller than this. */
 	diskFull: 0.9,
-	/** What a household's photos, videos and recipe pictures may take, in bytes. */
-	householdBytes: 5 * 1024 ** 3,
+	/**
+	 * What a household's photos, videos and recipe pictures may take, in bytes. Set for a 3 GB disk (about
+	 * five full households before it's 90% full): raise it when the disk is grown.
+	 */
+	householdBytes: 500 * 1024 ** 2,
 	/** The biggest video, as recorded. */
 	videoBytes: VIDEO_BYTES,
 	/** A household's videos on their way or waiting to be converted, at most. */
