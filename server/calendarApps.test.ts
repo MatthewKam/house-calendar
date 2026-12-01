@@ -38,8 +38,9 @@ function setup(plan?: HouseholdPlan) {
 	const logged: unknown[] = [];
 	const note = (...a: unknown[]) => void logged.push(a);
 	/** Waits before answering, when set. */
-	const gate: { wait?: Promise<void> } = {};
+	const gate: { wait?: Promise<void>; reading: number } = { reading: 0 };
 	const fetchImpl = (async (url: URL) => {
+		gate.reading++;
 		await gate.wait;
 		const body = site[String(url)] ?? 404;
 		return typeof body === 'number' ? new Response('', { status: body }) : new Response(body);
@@ -121,7 +122,7 @@ describe('calendar apps', () => {
 			call('POST', '/api/calendar-apps', { ...NEW, link: 'https://a.example.com/2' }),
 		];
 		// Both past the first check, and reading their links.
-		await new Promise((r) => setTimeout(r, 100));
+		await vi.waitFor(() => expect(gate.reading).toBe(2), 10_000);
 		open();
 		expect((await Promise.all(both)).map((r) => r.status).sort()).toEqual([201, 400]);
 		const over = await call('POST', '/api/calendar-apps', { ...NEW, link: 'https://a.example.com/2' });
