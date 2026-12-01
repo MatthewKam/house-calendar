@@ -21,7 +21,7 @@ async function phone(db: ReturnType<typeof setup>['db'], call: ReturnType<typeof
 }
 
 /** One of your own at 8, with nothing to pack: what every reminder was before. */
-const plain = { time: null, pack: false, memberId: null, setBy: null, mine: true };
+const plain = { time: null, pack: false, itemId: null, memberId: null, setBy: null, mine: true };
 
 /** How long before: a number of days (or `unit`s); 0, on the day. */
 const before = (amount: number, unit = 'day') => (amount ? { amount, unit } : null);

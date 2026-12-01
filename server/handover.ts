@@ -153,6 +153,14 @@ export function moveSeries(db: DB, from: string, to: string, pairs: [string, str
 		'UPDATE day_list SET key = @n WHERE key = @o AND NOT EXISTS (SELECT 1 FROM day_list WHERE key = @n)',
 	);
 	const reminders = db.prepare('UPDATE special_reminders SET key = @n WHERE key = @o');
+	// Of a thing on a list that didn't move (the other copy has its own): of the same thing there, else of all of it.
+	const items = db.prepare(
+		`UPDATE special_reminders SET item_id = (SELECT c.id FROM event_checklist c, event_checklist was
+         WHERE was.id = special_reminders.item_id AND c.calendar_id = @to AND c.series_key = @b
+           AND lower(c.title) = lower(was.title) LIMIT 1)
+       WHERE key = @n AND item_id IS NOT NULL AND item_id NOT IN
+         (SELECT id FROM event_checklist WHERE calendar_id = @to AND series_key = @b)`,
+	);
 	const alerts = db.prepare('UPDATE OR IGNORE event_alerts SET key = @n WHERE key = @o');
 	for (const [a, b] of pairs) {
 		for (const t of tables) t.run({ from, to, a, b });
@@ -163,19 +171,29 @@ export function moveSeries(db: DB, from: string, to: string, pairs: [string, str
 		notes.run(keys);
 		list.run(keys);
 		reminders.run(keys);
+		items.run({ to, b, n: keys.n });
 		alerts.run(keys);
 	}
 }
 
 /** Copies what Sprig keeps about a series to another one in its calendar: a repeating event split in two. */
 export function copySeries(db: DB, calendarId: string, a: string, b: string) {
+	/** A list's things: what each one's copy is. */
+	const copied = new Map<string, string>();
 	const copy = (table: string, col: string, from: string, to: string, newId = false) => {
 		const inCal = col === 'key' ? '' : ' AND calendar_id = ?';
 		const rows = db
 			.prepare(`SELECT * FROM ${table} WHERE ${col} = ?${inCal}`)
 			.all(from, ...(inCal ? [calendarId] : [])) as Record<string, unknown>[];
 		for (const r of rows) {
-			const next = { ...r, [col]: to, ...(newId ? { id: randomUUID() } : {}) };
+			const id = randomUUID();
+			if (table === 'event_checklist') copied.set(r.id as string, id);
+			const next = {
+				...r,
+				[col]: to,
+				...(newId ? { id } : {}),
+				...(r.item_id ? { item_id: copied.get(r.item_id as string) ?? null } : {}),
+			};
 			const cols = Object.keys(next);
 			db.prepare(`INSERT OR IGNORE INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(
 				...Object.values(next),

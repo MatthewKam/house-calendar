@@ -28,19 +28,21 @@ export const CHECKLIST_SQL = `(SELECT json_group_array(json_object('id', c.id, '
 export const toChecklist = (json: string): ChecklistItem[] =>
 	(JSON.parse(json) as (Omit<ChecklistItem, 'done'> & { done: number })[]).map((x) => ({ ...x, done: !!x.done }));
 
-/** A new event's list, saved with it. */
-export function addChecklist(db: DB, eventId: string, items: ChecklistInput['items']) {
+/** A new event's list, saved with it; answers with each thing and the id it got. */
+export function addChecklist<T extends ChecklistInput['items'][number]>(db: DB, eventId: string, items: T[]) {
 	const ev = db.prepare('SELECT calendar_id, COALESCE(series_id, id) AS key FROM events WHERE id = ?').get(eventId) as
 		{ calendar_id: string; key: string } | undefined;
 	const listed = items.filter((x) => x.title.trim());
-	if (!ev || !listed.length) return;
+	if (!ev || !listed.length) return [];
 	const add = db.prepare(
 		'INSERT INTO event_checklist (id, calendar_id, series_key, title, picture, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
 	);
+	const added = listed.map((item) => ({ id: randomUUID() as string, item }));
 	db.transaction(() => {
-		listed.forEach((x, i) => add.run(randomUUID(), ev.calendar_id, ev.key, x.title.trim(), x.picture || null, i));
+		added.forEach(({ id, item: x }, i) => add.run(id, ev.calendar_id, ev.key, x.title.trim(), x.picture || null, i));
 		markPacked(db, ev.calendar_id, ev.key);
 	})();
+	return added;
 }
 
 /** Takes a deleted wall event's checklist with it (a wall event's series is itself). */

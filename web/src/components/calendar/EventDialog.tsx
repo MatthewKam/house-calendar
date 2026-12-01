@@ -17,7 +17,7 @@ import { Button, IconButton } from '../ui/Button';
 import TravelInfo from './TravelInfo';
 import type { EventList } from './EventChecklist';
 import { useEventList } from './useEventList';
-import { EventReminders, NewEventReminders, type NewReminders } from './Reminders';
+import { EventReminders, NewEventReminders, type NewReminder } from './Reminders';
 import EventForecast from './EventForecast';
 import AlertPick from './AlertPick';
 import RepeatPick, { fromRepeat, sameRepeat, repeatProblem, toRepeat, type RepeatDraft } from './RepeatPick';
@@ -409,7 +409,7 @@ function EventForm({
 		!newRepeats &&
 		(allDay ? date < dayKey(new Date()) : !!startTime && Date.parse(instant(date, startTime)) <= Date.now());
 	// A new event's list and reminders, saved with it.
-	const [reminders, setReminders] = useState<NewReminders>({ items: [], reminders: [] });
+	const [reminders, setReminders] = useState<NewReminder[]>([]);
 	const [specialInfo, setSpecialInfo] = useState(false);
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	// A repeating event asks "this day or every day?" before saving.
@@ -431,10 +431,8 @@ function EventForm({
 		const t = title.trim();
 		const place = location.trim() || null;
 		// Only new events choose a calendar.
-		const where: Pick<
-			EventInput,
-			'calendarId' | 'special' | 'notes' | 'photoId' | 'checklist' | 'reminders' | 'alert' | 'repeat'
-		> = event ? {} : target.forSave();
+		const where: Pick<EventInput, 'calendarId' | 'special' | 'notes' | 'photoId' | 'checklist' | 'alert' | 'repeat'> =
+			event ? {} : target.forSave();
 		// A new event says it's special when it's made; an existing one changes it on its own.
 		if (!event && special) where.special = true;
 		// Made all day: by the day.
@@ -443,9 +441,7 @@ function EventForm({
 		if (event && alertPick !== undefined && alertNow !== savedAlert)
 			setEventAlert.mutate({ id: event.id, key: event.planKey, minutes: alertNow });
 		if (event ? repeatChanged : newRepeats) where.repeat = repeat && toRepeat(repeat, date, zone);
-		if (!event && reminders.reminders.length) where.reminders = reminders.reminders;
-		if (!event && reminders.items.length)
-			where.checklist = reminders.items.map(({ title, picture }) => ({ title, picture }));
+		if (!event && reminders.length) where.checklist = reminders;
 		if (event && special !== event.special) setSpecial.mutate({ id: event.id, special });
 		// Notes (an iCloud or Google event's go there too), only when changed; the flyer, when taken off.
 		const nextNotes = notes.trim() || null;

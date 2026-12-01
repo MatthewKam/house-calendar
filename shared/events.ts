@@ -68,7 +68,15 @@ export const EventInput = z.strictObject({
 	/** A countdown on kid mode's Today (existing ones change it with PUT .../special). */
 	special: z.boolean().optional(),
 	/** What's on its list. */
-	checklist: ChecklistInput.shape.items.optional(),
+	checklist: z
+		.array(
+			ChecklistInput.shape.items.element.extend({
+				/** When its maker (or another grown-up) is reminded of it. */
+				remind: z.array(ReminderInput).max(10).optional(),
+			}),
+		)
+		.max(30)
+		.optional(),
 	/** The grown-up's own reminders on it (specialReminders.ts). */
 	reminders: z.array(ReminderInput).max(20).optional(),
 	/** And their alert on it, minutes before (eventAlerts.ts). */
@@ -219,6 +227,8 @@ export type OutboxStatus = z.infer<typeof OutboxStatus>;
 
 /** An event whose list is on your Today (GET /api/events/to-pack). */
 export type ToPackEvent = CalEvent & {
+	/** The things on it whose time has come (their ids). */
+	due: string[];
 	/** Put away, it's back then (the next reminder, or tomorrow morning); null: it starts before that. */
 	later: string | null;
 };

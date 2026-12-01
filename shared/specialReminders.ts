@@ -20,6 +20,8 @@ export const SpecialReminder = z.object({
 	time: z.string().nullable(),
 	/** With what's left of the event's pack list. */
 	pack: z.boolean(),
+	/** One thing on that list; null: all of it. */
+	itemId: z.string().nullable(),
 	/** Whose it is, and who set it when that's someone else. */
 	memberId: z.string().nullable(),
 	setBy: z.string().nullable(),

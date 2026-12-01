@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -1251,6 +1252,39 @@ const migrations: Migration[] = [
     PRIMARY KEY (member_id, event_id)
   );
   `,
+	// A reminder is of one thing on an event's list. One that was of the whole list becomes one for each thing
+	// on it, sent already where it was. With nothing on the list, it stays the whole list's.
+	(db) => {
+		// A database made by an early version of the reminders upgrade has no notes: no reminder could be saved.
+		if (!db.prepare(`SELECT 1 FROM pragma_table_info('special_reminders') WHERE name = 'note'`).get())
+			db.exec('ALTER TABLE special_reminders ADD COLUMN note TEXT');
+		db.exec('ALTER TABLE special_reminders ADD COLUMN item_id TEXT REFERENCES event_checklist(id) ON DELETE CASCADE');
+		const items = db
+			.prepare(
+				`SELECT id FROM event_checklist WHERE 'series:' || calendar_id || ':' || series_key = ? ORDER BY sort_order`,
+			)
+			.pluck();
+		const first = db.prepare('UPDATE special_reminders SET item_id = ? WHERE id = ?');
+		const copy = db.prepare(
+			`INSERT INTO special_reminders (id, member_id, key, name, note, created_at, amount, unit, time, pack, set_by, item_id)
+      SELECT ?, member_id, key, name, note, created_at, amount, unit, time, pack, set_by, ? FROM special_reminders WHERE id = ?`,
+		);
+		const sent = db.prepare(
+			`INSERT OR IGNORE INTO push_sent (device_id, key, sent_at)
+      SELECT device_id, replace(key, @was, @now), sent_at FROM push_sent WHERE key LIKE 'special:' || @was || ':%'`,
+		);
+		const whole = db.prepare('SELECT id, key FROM special_reminders WHERE pack = 1').all() as {
+			id: string;
+			key: string;
+		}[];
+		for (const r of whole)
+			(items.all(r.key) as string[]).forEach((item, i) => {
+				if (i === 0) return first.run(item, r.id);
+				const id = randomUUID();
+				copy.run(id, item, r.id);
+				sent.run({ was: r.id, now: id });
+			});
+	},
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */

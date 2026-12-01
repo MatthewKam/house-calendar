@@ -250,6 +250,8 @@ export async function sendDue(db: DB, pusher: Pusher, now = new Date(), log?: Fa
 	// Special days (specialReminders.ts), to the phones of whoever the reminder's for, by each phone's own day.
 	for (const d of grownUpDevices(db)) {
 		const dayOf = dayIn(d.time_zone);
+		// Things on one event's list due at the same time are one alert.
+		const together = new Map<string, { keys: string[]; left: Map<string, string>; notes: Set<string>; alert: Alert }>();
 		for (const r of specialRemindersAround(db, dayOf(now.toISOString()), dayOf)) {
 			if (r.member_id !== d.member_id) continue;
 			const [hour, minute] = r.time ? r.time.split(':').map(Number) : [DAY_HOUR, 0];
@@ -259,7 +261,7 @@ export async function sendDue(db: DB, pusher: Pusher, now = new Date(), log?: Fa
 			if ((r.set_by || r.pack) && r.eventId && !seesEvent(db, r.member_id, r.eventId)) continue;
 			// At a time that was picked, or to pack: no use once it's begun.
 			if ((r.time || r.pack) && r.start && !r.allDay && Date.parse(r.start) <= t) continue;
-			const pack = r.pack && r.eventId ? leftToPack(db, r.eventId) : null;
+			const pack = r.pack && r.eventId ? leftToPack(db, r.eventId, r.item_id) : null;
 			// Everything's in the bag: nothing to say.
 			if (pack?.any && !pack.left.length) continue;
 			const when = inLabel(r.before);
@@ -274,32 +276,48 @@ export async function sendDue(db: DB, pusher: Pusher, now = new Date(), log?: Fa
 					? new Date(r.start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: d.time_zone })
 					: null;
 			const date = r.at && time ? time : time ? `${day}, ${time}` : day;
+			const key = `special:${r.id}:${r.start ?? r.day}`;
+			const alert = { url: '/#today', tag: `special:${r.id}` };
+			if (pack?.any) {
+				if (db.prepare('SELECT 1 FROM push_sent WHERE device_id = ? AND key = ?').get(d.id, key)) continue;
+				const spot = `${r.eventId} ${at}`;
+				const one = together.get(spot) ?? {
+					keys: [],
+					left: new Map<string, string>(),
+					notes: new Set<string>(),
+					alert: { ...alert, title: `☑️ ${r.name}`, body: `${when[0].toUpperCase()}${when.slice(1)} · ${date}` },
+				};
+				one.keys.push(key);
+				for (const x of pack.left) one.left.set(x.id, x.title);
+				if (r.note) one.notes.add(r.note);
+				together.set(spot, one);
+				continue;
+			}
 			await sendOnce(
 				db,
 				pusher,
 				[d],
-				`special:${r.id}:${r.start ?? r.day}`,
+				key,
 				{
 					// A special day or an event by name ("🎂 Mom's birthday is in a week"); one day by what to do then.
-					// With the pack list, by what's still to pack.
-					...(pack?.any
+					...(dateOfKey(r.key)
 						? {
-								title: `☑️ ${r.name}`,
-								body: [inWords(pack.left), r.note, `${when[0].toUpperCase()}${when.slice(1)}`, date]
-									.filter(Boolean)
-									.join(' · '),
+								title: `${r.picture} ${r.note ?? 'Reminder'}`,
+								body: `${when[0].toUpperCase()}${when.slice(1)} · ${date}`,
 							}
-						: dateOfKey(r.key)
-							? {
-									title: `${r.picture} ${r.note ?? 'Reminder'}`,
-									body: `${when[0].toUpperCase()}${when.slice(1)} · ${date}`,
-								}
-							: { title: `${r.picture} ${r.name} is ${when}`, body: r.note ? `${r.note} · ${date}` : date }),
-					url: '/#today',
-					tag: `special:${r.id}`,
+						: { title: `${r.picture} ${r.name} is ${when}`, body: r.note ? `${r.note} · ${date}` : date }),
+					...alert,
 				},
 				log,
 			);
+		}
+		// By what's still to do.
+		for (const { keys, left, notes, alert } of together.values()) {
+			const body = [inWords([...left.values()]), ...notes, alert.body].join(' · ');
+			await sendOnce(db, pusher, [d], keys[0], { ...alert, body }, log);
+			// Sent, so all of them are.
+			if (db.prepare('SELECT 1 FROM push_sent WHERE device_id = ? AND key = ?').get(d.id, keys[0]))
+				for (const k of keys) db.prepare('INSERT OR IGNORE INTO push_sent (device_id, key) VALUES (?, ?)').run(d.id, k);
 		}
 	}
 }
