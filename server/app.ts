@@ -164,9 +164,10 @@ export function buildApp(
 		'/api/settings/:key',
 		{ schema: { params: schemaOf(SettingKey), body: schemaOf(SettingValue) } },
 		async (req, reply) => {
-			// The household's accent (the wall wears it) is the account holder's pick.
-			if (req.params.key === 'accent' && req.raw.viewer && !req.raw.viewer.holder) {
-				return reply.code(403).send({ error: "The wall's accent follows the account holder's" });
+			// The household's accent and texture (the wall wears them) are the account holder's picks.
+			const { key } = req.params;
+			if ((key === 'accent' || key === 'texture') && req.raw.viewer && !req.raw.viewer.holder) {
+				return reply.code(403).send({ error: `The wall's ${key} follows the account holder's` });
 			}
 			db.prepare(
 				'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',

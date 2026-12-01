@@ -1598,7 +1598,7 @@ input.searchBox:focus-visible {
 	margin: 0 0 var(--space-3);
 	padding: var(--space-4) 0;
 	padding-top: 0;
-	background: var(--bg);
+	background: var(--bg) var(--page-texture, none) repeat;
 	transition: box-shadow 0.2s ease;
 }
 /* Recipes scrolled under it (RecipePages.tsx sets data-stuck). */

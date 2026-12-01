@@ -931,11 +931,17 @@ describe("the account holder and people's colors", () => {
 		expect((await ipad.put(`/api/members/${id('Alex')}/color`, { color: '#13a3b5' })).status).toBe(403);
 	});
 
-	it("keeps the household's accent (the wall's) to the holder", async () => {
+	it("keeps the household's accent and texture (the wall's) to the holder", async () => {
 		const { alex, jordan } = await family();
 		expect((await jordan.put('/api/settings/accent', { value: 'blue' })).status).toBe(403);
 		expect((await alex.put('/api/settings/accent', { value: 'blue' })).status).toBe(200);
 		expect((await jordan.get('/api/settings')).body.accent).toBe('blue');
+		// And its texture ('' for none).
+		expect((await jordan.put('/api/settings/texture', { value: 'paper' })).status).toBe(403);
+		expect((await alex.put('/api/settings/texture', { value: 'paper' })).status).toBe(200);
+		expect((await jordan.get('/api/settings')).body.texture).toBe('paper');
+		expect((await alex.put('/api/settings/texture', { value: '' })).status).toBe(200);
+		expect((await jordan.get('/api/settings')).body.texture).toBe('');
 	});
 });
 

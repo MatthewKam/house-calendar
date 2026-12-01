@@ -1,0 +1,149 @@
+/* The textures page (TexturesPage.tsx). */
+.page {
+	height: 100%;
+	overflow-y: auto;
+	background: var(--surface);
+	color: var(--text);
+}
+.bar {
+	position: sticky;
+	top: 0;
+	z-index: var(--layer-nav);
+	padding: var(--space-3) var(--space-5);
+	padding-top: calc(env(safe-area-inset-top, 0px) + var(--space-3));
+	background: var(--surface);
+	border-bottom: 1px solid var(--line);
+}
+/* On a phone the controls are a third of the screen: they scroll away. */
+@media (max-width: 700px) {
+	.bar {
+		position: static;
+	}
+}
+.controls {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+}
+.chips,
+.grounds,
+.summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+}
+.ground {
+	width: var(--tap-sm);
+	height: var(--tap-sm);
+	min-width: 0;
+	min-height: 0;
+	border-radius: 50%;
+	background: var(--c);
+	border: 2px solid var(--surface);
+	box-shadow: 0 0 0 1px var(--line);
+}
+.ground[aria-pressed='true'] {
+	box-shadow: 0 0 0 3px var(--text);
+}
+.quiet {
+	margin: 0;
+	font-size: var(--text-sm);
+	color: var(--muted);
+}
+.main {
+	padding: var(--space-5) var(--space-5) var(--space-8);
+}
+.summary {
+	padding-bottom: var(--space-5);
+}
+.line {
+	flex: 1 1 100%;
+	font: inherit;
+	color: inherit;
+	background: var(--bg);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
+	padding: var(--space-3);
+}
+.gallery {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+	gap: var(--space-7) var(--space-5);
+}
+.texture {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	min-width: 0;
+}
+.dropped {
+	opacity: 0.35;
+}
+.thumb {
+	position: relative;
+	height: 34rem;
+	border-radius: var(--radius-lg);
+	overflow: hidden;
+	border: 1px solid var(--line);
+}
+.open {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	border-radius: inherit;
+}
+.swatches {
+	display: grid;
+	grid-template-columns: repeat(5, 1fr);
+	gap: var(--space-1);
+}
+.swatch {
+	min-width: 0;
+	height: 3.5rem;
+	border-radius: var(--radius-xs);
+	border: 1px solid var(--line);
+	background: var(--c) var(--t) repeat;
+}
+
+/* The preview, over the whole page. */
+.dialog {
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: var(--surface);
+	color: var(--text);
+}
+.preview {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+	min-height: 100%;
+	padding: var(--space-5);
+	padding-top: calc(env(safe-area-inset-top, 0px) + var(--space-3));
+}
+.previewBar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-3);
+}
+.marker {
+	flex: 1;
+	min-width: 14rem;
+}
+.big {
+	flex: 1;
+	min-height: 34rem;
+	display: grid;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-lg);
+	overflow: hidden;
+}

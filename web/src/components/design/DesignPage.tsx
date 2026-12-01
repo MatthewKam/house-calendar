@@ -10,7 +10,9 @@ import { Segmented } from '../ui/Segmented';
 import { Notice } from '../ui/Notice';
 import { List, ListRow } from '../ui/ListRow';
 import Switch from '../ui/Switch';
+import { TEXTURES, textureUrl } from '../../lib/texture';
 import { readTokens, type Group, type Token } from './tokens';
+import { DROPPED_TEXTURES } from './droppedTextures';
 import s from './Design.module.css';
 
 // The design page (/design, only while developing: main.tsx): every shared name in app.css and every
@@ -74,21 +76,6 @@ function Section({
 		</section>
 	);
 }
-
-/** The background textures in public/textures/ (no screen uses them yet; a feature to pick one comes later). */
-const TEXTURES = [
-	['bark', 'dense sideways grain'],
-	['brushed', 'soft sideways streaks'],
-	['canvas', 'an even grid of fine dots'],
-	['cloud', 'big soft clouds'],
-	['flecks', 'scattered short flecks'],
-	['linen', 'sideways streaks, like linen'],
-	['paper', 'fine speckle, like paper'],
-	['stone', 'scratchy speckle, like stone'],
-	['canvas-soft', 'a fainter canvas'],
-	['linen-soft', 'a fainter linen'],
-	['paper-soft', 'a fainter paper'],
-] as const;
 
 const v = (name: string, value: string) => ({ [name]: value }) as CSSProperties;
 
@@ -246,12 +233,17 @@ export default function DesignPage() {
 						<Section
 							id="textures"
 							title="Textures"
-							intro="Tiling grain in public/textures/, see-through, over any colour: switch to dark to see them there. Not on any screen yet."
+							intro={
+								<>
+									Tiling grain in public/textures/, see-through, over any colour.{' '}
+									<a href="/design/textures">See them on colours and as whole pages</a>.
+								</>
+							}
 						>
 							<ul className={s.grid}>
-								{TEXTURES.map(([name, what]) => (
+								{[...TEXTURES, ...DROPPED_TEXTURES].map(([name, what]) => (
 									<li key={name} className={s.shape}>
-										<span className={s.texture} style={v('--texture', `url('/textures/${name}.png')`)} />
+										<span className={s.texture} style={v('--texture', textureUrl(name))} />
 										<span className={s.name}>
 											<code>/textures/{name}.png</code>
 											<span className={s.note}>{what}</span>
