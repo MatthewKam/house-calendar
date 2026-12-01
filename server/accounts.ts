@@ -233,6 +233,25 @@ const migrations: string[] = [
   CREATE INDEX ai_asks_household ON ai_asks(household_id, at);
   CREATE INDEX ai_asks_at ON ai_asks(at);
   `,
+	// Premium bought through Apple (purchases.ts), by subscription; times are milliseconds, as Apple gives them.
+	`
+  CREATE TABLE subscriptions (
+    original_id       TEXT PRIMARY KEY,
+    household_id      TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    transaction_id    TEXT NOT NULL,
+    product           TEXT NOT NULL,
+    environment       TEXT NOT NULL,
+    purchased_at      INTEGER NOT NULL,
+    expires_at        INTEGER NOT NULL,
+    signed_at         INTEGER NOT NULL,
+    revoked           INTEGER NOT NULL DEFAULT 0,
+    auto_renew        INTEGER NOT NULL DEFAULT 1,
+    grace_until       INTEGER,
+    retrying          INTEGER NOT NULL DEFAULT 0,
+    renewal_signed_at INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX subscriptions_household ON subscriptions(household_id);
+  `,
 ];
 
 export function openAccounts(file: string): AccountsDB {

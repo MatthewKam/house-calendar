@@ -7,6 +7,7 @@ import { openDb } from './db.ts';
 import { buildApp } from './app.ts';
 import { openAccounts, type AccountsDB } from './accounts.ts';
 import { plans } from './plans.ts';
+import { AppleBusy, purchases, type Told } from './purchases.ts';
 import { aiLog } from './aiLog.ts';
 import { householdRegistry } from './households.ts';
 import { adoptLegacy, buildServer } from './hosted.ts';
@@ -19,6 +20,8 @@ let dir: string;
 let accounts: AccountsDB;
 let server: ReturnType<typeof buildServer>;
 let plan: ReturnType<typeof plans>;
+/** What Apple's signature check answers with, by what was signed. */
+const signedByApple = new Map<string, Told>();
 const codes = new Map<string, string>();
 const connected: { memberId: string | null; account: string; refreshToken: string }[] = [];
 /** Google's calls about watched calendars, as each household heard them. */
@@ -63,7 +66,20 @@ function device() {
 beforeEach(async () => {
 	dir = mkdtempSync(join(tmpdir(), 'household-'));
 	accounts = openAccounts(':memory:');
-	plan = plans(accounts, { on: true, adminEmail: ' Alex@Example.com', usesThisMonth: aiLog(accounts).usesThisMonth });
+	const kept = purchases(accounts);
+	signedByApple.clear();
+	const believe = async (signed: string) => {
+		if (signed.startsWith('busy')) throw new AppleBusy('busy');
+		const told = signedByApple.get(signed);
+		if (!told) throw new Error('not signed by Apple');
+		return told;
+	};
+	plan = plans(accounts, {
+		on: true,
+		adminEmail: ' Alex@Example.com',
+		usesThisMonth: aiLog(accounts).usesThisMonth,
+		subscription: kept.of,
+	});
 	const households = householdRegistry((h) => {
 		const db = openDb(resolve(dir, h.db_file));
 		const app = buildApp(db, { push: { publicKey: 'key', send: async () => {} } });
@@ -86,6 +102,7 @@ beforeEach(async () => {
 		sendCode: async (email, code) => void codes.set(email, code),
 		review: { email: 'review@sprig-family.com', code: '246810' },
 		plans: plan,
+		purchases: { kept, apple: { transaction: async (t) => (await believe(t)).transaction!, notification: believe } },
 		admin: { email: 'Alex@Example.com', own: ['tester@example.com'] },
 		passkeys: { rpID: 'sprig.test', origins: ['https://sprig.test'] },
 		googleCalendar: {
@@ -403,6 +420,104 @@ describe('Premium', () => {
 		const find = async (email: string) => (await alex.post('/api/admin/find', { email })).body;
 		expect(await find(' PAT@example.com ')).toEqual({ numbers: [1] });
 		expect(await find('nobody@example.com')).toEqual({ numbers: [] });
+	});
+});
+
+describe('buying Premium', () => {
+	const MONTH = 30 * 86_400_000;
+	const homeOf = () => (accounts.prepare('SELECT id FROM households ORDER BY rowid').get() as { id: string }).id;
+	/** Signed by Apple under this name: a monthly subscription, just bought for that household. */
+	const signs = (name: string, household: string | undefined, over: object = {}) => {
+		const signed = name.padEnd(30, '.');
+		const transaction = {
+			originalTransactionId: 'o1',
+			transactionId: 't1',
+			productId: 'com.sprigfamily.app.premium.monthly',
+			environment: 'Production',
+			purchaseDate: Date.now(),
+			expiresDate: Date.now() + MONTH,
+			signedDate: Date.now(),
+			appAccountToken: household,
+			...over,
+		};
+		signedByApple.set(signed, { transaction });
+		return signed;
+	};
+	async function lee() {
+		const pat = device();
+		await pat.signIn('pat@example.com');
+		await pat.post('/api/account/households', { name: 'The Lees', yourName: 'Pat' });
+		return pat;
+	}
+
+	it('gives the household Premium, for everyone in it', async () => {
+		const pat = await lee();
+		const id = homeOf();
+		expect(plan.planOf(id)).toBe('free');
+		expect((await pat.post('/api/account/premium', { signed: signs('a', id) })).status).toBe(200);
+		expect(plan.why(id)).toBe('bought');
+		expect(plan.household(id).now()?.subscription).toMatchObject({ renews: true, paymentProblem: false });
+	});
+
+	it("isn't given for what Apple didn't sign, or couldn't be asked about, or what isn't Premium", async () => {
+		const pat = await lee();
+		const buy = async (signed: string) => (await pat.post('/api/account/premium', { signed })).status;
+		expect(await buy('made up'.padEnd(30, '.'))).toBe(400);
+		expect(await buy('busy'.padEnd(30, '.'))).toBe(503);
+		expect(await buy(signs('b', homeOf(), { productId: 'com.sprigfamily.app.other' }))).toBe(400);
+		expect(plan.planOf(homeOf())).toBe('free');
+	});
+
+	it("isn't anyone's but a guardian's on their own device", async () => {
+		const pat = await lee();
+		const signed = signs('c', homeOf());
+		expect((await device().post('/api/account/premium', { signed })).status).toBe(401);
+		accounts.prepare('UPDATE sessions SET wall_mode = 1').run();
+		expect((await pat.post('/api/account/premium', { signed })).status).toBe(403);
+		accounts.prepare('UPDATE sessions SET wall_mode = 0').run();
+		accounts.prepare(`UPDATE memberships SET role = 'kid'`).run();
+		expect((await pat.post('/api/account/premium', { signed })).status).toBe(403);
+		expect(plan.planOf(homeOf())).toBe('free');
+	});
+
+	it("isn't taken from another household, unless it's restored, which moves it", async () => {
+		const pat = await lee();
+		const id = homeOf();
+		await pat.post('/api/account/premium', { signed: signs('d', id) });
+		const jo = device();
+		await jo.signIn('jo@example.com');
+		await jo.post('/api/account/households', { name: 'The Rays', yourName: 'Jo' });
+		const other = (accounts.prepare('SELECT id FROM households ORDER BY rowid DESC').get() as { id: string }).id;
+		const signed = 'd'.padEnd(30, '.');
+		expect((await jo.post('/api/account/premium', { signed })).status).toBe(409);
+		expect([plan.planOf(id), plan.planOf(other)]).toEqual(['premium', 'free']);
+		expect((await jo.post('/api/account/premium', { signed, restore: true })).status).toBe(200);
+		expect([plan.planOf(id), plan.planOf(other)]).toEqual(['free', 'premium']);
+		// The first one's phone sending it again by itself doesn't take it back.
+		expect((await pat.post('/api/account/premium', { signed })).status).toBe(409);
+	});
+
+	it("hears from Apple without signing in, and believes only what's signed", async () => {
+		await lee();
+		const apple = device();
+		const tell = async (signedPayload: string) =>
+			(await apple.post('/api/account/apple-notify', { signedPayload })).status;
+		expect(await tell('made up'.padEnd(30, '.'))).toBe(400);
+		expect(await tell('busy'.padEnd(30, '.'))).toBe(503);
+		// Not a household of ours: nothing kept, and Apple isn't asked to send it again.
+		expect(await tell(signs('e', '00000000-0000-4000-8000-000000000000'))).toBe(200);
+		expect(plan.planOf(homeOf())).toBe('free');
+		expect(await tell(signs('f', homeOf().toUpperCase()))).toBe(200);
+		expect(plan.why(homeOf())).toBe('bought');
+		expect(await tell(signs('g', homeOf(), { revocationDate: Date.now(), signedDate: Date.now() + 1000 }))).toBe(200);
+		expect(plan.planOf(homeOf())).toBe('free');
+	});
+
+	it('is off in the demo', async () => {
+		const visitor = device();
+		expect((await visitor.post('/api/account/demo')).status).toBeLessThan(300);
+		const res = await visitor.post('/api/account/premium', { signed: signs('h', undefined) });
+		expect(res).toMatchObject({ status: 403, body: { demo: true } });
 	});
 });
 

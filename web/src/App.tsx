@@ -26,6 +26,7 @@ import TodayPage from './components/today/TodayPage';
 import NavBar, { type Page } from './components/nav/NavBar';
 import LeaveAlerts from './components/calendar/LeaveAlerts';
 import Fab from './components/nav/Fab';
+import { useSendPurchases } from './lib/usePurchases';
 import { usePage } from './lib/usePage';
 import { BackButton } from './components/ui/BackButton';
 import { useEdgeSwipe } from './lib/useEdgeSwipe';
@@ -176,6 +177,8 @@ export default function App() {
 	const signedIn = auth?.signedIn ? auth : null;
 	// Events on screen update within seconds of a change (a Google calendar, another device), not each minute.
 	useLiveEvents(!!signedIn);
+	// What was bought on this iPhone (Premium), sent to the server: a guardian's own only.
+	useSendPurchases(signedIn?.kind === 'user' && signedIn.role === 'guardian' && !signedIn.demo);
 	// Settings is for grown-ups: on it with the device locked (it locked itself, or a refresh on
 	// #settings), off to the first page.
 	const settingsLocked = page === 'settings' && !!auth && !parentLock.parent;

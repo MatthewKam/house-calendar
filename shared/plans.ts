@@ -16,14 +16,31 @@ export const PLANS = {
 	premium: { aiUses: 25, bytes: 1024 * MB, textures: null },
 } as const satisfies Record<Plan, { aiUses: number; bytes: number; textures: readonly string[] | null }>;
 
-/** Why a household has Premium: the admin's own, or given by the admin. (Bought comes with Apple's purchases.) */
-export type PremiumWhy = 'admin' | 'given';
+/** Why a household has Premium: the admin's own, given by the admin, or bought. */
+export type PremiumWhy = 'admin' | 'given' | 'bought';
+
+/** Premium's subscriptions in App Store Connect. Their prices are Apple's to say (ios/App/App/Purchases.swift). */
+export const PRODUCTS = ['com.sprigfamily.app.premium.monthly', 'com.sprigfamily.app.premium.yearly'] as const;
+export type Product = (typeof PRODUCTS)[number];
+export const isYearly = (p: string) => p.endsWith('.yearly');
+
+/** A subscription that's giving a household Premium. */
+export interface Subscription {
+	product: Product;
+	/** Paid up to then (longer when Apple gives time to fix a payment). */
+	until: string;
+	/** It renews then; else it ends. */
+	renews: boolean;
+	/** The last payment didn't go through: Apple is trying again. */
+	paymentProblem: boolean;
+}
 
 /** A household's plan as it stands: what it's used of each thing, and how much it has. */
 export interface PlanNow {
 	plan: Plan;
 	/** Why it has Premium; null when it's Free. */
 	why: PremiumWhy | null;
+	subscription: Subscription | null;
 	ai: { used: number; limit: number };
 	space: { used: number; limit: number };
 	textures: readonly string[] | null;

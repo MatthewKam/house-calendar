@@ -513,6 +513,10 @@ alert opens Sprig on Lists (or Today). Kids' devices and the wall don't get aler
   app's switch says alerts are coming soon. A build run from Xcode uses Apple's sandbox, TestFlight and the App
   Store the real service; the app tells the server which. Settings → Notifications → Send a test alert sends one
   to this device right away.
+- Premium is bought through Apple (`server/purchases.ts`). In App Store Connect: the subscription group **Sprig Premium**
+  with `com.sprigfamily.app.premium.monthly` and `.yearly`, and App Store Server Notifications (version 2, production
+  and sandbox) sent to `https://<your site>/api/account/apple-notify`. `PLANS_ON=1` turns plans' limits on. Optional:
+  `APPLE_IAP_KEY`, `APPLE_IAP_KEY_ID` and `APPLE_IAP_ISSUER_ID`, to ask Apple about a renewal it never told us of.
 
 ### The iPhone and iPad app
 
