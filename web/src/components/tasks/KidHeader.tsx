@@ -64,6 +64,7 @@ export default function KidHeader({
 						{pct === 100 && ' ✓'}
 					</span>
 				)}
+				{onFold && <span className={s.cardChevron} data-folded={folded || undefined} aria-hidden="true" />}
 				<span className={`${s.progress} ${pct === 100 ? s.allDone : ''}`}>
 					{!p
 						? grownUp
