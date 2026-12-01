@@ -28,10 +28,6 @@
 	background: var(--bg) var(--t) repeat;
 	box-shadow: 0 0 0 1px var(--line);
 }
-/* Its veins are big: drawn smaller, so a tile has some. */
-.swatch[data-texture='marble'] .dot {
-	background-size: 9rem;
-}
 .swatch[aria-checked='true'] .dot {
 	box-shadow: 0 0 0 3px var(--accent);
 }
