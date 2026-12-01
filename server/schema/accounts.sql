@@ -1,4 +1,4 @@
--- The accounts database (server/accounts.ts), at version 16. Written by server/schema.test.ts; don't edit by hand.
+-- The accounts database (server/accounts.ts), at version 17. Written by server/schema.test.ts; don't edit by hand.
 
 CREATE TABLE ai_asks (
     household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
@@ -152,6 +152,24 @@ CREATE TABLE sessions (
     created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
     last_seen     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
   , parent_by TEXT REFERENCES memberships(id) ON DELETE SET NULL, wall_mode INTEGER NOT NULL DEFAULT 0);
+
+CREATE TABLE subscriptions (
+    original_id       TEXT PRIMARY KEY,
+    household_id      TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    transaction_id    TEXT NOT NULL,
+    product           TEXT NOT NULL,
+    environment       TEXT NOT NULL,
+    purchased_at      INTEGER NOT NULL,
+    expires_at        INTEGER NOT NULL,
+    signed_at         INTEGER NOT NULL,
+    revoked           INTEGER NOT NULL DEFAULT 0,
+    auto_renew        INTEGER NOT NULL DEFAULT 1,
+    grace_until       INTEGER,
+    retrying          INTEGER NOT NULL DEFAULT 0,
+    renewal_signed_at INTEGER NOT NULL DEFAULT 0
+  );
+
+CREATE INDEX subscriptions_household ON subscriptions(household_id);
 
 CREATE TABLE usage_daily (
     day          TEXT NOT NULL,

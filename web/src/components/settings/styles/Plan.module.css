@@ -24,3 +24,18 @@
 	color: var(--muted);
 	font-size: var(--text-sm);
 }
+/* Buying it, or the one there is (Premium.tsx). */
+.premium {
+	display: grid;
+	gap: var(--space-4);
+	justify-items: start;
+}
+.premium:empty {
+	display: none;
+}
+.said {
+	margin: 0;
+}
+.note a {
+	color: var(--accent);
+}

@@ -33,7 +33,7 @@ const OFF: [string, RegExp][] = [
 	['POST', /^\/api\/lists\/[^/]+\/reminders$/],
 	['PUT', /^\/api\/phone-reminders\/[^/]+$/],
 	['POST', /^\/api\/push(\/test)?$/],
-	['POST', /^\/api\/account\/(households|join|invites)$/],
+	['POST', /^\/api\/account\/(households|join|invites|premium)$/],
 	// The PIN stays the one the demo shows.
 	['PUT', /^\/api\/account\/pin$/],
 	['*', /^\/api\/account\/google\//],

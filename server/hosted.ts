@@ -29,6 +29,7 @@ import { googleRoutes } from './hosted/google.ts';
 import { deleteAccountRoutes } from './hosted/deleteAccount.ts';
 import { DEMO_OFF, demoBlocks, demoRoutes } from './hosted/demo.ts';
 import { crashRoutes } from './hosted/crashes.ts';
+import { purchaseRoutes } from './hosted/purchases.ts';
 import { adminRoutes } from './hosted/admin.ts';
 import { crashLog, watchServerErrors } from './crashes.ts';
 import { watchTiming } from './health.ts';
@@ -282,6 +283,7 @@ export function buildServer(accounts: AccountsDB, households: HouseholdRegistry,
 	demoRoutes(app, accounts, households, x, opts);
 	crashRoutes(app, x, crashes);
 	adminRoutes(app, accounts, x, opts);
+	purchaseRoutes(app, x, opts);
 
 	// For the host's health check: up, and the accounts database answers.
 	app.get('/health', async () => {

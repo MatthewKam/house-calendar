@@ -101,12 +101,20 @@ export default function Households({
 							title={
 								<>
 									{plural(h.guardians, 'guardian')}, {plural(h.kids, 'kid')} {h.tag && <Tag>{TAGS[h.tag]}</Tag>}{' '}
-									{h.premium && <Tag>{h.premium === 'admin' ? 'Premium, always' : 'Premium'}</Tag>}
+									{h.premium && (
+										<Tag>
+											{h.premium === 'admin'
+												? 'Premium, always'
+												: h.premium === 'bought'
+													? 'Premium, bought'
+													: 'Premium, given'}
+										</Tag>
+									)}
 								</>
 							}
 							detail={`started ${h.createdAt.slice(0, 10) === today ? 'today' : shortDay(h.createdAt.slice(0, 10))} · ${plural(devices, 'device')} (${h.devices.device} kid, ${h.devices.wall} wall) · active ${ago(h.lastActive)}`}
 							trailing={
-								h.premium === 'admin' || h.tag === 'demo' ? undefined : (
+								h.premium === 'admin' || h.premium === 'bought' || h.tag === 'demo' ? undefined : (
 									<Button
 										size="sm"
 										variant={h.premium ? 'quiet' : 'secondary'}

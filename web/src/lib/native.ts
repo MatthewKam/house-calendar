@@ -349,3 +349,30 @@ export const appSpeech = {
 		return () => all.forEach((l) => void l.then((x) => x.remove()).catch(() => {}));
 	},
 };
+
+// Premium, through Apple (ios/App/App/Purchases.swift, usePurchases.ts). Nothing in an app built before this, or on
+// the website.
+export interface StoreProduct {
+	id: string;
+	/** As Apple says it, in the person's own money: "$2.99". */
+	price: string;
+}
+/** A transaction as Apple signed it: the server checks it, then it's finished (Apple gives it again until then). */
+export interface StorePurchase {
+	id: string;
+	signed: string;
+}
+const Purchases = registerPlugin<{
+	products(o: { ids: readonly string[] }): Promise<{ products: StoreProduct[] }>;
+	buy(o: {
+		id: string;
+		household: string;
+	}): Promise<{ status: 'bought' | 'pending' | 'canceled' } & Partial<StorePurchase>>;
+	finish(o: { id: string }): Promise<void>;
+	unfinished(): Promise<{ purchases: StorePurchase[] }>;
+	restore(): Promise<{ purchases: StorePurchase[] }>;
+	manage(): Promise<void>;
+	addListener(event: 'changed', heard: () => void): Promise<{ remove(): Promise<void> }>;
+}>('Purchases');
+export const canBuy = () => isApp && Capacitor.isPluginAvailable('Purchases');
+export const store = Purchases;

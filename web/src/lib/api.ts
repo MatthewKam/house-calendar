@@ -542,6 +542,9 @@ export const api = {
 	deleteMealTheme: (id: string) => call<Plans>('DELETE', `/api/meal-themes/${id}`),
 	/** The household's plan (grown-ups only). */
 	plan: () => call<PlanAnswer>('GET', '/api/plan'),
+	/** A purchase as the App Store signed it; `restore` moves one here from another household. */
+	premiumBought: (signed: string, restore = false) =>
+		call<{ ok: true }>('POST', '/api/account/premium', { signed, restore }),
 	uploads: () => call<UploadsUsed>('GET', '/api/uploads'),
 	photos: () => call<Photo[]>('GET', '/api/photos'),
 	updatePhoto: (id: string, p: PhotoPatch) => call<Photo>('PATCH', `/api/photos/${id}`, p),

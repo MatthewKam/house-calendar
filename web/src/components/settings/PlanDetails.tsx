@@ -2,6 +2,7 @@ import { PLANS, aiLeftText, planName, type Plan, type PlanNow } from '../../../.
 import { sizeText, usedText } from '../../../../shared/uploads.ts';
 import { List, ListRow } from '../ui/ListRow';
 import { Tag } from '../ui/Chip';
+import Premium from './Premium';
 import s from './styles/Plan.module.css';
 
 const WHAT: [title: string, of: (p: Plan) => string][] = [
@@ -44,6 +45,7 @@ export default function PlanDetails({ now }: { now: PlanNow }) {
 					))}
 				</tbody>
 			</table>
+			<Premium now={now} />
 			<p className={s.note}>
 				Everything else is the same on both: people, calendars, tasks, stars, lists, recipes you type in and devices. No
 				ads, ever.

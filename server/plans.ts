@@ -1,16 +1,16 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AccountsDB } from './accounts.ts';
-import { PLANS, type Plan, type PlanAnswer, type PremiumWhy } from '../shared/plans.ts';
+import { PLANS, type Plan, type PlanAnswer, type PremiumWhy, type Subscription } from '../shared/plans.ts';
 
 // Which plan each household is on, Free or Premium, and what that allows (shared/plans.ts): AI, storage and
-// textures. A household has Premium when a guardian in it is the admin (ADMIN_EMAIL), or the admin gave it one
-// (the admin page). Asked each time, so a change counts straight away.
+// textures. A household has Premium when a guardian in it is the admin (ADMIN_EMAIL), the admin gave it one
+// (the admin page), or one of them bought it (purchases.ts). Asked each time, so a change counts straight away.
 // Until PLANS_ON=1 no one is limited by plan: storage and AI have the limits everyone had before.
 
 /** What a household's app asks about its own plan; each null while plans are off. */
 export interface HouseholdPlan {
 	/** The plan it's on, and why it has Premium. */
-	now(): { plan: Plan; why: PremiumWhy | null } | null;
+	now(): { plan: Plan; why: PremiumWhy | null; subscription: Subscription | null } | null;
 	/** AI answers so far this month, and how many its plan has. */
 	ai(): { used: number; limit: number } | null;
 	/** Bytes its photos, videos and recipe pictures may take. */
@@ -23,7 +23,12 @@ export interface HouseholdPlan {
 
 export function plans(
 	accounts: AccountsDB,
-	opts: { on?: boolean; adminEmail?: string; usesThisMonth: (household: string) => number },
+	opts: {
+		on?: boolean;
+		adminEmail?: string;
+		usesThisMonth: (household: string) => number;
+		subscription?: (household: string) => Subscription | null;
+	},
 ) {
 	const admin = opts.adminEmail?.trim().toLowerCase();
 	const isAdmins = accounts.prepare(`
@@ -36,7 +41,8 @@ export function plans(
 	/** Why it has Premium; null when it's Free. */
 	function why(id: string): PremiumWhy | null {
 		if (admin && isAdmins.get({ id, admin })) return 'admin';
-		return given.get(id) ? 'given' : null;
+		if (given.get(id)) return 'given';
+		return opts.subscription?.(id) ? 'bought' : null;
 	}
 	const planOf = (id: string): Plan => (why(id) ? 'premium' : 'free');
 
@@ -48,7 +54,7 @@ export function plans(
 		household(id: string): HouseholdPlan {
 			const limits = () => (opts.on ? PLANS[planOf(id)] : null);
 			return {
-				now: () => (opts.on ? { plan: planOf(id), why: why(id) } : null),
+				now: () => (opts.on ? { plan: planOf(id), why: why(id), subscription: opts.subscription?.(id) ?? null } : null),
 				ai() {
 					const l = limits();
 					return l && { used: opts.usesThisMonth(id), limit: l.aiUses };

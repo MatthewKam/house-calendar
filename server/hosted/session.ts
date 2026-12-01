@@ -6,6 +6,7 @@ import type { HouseholdRegistry } from '../households.ts';
 import type { SendCode, VerifyToken } from '../identity.ts';
 import type { GoogleOAuth } from '../providers/google.ts';
 import type { CrashLog } from '../crashes.ts';
+import type { Apple, Purchases } from '../purchases.ts';
 import type { Plans } from '../plans.ts';
 import type { ServerHealth } from '../health.ts';
 import { deviceLabel, sha } from '../auth.ts';
@@ -82,6 +83,8 @@ export interface ServerOptions {
 	admin?: { email: string; own?: string[] };
 	/** A copy of the site that isn't the real one ("test", from SITE_LABEL): its pages say so, and it isn't indexed. */
 	siteLabel?: string;
+	/** Premium bought through Apple (purchases.ts); without it, it can't be. */
+	purchases?: { apple: Apple; kept: Purchases };
 	/** Which plan each household is on (plans.ts), for the admin page. */
 	plans?: Plans;
 	/** The server's own health (health.ts), for the admin page; without it, the page leaves it out. */

@@ -19,6 +19,7 @@ import { crashLog } from './crashes.ts';
 import { usageLog } from './usage.ts';
 import { aiLog } from './aiLog.ts';
 import { plans } from './plans.ts';
+import { appleStore, askAfterDue, purchases } from './purchases.ts';
 import { askLog } from './claudeLimit.ts';
 import { serverHealth } from './health.ts';
 import { icloudCalendars } from './icloudSync.ts';
@@ -58,11 +59,30 @@ ai.forgetOld();
 const asks = askLog(accounts);
 asks.forgetOld();
 setInterval(() => asks.forgetOld(), 3_600_000).unref();
+const list = (s?: string) =>
+	(s ?? '')
+		.split(',')
+		.map((x) => x.trim())
+		.filter(Boolean);
+// Premium bought through Apple (purchases.ts): for the app's bundle ID and its number in the App Store.
+const bought = purchases(accounts);
+const apple = appleStore({
+	bundleId: list(env.APPLE_APP_IDS)[0] || 'com.sprigfamily.app',
+	appId: Number(env.APPLE_APP_STORE_ID) || 6835357587,
+	// App Store Connect → Users and Access → Integrations → In-App Purchase.
+	key:
+		env.APPLE_IAP_KEY && env.APPLE_IAP_KEY_ID && env.APPLE_IAP_ISSUER_ID
+			? { key: env.APPLE_IAP_KEY, keyId: env.APPLE_IAP_KEY_ID, issuerId: env.APPLE_IAP_ISSUER_ID }
+			: undefined,
+});
+const askDue = () => void askAfterDue(bought, apple, (err) => server.app.log.warn({ err }, 'asking Apple failed'));
+setInterval(askDue, 6 * 3_600_000).unref();
 // Free or Premium (plans.ts). No plan limits anyone until PLANS_ON=1.
 const plan = plans(accounts, {
 	on: env.PLANS_ON === '1',
 	adminEmail: env.ADMIN_EMAIL,
 	usesThisMonth: ai.usesThisMonth,
+	subscription: bought.of,
 });
 setInterval(() => ai.forgetOld(), 24 * 3_600_000).unref();
 // The server's own health (health.ts): memory, disk, how busy, how fast, syncs behind; for the admin page.
@@ -72,11 +92,6 @@ const health = serverHealth({
 	householdCount: () => (accounts.prepare('SELECT COUNT(*) AS n FROM households').get() as { n: number }).n,
 });
 relativizePaths(accounts, dataDir);
-const list = (s?: string) =>
-	(s ?? '')
-		.split(',')
-		.map((x) => x.trim())
-		.filter(Boolean);
 
 // With an Anthropic key, Say it and Snap it read what's said or photographed (sent to the Anthropic API).
 // Who calendar events are for is sorted in plain code (people.ts), never by AI.
@@ -295,6 +310,7 @@ const server = buildServer(accounts, households, {
 	// The admin page: for ADMIN_EMAIL only; OWN_EMAILS are your test accounts, marked as yours.
 	admin: env.ADMIN_EMAIL ? { email: env.ADMIN_EMAIL, own: list(env.OWN_EMAILS) } : undefined,
 	plans: plan,
+	purchases: { apple, kept: bought },
 	crashes,
 	health,
 	// The test copy of the site (fly.test.toml) sets SITE_LABEL=test.

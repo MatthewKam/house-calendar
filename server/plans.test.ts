@@ -18,7 +18,7 @@ const off: HouseholdPlan = {
 	textures: () => null,
 	apps: () => null,
 };
-const FREE = { plan: 'free', why: null } as const;
+const FREE = { plan: 'free', why: null, subscription: null } as const;
 const CALLS: [string, object][] = [
 	['/api/capture', { text: 'Milk', timeZone: 'UTC' }],
 	['/api/recipes/read', { text: 'Soup' }],
@@ -167,7 +167,7 @@ describe('what a family is told of its plan', () => {
 
 	it.each([
 		[FREE, true],
-		[{ plan: 'premium', why: 'given' } as const, false],
+		[{ plan: 'premium', why: 'given', subscription: null } as const, false],
 	])('offers Premium at a limit only on Free (%o)', async (now, premium) => {
 		const ai = () => ({ used: 25, limit: 25 });
 		const asked = await failing({ ...off, now: () => now, ai }).call('POST', ...CALLS[1]);

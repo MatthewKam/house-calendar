@@ -1,3 +1,4 @@
+import { usePlan } from '../../lib/queries';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, type AuthStatus, type SignedIn } from '../../lib/api';
@@ -102,6 +103,7 @@ export function DeleteAccount({ onClose }: { onClose: () => void }) {
 	const restart = useRestart(onClose);
 	const [plan, setPlan] = useState<{ household: string; deleted: boolean }[] | null>(null);
 	const [error, setError] = useState<string | null>(null);
+	const renews = !!usePlan()?.subscription?.renews;
 	const ask = () => {
 		setError(null);
 		api.deletionPlan().then(setPlan, (e: Error) => setError(e.message));
@@ -136,6 +138,12 @@ export function DeleteAccount({ onClose }: { onClose: () => void }) {
 						</p>
 					)}
 					{left.length > 0 && <p>You'll leave {list(left)}. Your family keeps what's been added there.</p>}
+					{renews && (
+						<p>
+							This doesn't cancel a Premium subscription: Apple goes on charging whoever bought it until they cancel it
+							in their iPhone's Settings, under their name → Subscriptions.
+						</p>
+					)}
 					<p>
 						Your sign-in and calendar connections go, and every device signed in as you is signed out. This can't be
 						undone.
