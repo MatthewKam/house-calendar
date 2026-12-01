@@ -188,3 +188,19 @@ describe('a day', () => {
 		expect(u.db.prepare('SELECT COUNT(*) AS n FROM uploads').get()).toEqual({ n: 1 });
 	});
 });
+
+describe('a recipe', () => {
+	it('has so many pictures at most, and room again when one is taken out', async () => {
+		const u = uploader({ uploadLimits: { recipePictures: 3 } });
+		const r = (await u.recipe(2)).body;
+		const tooMany = await u.addTo(r.id, 2);
+		expect(tooMany.status).toBe(413);
+		expect(tooMany.body.error).toMatch(/3 pictures at most/);
+		expect((await u.addTo(r.id, 1)).status).toBe(200);
+		expect((await u.addTo(r.id, 1)).status).toBe(413);
+		await u.call('DELETE', `/api/recipes/${r.id}/images/${r.images[0].id}`);
+		expect((await u.addTo(r.id, 1)).status).toBe(200);
+		// Another recipe has its own.
+		expect((await u.recipe(3)).status).toBe(201);
+	});
+});

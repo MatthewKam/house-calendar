@@ -466,6 +466,11 @@ export function registerRecipes(
 		async (req, reply) => {
 			if (!get(req.params.id)) return reply.code(404).send({ error: 'Recipe not found' });
 			if (!dir) return reply.code(503).send({ error: 'Pictures need a photos folder on the server' });
+			const most = uploads.limits.recipePictures;
+			if (images(req.params.id).length + req.body.images.length > most)
+				return reply
+					.code(413)
+					.send({ error: `A recipe can have ${most} pictures at most. Take some out to add more.` });
 			const refused = uploads.enough('picture', req.body.images.length) ?? uploads.noRoom(bytesOf(req.body.images));
 			if (refused) return reply.code(refused.status).send({ error: refused.error });
 			mkdirSync(dir, { recursive: true });

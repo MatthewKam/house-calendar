@@ -16,6 +16,8 @@ export const UPLOAD_LIMITS = {
 	videoBytes: VIDEO_BYTES,
 	/** A household's videos on their way or waiting to be converted, at most. */
 	videosWaiting: VIDEOS_WAITING,
+	/** Pictures on one recipe, its steps' too. */
+	recipePictures: 30,
 	/** Added by a household in a day (24 hours): photos and recipe pictures, and videos. */
 	perDay: { picture: 300, video: 20 },
 };
