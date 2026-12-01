@@ -262,37 +262,6 @@ export async function syncPhoneReminders() {
 	if (links && Object.keys(links).length) await PhoneReminders.syncNow({ token: session?.token });
 }
 
-// A grown-up's PIN kept on their own iPhone or iPad behind Face ID (ios/App/App/FaceIdPin.swift), so the PIN
-// sheets can ask for a face instead (useFaceIdPin.ts). The server still checks the PIN.
-export type Biometry = 'faceID' | 'touchID' | 'none';
-const FaceIdPin = registerPlugin<{
-	kind(): Promise<{ kind: Biometry; ready: boolean; why?: string }>;
-	has(o: { account: string }): Promise<{ has: boolean }>;
-	save(o: { account: string; pin: string }): Promise<void>;
-	read(o: { account: string; reason: string }): Promise<{ pin: string }>;
-	remove(o: { account: string }): Promise<void>;
-}>('FaceIdPin');
-
-/** Face ID, Touch ID or none on this device (none on the website), and whether it's set up and allowed. */
-export async function biometry(): Promise<{ kind: Biometry; ready: boolean; why?: string }> {
-	if (!isApp) return { kind: 'none', ready: false };
-	try {
-		return await FaceIdPin.kind();
-	} catch {
-		return { kind: 'none', ready: false };
-	}
-}
-/** What to call it: "Face ID" or "Touch ID". */
-export const biometryName = (kind: Biometry) => (kind === 'touchID' ? 'Touch ID' : 'Face ID');
-/** One saved PIN per grown-up signed in on this device. */
-const pinAccount = (memberId: string) => `pin.${memberId}`;
-export const hasFacePin = async (memberId: string) => (await FaceIdPin.has({ account: pinAccount(memberId) })).has;
-export const saveFacePin = (memberId: string, pin: string) => FaceIdPin.save({ account: pinAccount(memberId), pin });
-export const forgetFacePin = (memberId: string) => FaceIdPin.remove({ account: pinAccount(memberId) });
-/** The saved PIN after Face ID; throws (code "canceled" or "missing") when there's none to give. */
-export const readFacePin = async (memberId: string, reason: string) =>
-	(await FaceIdPin.read({ account: pinAccount(memberId), reason })).pin;
-
 // Keeping the screen on in the app (ios/App/App/KeepAwake.swift), which knows the battery and Low Power
 // Mode (useWakeLock.ts). An app built before this, and the website, keep the browser's way.
 export type AppWakeStatus = 'on' | 'off' | 'low-battery' | 'low-power';
