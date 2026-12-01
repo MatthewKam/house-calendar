@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 
 /**
- * The texture: a grain over the page and over the rows inside cards (list items, tasks, jars, special days) and events (public/textures/, see-through, so it
- * works on any color, light or dark). Picked in Settings, Look and feel, and kept on the device, like the
- * accent (the wall wears the account holder's: the `texture` setting). Cards and bars stay plain, and so does kid mode.
+ * The texture: a grain over the page, over events and the rows inside cards (list items, tasks, jars,
+ * special days), and over buttons filled with the accent. Its pictures (public/textures/) are see-through,
+ * so one works on any color, light or dark. Picked in Settings, Look and feel, and kept on the device, like
+ * the accent (the wall wears the account holder's: the `texture` setting). Cards, bars, other buttons and
+ * kid mode stay plain.
  */
 export const TEXTURES = [
 	['canvas', 'an even grid of fine dots'],

@@ -64,7 +64,7 @@
 	padding: 0 var(--space-6);
 	font-weight: var(--weight-semibold);
 	font-size: var(--text-md);
-	background: var(--accent);
+	background: var(--accent) var(--button-texture, none) repeat;
 	color: var(--on-accent);
 	border: none;
 }

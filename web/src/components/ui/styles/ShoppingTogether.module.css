@@ -12,7 +12,7 @@
 	text-overflow: ellipsis;
 }
 .button[aria-pressed='true'] {
-	background: var(--accent);
+	background: var(--accent) var(--button-texture, none) repeat;
 	border-color: var(--accent);
 	color: var(--on-accent);
 }

@@ -52,13 +52,13 @@
 	color: var(--on-accent);
 }
 .secondary {
-	background: var(--bg) var(--button-texture, none) repeat;
+	background: var(--bg);
 	color: var(--text);
 	/* A hairline edge, so it shows on the page's own background too, not only on a card or sheet. */
 	box-shadow: inset 0 0 0 1px var(--line);
 }
 .destructive {
-	background: var(--danger-solid) var(--button-texture, none) repeat;
+	background: var(--danger-solid);
 	color: var(--on-danger);
 }
 .danger {

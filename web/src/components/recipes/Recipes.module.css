@@ -1113,7 +1113,7 @@ button.ideaSearch {
 	gap: var(--space-2);
 }
 .planDate[data-on] {
-	background: var(--accent);
+	background: var(--accent) var(--button-texture, none) repeat;
 	border-color: var(--accent);
 	color: var(--on-accent);
 }
@@ -1427,7 +1427,7 @@ button.ideaSearch {
 	padding: 0;
 	border: 1px solid var(--line);
 	border-radius: var(--radius-round);
-	background: var(--surface) var(--button-texture, none) repeat;
+	background: var(--surface);
 	color: var(--muted);
 }
 .searchButton svg {

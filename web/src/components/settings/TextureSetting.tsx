@@ -62,7 +62,8 @@ export default function TextureSetting() {
 				Preview
 			</Button>
 			<p className={s.note}>
-				Behind every page and on events and the rows in cards, on this device. Kid mode stays plain.
+				Behind every page and on events, the rows in cards and accent-colored buttons, on this device. Kid mode stays
+				plain.
 				{holder && ' The wall wears yours too.'}
 			</p>
 			{trying !== null && (
