@@ -18,7 +18,7 @@ const THEMES: [Theme, string][] = [
 
 /**
  * Settings, Appearance: how this device looks. The accent color (the wall wears the account holder's,
- * and the holder's pick becomes the household's), light or dark, °F or °C, text size, vibration, and a texture.
+ * and the holder's pick becomes the household's), the texture (the same way), light or dark, °F or °C, text size and vibration.
  */
 export default function AppearanceSettings() {
 	const auth = useAuthStatus().data;
@@ -71,6 +71,8 @@ export default function AppearanceSettings() {
 				</Section>
 			)}
 
+			<TextureSetting />
+
 			<Section title="Light or dark" note={THEMES.find(([v]) => v === theme)![1]}>
 				<Segmented
 					label="Light or dark"
@@ -111,8 +113,6 @@ export default function AppearanceSettings() {
 				hint="A light tap under your finger for buttons, tabs, switches and ticking things off, on this device. On an iPhone it also follows Settings → Sounds & Haptics → System Haptics."
 				cant={cantFeel()}
 			/>
-
-			<TextureSetting />
 		</>
 	);
 }
