@@ -1740,7 +1740,26 @@ describe('passkeys', () => {
 			payload: { id, response: phone.signIn(options) },
 		});
 		expect(res.statusCode).toBe(200);
-		expect(res.headers['x-session-token']).toBeTruthy();
+		const token = String(res.headers['x-session-token']);
+		expect(token).toBeTruthy();
+		// Its web view names no browser: Settings calls it the Sprig app, the device and a passkey saved there.
+		const auth = { ...headers, authorization: `Bearer ${token}` };
+		const mine = await inject(server.handle, { url: '/api/account/household', headers: auth });
+		const devices = (JSON.parse(mine.body) as { devices: { label: string; thisDevice: boolean }[] }).devices;
+		expect(devices.find((d) => d.thisDevice)?.label).toBe('Device · Sprig app');
+		const more = phoneWithPasskey();
+		const ask = await inject(server.handle, {
+			method: 'POST',
+			url: '/api/account/passkeys/register/options',
+			headers: auth,
+		});
+		const add = await inject(server.handle, {
+			method: 'POST',
+			url: '/api/account/passkeys/register/verify',
+			headers: { ...auth, 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15' },
+			payload: { response: more.save(JSON.parse(ask.body)) },
+		});
+		expect(JSON.parse(add.body)).toMatchObject({ device: 'iPhone · Sprig app' });
 	});
 
 	it("refuses a passkey Sprig doesn't know, a copied one that falls behind, and a used challenge", async () => {
