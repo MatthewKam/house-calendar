@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { AdminFound, AdminHousehold, HouseholdTag } from '../../../../shared/admin.ts';
+import type { AdminFound, AdminHousehold } from '../../../../shared/admin.ts';
 import { SERVER, authHeaders } from '../../lib/native';
 import { Card } from '../ui/Card';
 import { Field, Input } from '../ui/Field';
@@ -9,14 +9,8 @@ import { Tag } from '../ui/Chip';
 import { Button } from '../ui/Button';
 import { shortDay } from './DayChart';
 import { ago, plural } from './words';
+import { TAGS } from './Users';
 import s from './Admin.module.css';
-
-const TAGS: Record<Exclude<HouseholdTag, null>, string> = {
-	you: 'Yours',
-	test: 'Your test',
-	review: 'App Review',
-	demo: 'Demo',
-};
 
 async function post<T>(what: string, body: object): Promise<T> {
 	const res = await fetch(`${SERVER}/api/admin/${what}`, {
@@ -35,12 +29,15 @@ export default function Households({
 	all,
 	plansOn,
 	today,
+	jump,
 }: {
 	households: AdminHousehold[];
 	/** Every one, for finding: not only those shown. */
 	all: AdminHousehold[];
 	plansOn: boolean;
 	today: string;
+	/** The household the user list jumped to: shown (out of a search), scrolled to and flashed. */
+	jump: { number: number; at: number } | null;
 }) {
 	const client = useQueryClient();
 	const [email, setEmail] = useState('');
@@ -51,6 +48,19 @@ export default function Households({
 		onSettled: () => client.invalidateQueries({ queryKey: ['admin'] }),
 	});
 	const found = find.data?.numbers;
+	useEffect(() => {
+		if (!jump) return;
+		if (found && !found.includes(jump.number)) {
+			setEmail('');
+			find.reset();
+			return; // shown next time round, then scrolled to
+		}
+		const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		document
+			.getElementById(`household-${jump.number}`)
+			?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- `find` is a new object each render
+	}, [jump, found]);
 	const shown = found ? all.filter((h) => found.includes(h.number)) : households;
 	const sorted = [...shown].sort((a, b) => (b.lastActive ?? '').localeCompare(a.lastActive ?? ''));
 	return (
@@ -97,7 +107,15 @@ export default function Households({
 					return (
 						<ListRow
 							key={h.number}
-							leading={<span className={s.number}>#{h.number}</span>}
+							leading={
+								<span
+									key={jump?.number === h.number ? jump.at : 'still'}
+									id={`household-${h.number}`}
+									className={[s.number, jump?.number === h.number && s.jumped].filter(Boolean).join(' ')}
+								>
+									#{h.number}
+								</span>
+							}
 							title={
 								<>
 									{plural(h.guardians, 'guardian')}, {plural(h.kids, 'kid')} {h.tag && <Tag>{TAGS[h.tag]}</Tag>}{' '}

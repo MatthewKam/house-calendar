@@ -1,5 +1,6 @@
 // What the admin page (web/src/components/admin) gets from GET /api/admin/overview (server/hosted/admin.ts).
-// Households by number only: no names, emails or anything they put in.
+// Households by number only: no names, emails or anything they put in. The user list (GET /api/admin/users)
+// is apart: accounts' names and emails, and how many kids, never the kids' names.
 
 import type { PremiumWhy } from './plans.ts';
 import type { AiKind } from './ai.ts';
@@ -66,6 +67,20 @@ export interface AdminCrash {
 	lastAt: string;
 	/** The households that saw it, by number. */
 	households: number[];
+}
+
+/** One account, in GET /api/admin/users. */
+export interface AdminUser {
+	name: string;
+	/** Every email it signs in with (Google's and Apple's too), lowercase. */
+	emails: string[];
+	/** Its own tag (by its emails) or the first of its households'. */
+	tag: HouseholdTag;
+	createdAt: string;
+	/** When any of its own sign-ins was last used (not its households' kid devices or walls). */
+	lastActive: string | null;
+	/** The households it's in, by number, with how many kids each has (never their names). */
+	households: { number: number; role: 'guardian' | 'kid'; kids: number }[];
 }
 
 /** POST /api/admin/find: the households a guardian with this email is in, as the list shows them. */

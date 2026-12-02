@@ -1,13 +1,14 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AccountsDB } from '../accounts.ts';
-import type { AdminFound, AdminOverview, HouseholdTag } from '../../shared/admin.ts';
+import type { AdminFound, AdminOverview, AdminUser, HouseholdTag } from '../../shared/admin.ts';
 import { CLAUDE_LIMITS } from '../claudeLimit.ts';
 import type { ServerOptions, Sessions } from './session.ts';
 
 // The admin page's data (web/src/components/admin): for the one admin, ADMIN_EMAIL, signed in on their own
 // account. To anyone else it isn't there at all (404, as for any address that doesn't exist). Households by
 // their number only, tagged so real families stand apart from the admin's own, their test accounts
-// (OWN_EMAILS), App Review's and the site's demos.
+// (OWN_EMAILS), App Review's and the site's demos. The user list (GET /api/admin/users) is apart from the
+// overview: the accounts' names and emails, and how many kids each household has, never the kids' names.
 
 /** How far back the charts go. */
 const DAYS = 60;
@@ -38,12 +39,21 @@ export function adminRoutes(app: FastifyInstance, accounts: AccountsDB, x: Sessi
 		return !!admin && s?.kind === 'user' && !!s.user_id && emailsOf(s.user_id).includes(admin);
 	}
 
-	function overview(): Omit<AdminOverview, 'health'> {
+	const rank: HouseholdTag[] = ['you', 'test', 'review', 'demo'];
+	/** The first of these tags (by rank), or null. */
+	const firstTag = (tags: HouseholdTag[]) =>
+		tags.filter((t) => t !== null).sort((a, b) => rank.indexOf(a) - rank.indexOf(b))[0] ?? null;
+	/** An account's own tag, by its emails, or whether it's a demo's. */
+	const userTag = (emails: string[], demo: boolean): HouseholdTag =>
+		firstTag([
+			...emails.map((e): HouseholdTag => (e === admin ? 'you' : own.has(e) ? 'test' : e === review ? 'review' : null)),
+			demo ? 'demo' : null,
+		]);
+
+	function allHouseholds() {
 		const households = accounts
 			.prepare('SELECT rowid AS number, id, legacy, created_at FROM households ORDER BY rowid')
 			.all() as { number: number; id: string; legacy: number; created_at: string }[];
-		const numberOf = new Map(households.map((h) => [h.id, h.number]));
-
 		// Each household's guardians' accounts, for its tag.
 		const guardians = accounts
 			.prepare(
@@ -52,21 +62,15 @@ export function adminRoutes(app: FastifyInstance, accounts: AccountsDB, x: Sessi
 			)
 			.all() as { household_id: string; user_id: string; demo_until: string | null }[];
 		const tags = new Map<string, HouseholdTag>();
-		const rank: HouseholdTag[] = ['you', 'test', 'review', 'demo'];
-		const tagAs = (id: string, tag: HouseholdTag) => {
-			const was = tags.get(id);
-			if (!was || rank.indexOf(tag) < rank.indexOf(was)) tags.set(id, tag);
-		};
+		const tagAs = (id: string, tag: HouseholdTag) => tags.set(id, firstTag([tags.get(id) ?? null, tag]));
 		for (const h of households) if (h.legacy) tagAs(h.id, 'you');
-		for (const g of guardians) {
-			if (g.demo_until) tagAs(g.household_id, 'demo');
-			for (const e of emailsOf(g.user_id)) {
-				if (e === admin) tagAs(g.household_id, 'you');
-				else if (own.has(e)) tagAs(g.household_id, 'test');
-				else if (e === review) tagAs(g.household_id, 'review');
-			}
-		}
-		const tagOf = (id: string) => tags.get(id) ?? null;
+		for (const g of guardians) tagAs(g.household_id, userTag(emailsOf(g.user_id), !!g.demo_until));
+		return { households, tagOf: (id: string) => tags.get(id) ?? null };
+	}
+
+	function overview(): Omit<AdminOverview, 'health'> {
+		const { households, tagOf } = allHouseholds();
+		const numberOf = new Map(households.map((h) => [h.id, h.number]));
 
 		const people = accounts
 			.prepare('SELECT household_id, role, COUNT(*) AS n FROM memberships GROUP BY household_id, role')
@@ -200,6 +204,55 @@ export function adminRoutes(app: FastifyInstance, accounts: AccountsDB, x: Sessi
 		if (!isAdmin(req)) return reply.code(404).send({ error: 'Not found' });
 		reply.header('cache-control', 'no-store');
 		return { ...overview(), health: (await opts.health?.snapshot()) ?? null };
+	});
+
+	/** Every account, newest first: its name and emails, and the households it's in with how many kids each has. */
+	function users(): AdminUser[] {
+		const { households, tagOf } = allHouseholds();
+		const numberOf = new Map(households.map((h) => [h.id, h.number]));
+		const kids = new Map(
+			(
+				accounts
+					.prepare(`SELECT household_id, COUNT(*) AS n FROM memberships WHERE role = 'kid' GROUP BY household_id`)
+					.all() as { household_id: string; n: number }[]
+			).map((k) => [k.household_id, k.n]),
+		);
+		const memberships = accounts
+			.prepare('SELECT user_id, household_id, role FROM memberships WHERE user_id IS NOT NULL ORDER BY created_at')
+			.all() as { user_id: string; household_id: string; role: 'guardian' | 'kid' }[];
+		const seen = new Map(
+			(
+				accounts
+					.prepare('SELECT user_id, MAX(last_seen) AS last FROM sessions WHERE user_id IS NOT NULL GROUP BY user_id')
+					.all() as { user_id: string; last: string }[]
+			).map((r) => [r.user_id, r.last]),
+		);
+		const rows = accounts
+			.prepare('SELECT id, name, demo_until, created_at FROM users ORDER BY created_at DESC')
+			.all() as { id: string; name: string; demo_until: string | null; created_at: string }[];
+		return rows.map((u) => {
+			const emails = emailsOf(u.id);
+			const mine = memberships
+				.filter((m) => m.user_id === u.id && numberOf.has(m.household_id))
+				.map((m) => ({ number: numberOf.get(m.household_id)!, role: m.role, kids: kids.get(m.household_id) ?? 0 }));
+			return {
+				name: u.name,
+				emails: [...new Set(emails)],
+				tag: firstTag([
+					userTag(emails, !!u.demo_until),
+					...memberships.filter((m) => m.user_id === u.id).map((m) => tagOf(m.household_id)),
+				]),
+				createdAt: u.created_at,
+				lastActive: seen.get(u.id) ?? null,
+				households: mine,
+			};
+		});
+	}
+
+	app.get('/api/admin/users', async (req, reply): Promise<{ users: AdminUser[] } | undefined> => {
+		if (!isAdmin(req)) return reply.code(404).send({ error: 'Not found' });
+		reply.header('cache-control', 'no-store');
+		return { users: users() };
 	});
 
 	// The households a person is a guardian in, by their email, so the admin can find whose is whose. A POST, so
