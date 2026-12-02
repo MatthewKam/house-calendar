@@ -309,7 +309,7 @@ export function sessions(accounts: AccountsDB, households: HouseholdRegistry) {
 				user_id: row.user_id ?? null,
 				household_id: row.household_id ?? null,
 				membership_id: row.membership_id ?? null,
-				label: deviceLabel(req.headers['user-agent']),
+				label: deviceLabel(req.headers['user-agent'], APP_ORIGINS.includes(req.headers.origin ?? '')),
 				entered: row.entered ?? 1,
 			});
 		started.set(req.raw, sha(token));

@@ -3,6 +3,12 @@ import { SecureStorage } from '@aparajita/capacitor-secure-storage';
 import { Browser } from '@capacitor/browser';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import type {
+	AuthenticationResponseJSON,
+	PublicKeyCredentialCreationOptionsJSON,
+	PublicKeyCredentialRequestOptionsJSON,
+	RegistrationResponseJSON,
+} from '@simplewebauthn/browser';
 import { failed, synced, syncing } from './remindersStatus';
 
 // The phone app (Capacitor): the same pages, shipped inside the app, calling sprig-family.com. It's
@@ -67,6 +73,17 @@ export function mediaUrl(url: string | null) {
 // doesn't work inside an app. Closing the sheet rejects with code 'canceled'.
 const SignInWithApple = registerPlugin<{ signIn(): Promise<{ idToken: string; name: string }> }>('SignInWithApple');
 export const appleSignIn = () => SignInWithApple.signIn();
+
+// Passkeys through the iPhone's own sheet (ios/App/App/Passkeys.swift), as the browser's way doesn't work on the
+// app's pages. Closing the sheet rejects with code 'canceled'; 'exists' is one saved on this device already.
+const Passkeys = registerPlugin<{
+	save(o: { options: PublicKeyCredentialCreationOptionsJSON }): Promise<RegistrationResponseJSON>;
+	signIn(o: { options: PublicKeyCredentialRequestOptionsJSON }): Promise<AuthenticationResponseJSON>;
+}>('Passkeys');
+/** This app has them (one built before this doesn't). */
+export const appPasskeys = () => isApp && Capacitor.isPluginAvailable('Passkeys');
+export const appPasskeySave = (options: PublicKeyCredentialCreationOptionsJSON) => Passkeys.save({ options });
+export const appPasskeySignIn = (options: PublicKeyCredentialRequestOptionsJSON) => Passkeys.signIn({ options });
 
 /** Opens a web page over the app in a Safari sheet, with a Done button. */
 export const openInSheet = (url: string) => Browser.open({ url });

@@ -43,8 +43,11 @@ export function pinMatches(pin: string, stored: string) {
 	return got.length === want.length && timingSafeEqual(got, want);
 }
 
-/** "iPhone · Safari", "Mac · Chrome": enough to tell devices apart in Settings. */
-export function deviceLabel(ua = '') {
+/**
+ * "iPhone · Safari", "Mac · Chrome", or "iPhone · Sprig app" (`app`: from the app's pages, whose web view says
+ * no browser): enough to tell devices apart in Settings.
+ */
+export function deviceLabel(ua = '', app = false) {
 	const device = /iPhone/.test(ua)
 		? 'iPhone'
 		: /iPad/.test(ua)
@@ -58,15 +61,17 @@ export function deviceLabel(ua = '') {
 						: /Windows/.test(ua)
 							? 'Windows'
 							: 'Device';
-	const browser = /Edg\//.test(ua)
-		? 'Edge'
-		: /CriOS|Chrome\//.test(ua)
-			? 'Chrome'
-			: /FxiOS|Firefox\//.test(ua)
-				? 'Firefox'
-				: /Safari\//.test(ua)
-					? 'Safari'
-					: 'browser';
+	const browser = app
+		? 'Sprig app'
+		: /Edg\//.test(ua)
+			? 'Edge'
+			: /CriOS|Chrome\//.test(ua)
+				? 'Chrome'
+				: /FxiOS|Firefox\//.test(ua)
+					? 'Firefox'
+					: /Safari\//.test(ua)
+						? 'Safari'
+						: 'browser';
 	return `${device} · ${browser}`;
 }
 

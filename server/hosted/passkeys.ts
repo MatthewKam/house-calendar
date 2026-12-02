@@ -11,7 +11,7 @@ import {
 } from '@simplewebauthn/server';
 import type { AccountsDB } from '../accounts.ts';
 import { deviceLabel } from '../auth.ts';
-import type { ServerOptions, Sessions } from './session.ts';
+import { APP_ORIGINS, type ServerOptions, type Sessions } from './session.ts';
 
 // Passkeys: signing in with Face ID, Touch ID or a phone's screen lock instead of an emailed code.
 // A signed-in person saves one (the device keeps it, in iCloud Keychain or Google Password Manager);
@@ -195,7 +195,7 @@ export function passkeyRoutes(
 					credential.counter,
 					credential.transports ? JSON.stringify(credential.transports) : null,
 					PROVIDERS[aaguid] ?? null,
-					deviceLabel(req.headers['user-agent']),
+					deviceLabel(req.headers['user-agent'], APP_ORIGINS.includes(req.headers.origin ?? '')),
 				);
 			const row = accounts
 				.prepare('SELECT * FROM passkeys WHERE id = ? AND user_id = ?')

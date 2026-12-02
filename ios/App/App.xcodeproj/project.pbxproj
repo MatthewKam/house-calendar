@@ -25,6 +25,7 @@
 		9582B6F12FE993B00072D4E8 /* PhoneReminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6F02FE993B00072D4E8 /* PhoneReminders.swift */; };
 		9582B6B72FE993B00072D4E8 /* HotActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6B62FE993B00072D4E8 /* HotActions.swift */; };
 		9582B6C72FE993B00072D4E8 /* Speech.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6C62FE993B00072D4E8 /* Speech.swift */; };
+		9582B6E72FE993B00072D4E8 /* Passkeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6E62FE993B00072D4E8 /* Passkeys.swift */; };
 		9582C0022FE993B00072D4E8 /* HotActionIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582C0012FE993B00072D4E8 /* HotActionIntents.swift */; };
 		9582C0032FE993B00072D4E8 /* HotActionIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582C0012FE993B00072D4E8 /* HotActionIntents.swift */; };
 		9582C0052FE993B00072D4E8 /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582C0042FE993B00072D4E8 /* Controls.swift */; };
@@ -77,6 +78,7 @@
 		9582B6F02FE993B00072D4E8 /* PhoneReminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneReminders.swift; sourceTree = "<group>"; };
 		9582B6B62FE993B00072D4E8 /* HotActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotActions.swift; sourceTree = "<group>"; };
 		9582B6C62FE993B00072D4E8 /* Speech.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Speech.swift; sourceTree = "<group>"; };
+		9582B6E62FE993B00072D4E8 /* Passkeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Passkeys.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		9582C0012FE993B00072D4E8 /* HotActionIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotActionIntents.swift; sourceTree = "<group>"; };
 		9582C0042FE993B00072D4E8 /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
@@ -136,6 +138,7 @@
 				9582B6B62FE993B00072D4E8 /* HotActions.swift */,
 				9582C0012FE993B00072D4E8 /* HotActionIntents.swift */,
 				9582B6C62FE993B00072D4E8 /* Speech.swift */,
+				9582B6E62FE993B00072D4E8 /* Passkeys.swift */,
 				9582B6922FE993B00072D4E8 /* App.entitlements */,
 				9582B6932FE993B00072D4E8 /* PrivacyInfo.xcprivacy */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
@@ -277,6 +280,7 @@
 				9582B6B72FE993B00072D4E8 /* HotActions.swift in Sources */,
 				9582C0022FE993B00072D4E8 /* HotActionIntents.swift in Sources */,
 				9582B6C72FE993B00072D4E8 /* Speech.swift in Sources */,
+				9582B6E72FE993B00072D4E8 /* Passkeys.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
