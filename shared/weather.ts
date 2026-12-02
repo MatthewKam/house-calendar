@@ -49,6 +49,8 @@ export interface Weather {
 	timeZone?: string;
 	/** What to wear today (see wearFor): long pants, a jacket, rain gear (boots, rain jacket, umbrella). */
 	wear: Wear;
+	/** Apple's weather (WeatherKit), named wherever it shows; or Open-Meteo, when Apple's didn't answer. */
+	source: 'apple' | 'open-meteo';
 }
 
 /** What to wear today: long pants, a jacket, rain gear (boots, rain jacket, umbrella). */
@@ -70,4 +72,6 @@ export interface EventWeather {
 	wear: Wear | null;
 	/** Too far ahead: the forecast doesn't reach it yet. */
 	later: boolean;
+	/** Whose forecast it is (see Weather). */
+	source: Weather['source'];
 }

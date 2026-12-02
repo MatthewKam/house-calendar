@@ -17,6 +17,7 @@ import { registerGoals } from './goals.ts';
 import { registerTravel, type Estimator } from './travel.ts';
 import { registerPlaces, type PlaceSearch } from './places.ts';
 import { registerWeather } from './weather.ts';
+import type { AppleWeather } from './weatherKit.ts';
 import { registerPhotos } from './photos.ts';
 import { registerDaily } from './daily.ts';
 import { registerGuard } from './auth.ts';
@@ -75,6 +76,8 @@ export function buildApp(
 		dailyFetch?: typeof fetch;
 		/** How weather lookups reach the internet (replaced in tests). */
 		weatherFetch?: typeof fetch;
+		/** Apple's weather (WeatherKit), the main source; without it, Open-Meteo's. */
+		appleWeather?: AppleWeather;
 		/** Called after a person is removed, so their sign-ins to this household go too. */
 		onMemberRemoved?: (memberId: string) => void;
 		/** Alerts on people's phones (web push); without it, they're off. */
@@ -150,7 +153,7 @@ export function buildApp(
 	registerGoals(app, db);
 	registerTravel(app, db, opts.travel);
 	registerPlaces(app, db, opts.places);
-	registerWeather(app, db, opts.weatherFetch);
+	registerWeather(app, db, opts.weatherFetch, opts.appleWeather);
 	registerDaily(app, db, opts.dailyFetch);
 	// How much may be uploaded, the album's and recipes' together (uploadLimits.ts).
 	const uploads = uploadLimits(db, {

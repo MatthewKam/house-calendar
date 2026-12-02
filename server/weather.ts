@@ -11,6 +11,7 @@ import {
 import { schemaOf } from './schemas.ts';
 import type { z } from 'zod';
 import { eventAccess } from './privacy.ts';
+import type { AppleWeather, OpenMeteoAnswer, Want } from './weatherKit.ts';
 
 /**
  * The hours graph: a whole day, starting a 3-hour mark before the last one at or before now (at 7:40, the
@@ -66,6 +67,32 @@ interface Place {
 const CACHE_MS = 10 * 60_000;
 /** The days ahead change slowly: looked up again after an hour. */
 const OUTLOOK_MS = 60 * 60_000;
+/** When neither source answers, a saved forecast up to a day old stands in; older ones are thrown away. */
+const STALE_MS = 24 * 60 * 60_000;
+
+/** Where a forecast came from: Apple's weather asks to be named wherever it shows (" Weather"). */
+type Source = Weather['source'];
+
+/**
+ * A place's weather: from Apple when it's set up and answers, else Open-Meteo. `warn` hears why Apple
+ * didn't answer.
+ */
+async function lookUp(
+	place: Place,
+	want: Want,
+	fetchImpl: typeof fetch,
+	apple?: AppleWeather,
+	warn?: (err: unknown) => void,
+): Promise<{ w: OpenMeteoAnswer; source: Source }> {
+	if (apple) {
+		try {
+			return { w: await apple.lookUp(place, want, fetchImpl), source: 'apple' };
+		} catch (err) {
+			warn?.(err);
+		}
+	}
+	return { w: await (want === 'now' ? openMeteoNow : openMeteoAhead)(place, fetchImpl), source: 'open-meteo' };
+}
 
 /**
  * Finds the home address on a map. US street addresses go to the Census Bureau's free geocoder; if it
@@ -100,8 +127,19 @@ export async function geocode(address: string, fetchImpl: typeof fetch = fetch):
 	return null;
 }
 
-/** Current conditions and today's high and low from Open-Meteo (free, no key). */
-export async function forecast(place: Place, fetchImpl: typeof fetch = fetch): Promise<Weather> {
+/** Current conditions, today's high and low, the hours and the week: Apple's, else Open-Meteo's. */
+export async function forecast(
+	place: Place,
+	fetchImpl: typeof fetch = fetch,
+	apple?: AppleWeather,
+	warn?: (err: unknown) => void,
+): Promise<Weather> {
+	const { w, source } = await lookUp(place, 'now', fetchImpl, apple, warn);
+	return toWeather(w, source);
+}
+
+/** Today's weather from Open-Meteo (free, no key). */
+async function openMeteoNow(place: Place, fetchImpl: typeof fetch): Promise<OpenMeteoAnswer> {
 	const url =
 		`https://api.open-meteo.com/v1/forecast?latitude=${place.lat.toFixed(3)}&longitude=${place.lon.toFixed(3)}` +
 		'&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day' +
@@ -110,12 +148,17 @@ export async function forecast(place: Place, fetchImpl: typeof fetch = fetch): P
 		`&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=8&past_hours=${PAST_HOURS}`;
 	const res = await fetchImpl(url);
 	if (!res.ok) throw new Error(`Open-Meteo answered ${res.status}`);
-	const w = await res.json();
+	return res.json();
+}
+
+/** An answer in Open-Meteo's shape (either source's) as today's weather. */
+function toWeather(w: OpenMeteoAnswer, source: Source): Weather {
+	const current = w.current!;
 	// Sunrise and sunset come as home's local clock time ("2026-10-07T06:50"); make them instants.
 	const instant = (local: string) => new Date(Date.parse(`${local}:00Z`) - w.utc_offset_seconds * 1000).toISOString();
 	// Today's hours still ahead while they're out ("2026-10-07T08:00", home's clock).
 	const today = w.daily.time[0] as string;
-	const [from, to] = dressingHours(w.current.time ? Number((w.current.time as string).slice(11, 13)) : 0);
+	const [from, to] = dressingHours(current.time ? Number((current.time as string).slice(11, 13)) : 0);
 	const out = (w.hourly.time as string[]).flatMap((t, i) => {
 		const hour = Number(t.slice(11, 13));
 		return t.startsWith(today) && hour >= from && hour <= to
@@ -130,7 +173,7 @@ export async function forecast(place: Place, fetchImpl: typeof fetch = fetch): P
 	const wind = Math.round(w.daily.wind_speed_10m_max[0] ?? 0);
 	// The hours graph (home's clock): from a 3-hour mark before the last one at or before now, a whole day
 	// (both ends: 3 AM to 3 AM).
-	const thisHour = w.current.time ? (w.current.time as string).slice(0, 13) : '';
+	const thisHour = current.time ? (current.time as string).slice(0, 13) : '';
 	const at = Math.max(
 		0,
 		(w.hourly.time as string[]).findIndex((t) => t.slice(0, 13) >= thisHour),
@@ -144,17 +187,17 @@ export async function forecast(place: Place, fetchImpl: typeof fetch = fetch): P
 			temp: Math.round(w.hourly.temperature_2m?.[i] ?? w.hourly.apparent_temperature[i]),
 			feels: Math.round(w.hourly.apparent_temperature[i]),
 			rain: Math.round(w.hourly.precipitation_probability[i] ?? 0),
-			code: w.hourly.weather_code?.[i] ?? w.current.weather_code,
+			code: w.hourly.weather_code?.[i] ?? current.weather_code,
 		};
 	});
 	return {
-		temp: Math.round(w.current.temperature_2m),
-		feels: Math.round(w.current.apparent_temperature ?? w.current.temperature_2m),
+		temp: Math.round(current.temperature_2m),
+		feels: Math.round(current.apparent_temperature ?? current.temperature_2m),
 		high: Math.round(w.daily.temperature_2m_max[0]),
 		low: Math.round(w.daily.temperature_2m_min[0]),
-		humidity: Math.round(w.current.relative_humidity_2m),
-		code: w.current.weather_code,
-		isDay: w.current.is_day === 1,
+		humidity: Math.round(current.relative_humidity_2m),
+		code: current.weather_code,
+		isDay: current.is_day === 1,
 		sunrise: instant(w.daily.sunrise[0]),
 		sunset: instant(w.daily.sunset[0]),
 		days: (w.daily.time as string[]).map((date, i) => ({
@@ -172,6 +215,7 @@ export async function forecast(place: Place, fetchImpl: typeof fetch = fetch): P
 		cloudCover: Math.round(w.daily.cloud_cover_mean[0] ?? 0),
 		wind,
 		timeZone: w.timezone,
+		source,
 		// No hours (the forecast came without them): judged by the day's high and low instead.
 		wear: wearFor(
 			out.length
@@ -207,6 +251,7 @@ const MAX_DAYS = 7;
 /** The days ahead at a place, and its hours, both on its own clock, and how far off UTC that clock is. */
 interface Outlook {
 	offset: number;
+	source: Source;
 	days: {
 		date: string;
 		high: number;
@@ -217,10 +262,12 @@ interface Outlook {
 		feelsHigh: number;
 		feelsLow: number;
 	}[];
-	hours: Map<string, { temp: number; feels: number; rain: number; code: number }>;
+	/** By the place's hour ("2026-10-07T08"). */
+	hours: Record<string, { temp: number; feels: number; rain: number; code: number }>;
 }
 
-async function outlook(place: Place, fetchImpl: typeof fetch): Promise<Outlook> {
+/** The days ahead from Open-Meteo, which looks further (16 days) than Apple (10). */
+async function openMeteoAhead(place: Place, fetchImpl: typeof fetch): Promise<OpenMeteoAnswer> {
 	const url =
 		`https://api.open-meteo.com/v1/forecast?latitude=${place.lat.toFixed(2)}&longitude=${place.lon.toFixed(2)}` +
 		'&daily=temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,weather_code,precipitation_probability_max,wind_speed_10m_max' +
@@ -228,9 +275,14 @@ async function outlook(place: Place, fetchImpl: typeof fetch): Promise<Outlook> 
 		`&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=${AHEAD_DAYS}`;
 	const res = await fetchImpl(url);
 	if (!res.ok) throw new Error(`Open-Meteo answered ${res.status}`);
-	const w = await res.json();
+	return res.json();
+}
+
+/** An answer in Open-Meteo's shape (either source's) as the days ahead. */
+function toOutlook(w: OpenMeteoAnswer, source: Source): Outlook {
 	return {
 		offset: w.utc_offset_seconds ?? 0,
+		source,
 		days: (w.daily.time as string[]).map((date, i) => ({
 			date,
 			high: Math.round(w.daily.temperature_2m_max[i]),
@@ -241,7 +293,7 @@ async function outlook(place: Place, fetchImpl: typeof fetch): Promise<Outlook> 
 			feelsHigh: Math.round(w.daily.apparent_temperature_max?.[i] ?? w.daily.temperature_2m_max[i]),
 			feelsLow: Math.round(w.daily.apparent_temperature_min?.[i] ?? w.daily.temperature_2m_min[i]),
 		})),
-		hours: new Map(
+		hours: Object.fromEntries(
 			(w.hourly.time as string[]).map((t, i) => [
 				t.slice(0, 13),
 				{
@@ -268,7 +320,7 @@ export function eventForecast(
 		? new Date(Date.parse(`${ev.end}T00:00:00Z`) - 864e5).toISOString().slice(0, 10)
 		: local(ev.end).slice(0, 10);
 	const days = o.days.filter((d) => d.date >= first && d.date <= last).slice(0, MAX_DAYS);
-	const at = ev.all_day ? undefined : o.hours.get(local(ev.start).slice(0, 13));
+	const at = ev.all_day ? undefined : o.hours[local(ev.start).slice(0, 13)];
 	// Packing for the warmest and coolest it feels over its days, and the likeliest rain.
 	const wear = days.length
 		? wearFor(
@@ -285,6 +337,7 @@ export function eventForecast(
 		...(at ? { at } : {}),
 		wear,
 		later: !days.length && first > (o.days.at(-1)?.date ?? ''),
+		source: o.source,
 	};
 }
 
@@ -293,36 +346,68 @@ export function eventForecast(
  * with ?lat=&lon=, where this device is (Today's Here). GET /api/weather/events?ids=: a forecast for each
  * of these events that's far from home.
  */
-export function registerWeather(app: FastifyInstance, db: DB, fetchImpl: typeof fetch = fetch) {
-	// Addresses found on a map (or not), each looked up once.
-	const places = new Map<string, Place | null>();
-	const find = async (address: string) => {
-		if (!places.has(address)) places.set(address, await geocode(address, fetchImpl));
-		return places.get(address)!;
+export function registerWeather(app: FastifyInstance, db: DB, fetchImpl: typeof fetch = fetch, apple?: AppleWeather) {
+	const warn = (err: unknown) => app.log.warn({ err }, "Apple's weather lookup failed");
+	// Kept in the database, so a restart (a deploy) during an outage still has the last forecast. Places
+	// found on a map are kept for good; addresses not found are only remembered until a restart, as the
+	// map may just have been unreachable.
+	const save = db.prepare('INSERT OR REPLACE INTO weather_saved (key, value, at) VALUES (?, ?, ?)');
+	const read = db.prepare('SELECT value, at FROM weather_saved WHERE key = ?');
+	const prune = db.prepare(`DELETE FROM weather_saved WHERE at < ? AND key NOT LIKE 'place:%'`);
+	const saved = <T>(key: string) => {
+		const row = read.get(key) as { value: string; at: number } | undefined;
+		return row ? { value: JSON.parse(row.value) as T, at: row.at } : undefined;
 	};
-	// Forecasts by place: today's weather, and the days ahead for events.
-	const cached = new Map<string, { weather: Weather; at: number }>();
-	const outlooks = new Map<string, { outlook: Outlook; at: number }>();
+	const keep = (key: string, value: unknown) => {
+		const now = Date.now();
+		save.run(key, JSON.stringify(value), now);
+		prune.run(now - STALE_MS);
+	};
+	const notFound = new Set<string>();
+	const find = async (address: string) => {
+		const was = saved<Place>(`place:${address}`);
+		if (was) return was.value;
+		if (notFound.has(address)) return null;
+		const place = await geocode(address, fetchImpl);
+		if (place) keep(`place:${address}`, place);
+		else notFound.add(address);
+		return place;
+	};
 	const homeAddress = () => {
 		const row = db.prepare(`SELECT value FROM settings WHERE key = 'homeAddress'`).get() as
 			{ value: string } | undefined;
 		return row ? (JSON.parse(row.value) as string).trim() : '';
 	};
-	/** Today's weather at a place, from the cache when it's fresh (or the lookup failed). */
+	/** Today's weather at a place, saved for 10 minutes; when the lookup fails, the last one (up to a day old). */
 	async function weatherAt(place: Place) {
-		const key = `${place.lat},${place.lon}`;
-		const was = cached.get(key);
-		if (was && Date.now() - was.at < CACHE_MS) return was.weather;
+		const key = `now:${place.lat},${place.lon}`;
+		const was = saved<Weather>(key);
+		if (was && Date.now() - was.at < CACHE_MS) return was.value;
 		try {
-			const weather = await forecast(place, fetchImpl);
-			// A few places at most (home, and where the family's phones are).
-			if (cached.size > 20) cached.clear();
-			cached.set(key, { weather, at: Date.now() });
+			const weather = await forecast(place, fetchImpl, apple, warn);
+			keep(key, weather);
 			return weather;
 		} catch (err) {
 			app.log.warn({ err }, 'weather lookup failed');
 			// An older answer beats none.
-			if (was) return was.weather;
+			if (was && Date.now() - was.at < STALE_MS) return was.value;
+			throw err;
+		}
+	}
+	/** The days ahead at a place, saved for an hour; Open-Meteo's (further ahead) when `further`. */
+	async function outlookAt(place: Place, further = false) {
+		const key = `${further ? 'further' : 'ahead'}:${place.lat},${place.lon}`;
+		const was = saved<Outlook>(key);
+		if (was && Date.now() - was.at < OUTLOOK_MS) return was.value;
+		try {
+			const { w, source } = further
+				? { w: await openMeteoAhead(place, fetchImpl), source: 'open-meteo' as const }
+				: await lookUp(place, 'ahead', fetchImpl, apple, warn);
+			const o = toOutlook(w, source);
+			keep(key, o);
+			return o;
+		} catch (err) {
+			if (was && Date.now() - was.at < STALE_MS) return was.value;
 			throw err;
 		}
 	}
@@ -384,14 +469,14 @@ export function registerWeather(app: FastifyInstance, db: DB, fetchImpl: typeof 
 					if (!at) continue;
 					const miles = milesBetween(home, at);
 					if (miles < AWAY_MILES) continue;
-					const key = `${near(at).lat},${near(at).lon}`;
-					let o = outlooks.get(key);
-					if (!o || Date.now() - o.at > OUTLOOK_MS) {
-						o = { outlook: await outlook(near(at), fetchImpl), at: Date.now() };
-						if (outlooks.size > 50) outlooks.clear();
-						outlooks.set(key, o);
-					}
-					out[id] = eventForecast(o.outlook, ev, miles);
+					let result = eventForecast(await outlookAt(near(at)), ev, miles);
+					// Past Apple's 10 days: Open-Meteo looks 16 days ahead.
+					if (result.later && apple)
+						result = await outlookAt(near(at), true).then(
+							(o) => eventForecast(o, ev, miles),
+							() => result,
+						);
+					out[id] = result;
 				} catch (err) {
 					app.log.warn({ err }, 'event weather lookup failed');
 				}
