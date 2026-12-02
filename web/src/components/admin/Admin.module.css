@@ -235,3 +235,33 @@
 .find > :first-child {
 	flex: 1 1 14rem;
 }
+
+/* A household number in the user list: tap it to go to that household. */
+.jump {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--accent);
+	font: inherit;
+	font-weight: var(--weight-bold);
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+/* The household jumped to: its number flashes, then fades back. */
+.jumped {
+	border-radius: var(--radius-sm);
+	animation: jumped 2s ease-out;
+}
+
+@keyframes jumped {
+	0%,
+	40% {
+		background: color-mix(in srgb, var(--accent) 25%, transparent);
+		box-shadow: 0 0 0 var(--space-1) color-mix(in srgb, var(--accent) 25%, transparent);
+	}
+	100% {
+		background: transparent;
+		box-shadow: 0 0 0 var(--space-1) transparent;
+	}
+}

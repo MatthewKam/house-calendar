@@ -76,6 +76,12 @@ function Overview({
 	setWho: (w: 'real' | 'all') => void;
 }) {
 	const tagOf = useMemo(() => new Map(data.households.map((h) => [h.number, h.tag])), [data]);
+	/** The household the user list last jumped to (`at` restarts its flash when it's the same one again). */
+	const [jump, setJump] = useState<{ number: number; at: number } | null>(null);
+	const jumpTo = (number: number) => {
+		if (tagOf.get(number) !== null) setWho('all');
+		setJump({ number, at: Date.now() });
+	};
 	const counts = (n: number) => who === 'all' || tagOf.get(n) === null;
 	const households = data.households.filter((h) => counts(h.number));
 	const days = dayList(data.from, data.to);
@@ -144,8 +150,8 @@ function Overview({
 				<AiCosts ai={data.ai} asks={data.aiAsks} perDay={data.aiPerDay} counts={counts} today={today} />
 				<Features data={data} counts={counts} />
 				<Crashes crashes={data.crashes} tagOf={tagOf} />
-				<Households households={households} all={data.households} plansOn={data.plansOn} today={today} />
-				<Users today={today} />
+				<Households households={households} all={data.households} plansOn={data.plansOn} today={today} jump={jump} />
+				<Users today={today} onJump={jumpTo} />
 			</div>
 		</main>
 	);
