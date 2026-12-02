@@ -9,14 +9,15 @@ tried on the live app on 2026-11-27 without changing it; the times below are fro
 
 | Backup                  | What's in it                                          | How far back                                                      | Where                   |
 | ----------------------- | ----------------------------------------------------- | ----------------------------------------------------------------- | ----------------------- |
-| Litestream              | Every database: `accounts.db`, each household's `calendar.db` | To the second, but only back to the last **midnight UTC** (4 PM Pacific) | Tigris bucket `sprig-family-backups`, under `backups/<path in /data>` |
+| Litestream              | Every database: `accounts.db`, each household's `calendar.db` | To the second, any time in the last **3 days** | Tigris bucket `sprig-family-backups`, under `backups/<path in /data>` |
 | Fly volume snapshots    | The whole disk: databases, photos, videos, `vapid.json` | One a day (about 20:00 UTC), kept 14 days                        | Fly, `fly volumes snapshots list <volume>` |
 
-So: a database broken in the last few hours → Litestream. Anything older, or photos → a snapshot.
+So: a database broken in the last 3 days → Litestream. Anything older, or photos → a snapshot.
 
-Litestream keeps one full copy a day (taken at 00:00 UTC) and the changes after it. A time before that copy
-answers "no matching backup files available". Just after 4 PM Pacific, it can only go back minutes; use a
-snapshot for anything earlier.
+Litestream takes one full copy a day (at 00:00 UTC) and keeps 3 days of them, with the changes in between
+(`snapshot.retention: 72h` in `deploy/litestream.yml`; until 2026-12-01 it kept only the latest, so it could go back
+only to the last midnight UTC). A time older than the oldest copy kept answers "no matching backup files available";
+use a snapshot for that.
 
 ## Before anything: look, don't touch
 
