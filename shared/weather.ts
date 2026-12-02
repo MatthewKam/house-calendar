@@ -4,9 +4,16 @@
 
 import { z } from 'zod';
 
-/** The weather at a place (GET /api/weather): where you are, else home. */
+/**
+ * The weather at a place (GET /api/weather): where you are, else home. `source=open-meteo` for Open-Meteo's
+ * only (Surprise me: Apple's weather isn't passed on to AI).
+ */
 export const WeatherQuery = z
-	.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) })
+	.object({
+		lat: z.number().min(-90).max(90),
+		lon: z.number().min(-180).max(180),
+		source: z.literal('open-meteo'),
+	})
 	.partial();
 /** Where a place typed in is, for its weather (GET /api/weather/place). */
 export const PlaceQuery = z.object({ q: z.string().min(2).max(300) });
@@ -49,6 +56,8 @@ export interface Weather {
 	timeZone?: string;
 	/** What to wear today (see wearFor): long pants, a jacket, rain gear (boots, rain jacket, umbrella). */
 	wear: Wear;
+	/** Apple's weather (WeatherKit), named wherever it shows; or Open-Meteo, when Apple's didn't answer. */
+	source: 'apple' | 'open-meteo';
 }
 
 /** What to wear today: long pants, a jacket, rain gear (boots, rain jacket, umbrella). */
@@ -70,4 +79,6 @@ export interface EventWeather {
 	wear: Wear | null;
 	/** Too far ahead: the forecast doesn't reach it yet. */
 	later: boolean;
+	/** Whose forecast it is (see Weather). */
+	source: Weather['source'];
 }

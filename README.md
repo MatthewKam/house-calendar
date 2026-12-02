@@ -127,7 +127,7 @@ time.
   the item's name in Reminders, so phones show it too. Common groceries get a suggested icon (shown lighter until
   picked), and items added on the wall get theirs straight away. Renaming needs the Mac sync (`REMINDERS_MAC=1`); the
   phone Shortcut doesn't rename yet.
-- **Time and weather:** under the month: the clock, the sky, the temperature now, and today's high and low, for the home address in Settings. Weather comes from [Open-Meteo](https://open-meteo.com) (free, no key); the address is found on a map once, through the US Census geocoder.
+- **Time and weather:** under the month: the clock, the sky, the temperature now, and today's high and low, for the home address in Settings. Weather comes from Apple's WeatherKit when `WEATHERKIT_KEY` and `WEATHERKIT_KEY_ID` are set (a key from Apple Developer → Keys with WeatherKit, and WeatherKit turned on for the App ID; see `.env.example`), shown with Apple's " Weather" credit as it asks; otherwise, and whenever Apple's doesn't answer, from [Open-Meteo](https://open-meteo.com) (free, no key). The last forecast is kept in the database, so an outage (even through a restart) shows it for up to a day. The address is found on a map once, through the US Census geocoder.
 - **Daily cards:** in Week view, beside the weather: a **dad joke** (tap for the answer, from icanhazdadjoke.com,
   fetched once a day and kept; grim jokes are skipped, it's a family wall) and a **quote of the day**. Grown-ups' Today
   has a quote and some **encouragement** too. Quotes and encouragement come in themes (Kindness, Humor & Wit, Hard

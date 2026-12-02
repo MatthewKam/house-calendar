@@ -1337,6 +1337,14 @@ const migrations: Migration[] = [
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
   );
   `,
+	// The last forecasts and places found on a map (weather.ts), so a restart during an outage keeps the weather.
+	`
+  CREATE TABLE weather_saved (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    at    INTEGER NOT NULL
+  );
+  `,
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */

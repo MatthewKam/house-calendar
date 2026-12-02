@@ -2,6 +2,7 @@ import { fromDayKey } from '../../lib/dates';
 import { useEventWeather } from '../../lib/queries';
 import { sky } from '../../lib/weather';
 import type { CalEvent, EventWeather, Wear } from '../../lib/types';
+import WeatherCredit from '../ui/WeatherCredit';
 import s from './styles/EventForecast.module.css';
 
 /** What to pack for the weather there (the same rules as What to wear). */
@@ -65,6 +66,7 @@ export default function EventForecast({ event }: { event: CalEvent }) {
 					{w.wear && <div className={s.pack}>Pack: {packFor(w.wear).join(' · ')}</div>}
 				</>
 			)}
+			<WeatherCredit source={w.source} />
 		</section>
 	);
 }

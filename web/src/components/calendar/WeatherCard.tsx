@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { useWeather } from '../../lib/queries';
 import { fromDayKey, timeLabel } from '../../lib/dates';
 import { sky } from '../../lib/weather';
+import WeatherCredit from '../ui/WeatherCredit';
 import s from './styles/WeatherCard.module.css';
 
 /** Which painted sky goes behind the current conditions. */
@@ -109,6 +110,7 @@ export default function WeatherCard() {
 					})}
 				</ol>
 			)}
+			<WeatherCredit source={weather.source} />
 		</section>
 	);
 }

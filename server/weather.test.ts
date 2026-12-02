@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { openDb } from './db.ts';
 import { buildApp } from './app.ts';
 import { dressingHours, forecast, geocode, wearFor } from './weather.ts';
+import type { AppleWeather, OpenMeteoAnswer, Want } from './weatherKit.ts';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const FORECAST = {
@@ -81,6 +82,7 @@ describe('weather', () => {
 			wind: 9,
 			// Only today's hours out (7 to 3) count: the cool start means a jacket, the warm afternoon no pants.
 			wear: { pants: false, jacket: true, rain: false },
+			source: 'open-meteo',
 		});
 		expect(calls.find((u) => u.includes('open-meteo.com/v1/forecast'))).toContain('latitude=33.700&longitude=-117.800');
 		await app.inject({ url: '/api/weather' });
@@ -161,6 +163,56 @@ describe('weather', () => {
 		expect(calls[0]).toContain('past_hours=6');
 	});
 
+	it("takes Apple's weather first, and Open-Meteo's when Apple's doesn't answer", async () => {
+		const calls: string[] = [];
+		const db = openDb(':memory:');
+		db.prepare(`INSERT INTO settings (key, value) VALUES ('homeAddress', ?)`).run(
+			JSON.stringify('1 Main St, Irvine, CA'),
+		);
+		let appleUp = true;
+		const asked: Want[] = [];
+		const apple: AppleWeather = {
+			async lookUp(_place, want) {
+				asked.push(want);
+				if (!appleUp) throw new Error('WeatherKit answered 503');
+				return FORECAST as unknown as OpenMeteoAnswer;
+			},
+		};
+		const app = buildApp(db, { weatherFetch: fakeNet(calls), appleWeather: apple });
+		const home = (await app.inject({ url: '/api/weather' })).json();
+		expect([home.source, home.temp, home.wear]).toEqual(['apple', 74, { pants: false, jacket: true, rain: false }]);
+		expect(asked).toEqual(['now']);
+		expect(calls.some((u) => u.includes('/v1/forecast'))).toBe(false);
+		// Open-Meteo's only (Surprise me): Apple's isn't asked.
+		const forAi = (await app.inject({ url: '/api/weather?source=open-meteo' })).json();
+		expect([forAi.source, asked.length]).toEqual(['open-meteo', 1]);
+		// Somewhere else, with Apple's down: Open-Meteo's.
+		appleUp = false;
+		const there = await app.inject({ url: '/api/weather?lat=21.3&lon=-157.8' });
+		expect([there.statusCode, there.json().source]).toEqual([200, 'open-meteo']);
+		expect(calls.filter((u) => u.includes('/v1/forecast'))).toHaveLength(2);
+	});
+
+	it('keeps the last forecast through a restart, for up to a day', async () => {
+		const db = openDb(':memory:');
+		db.prepare(`INSERT INTO settings (key, value) VALUES ('homeAddress', ?)`).run(
+			JSON.stringify('1 Main St, Irvine, CA'),
+		);
+		await buildApp(db, { weatherFetch: fakeNet([]) }).inject({ url: '/api/weather' });
+		// Restarted with no way out: the address and the last forecast (20 minutes old) are still there.
+		const down = (async () => {
+			throw new TypeError('fetch failed');
+		}) as unknown as typeof fetch;
+		const age = (ms: number) => db.prepare(`UPDATE weather_saved SET at = at - ? WHERE key LIKE 'now:%'`).run(ms);
+		age(20 * 60_000);
+		const restarted = buildApp(db, { weatherFetch: down });
+		const res = await restarted.inject({ url: '/api/weather' });
+		expect([res.statusCode, res.json().temp]).toEqual([200, 74]);
+		// Two days old is too old to show.
+		age(2 * 24 * 3_600_000);
+		expect((await restarted.inject({ url: '/api/weather' })).statusCode).toBe(502);
+	});
+
 	it('asks for a home address first', async () => {
 		const res = await appWithHome([], null).inject({ url: '/api/weather' });
 		expect(res.statusCode).toBe(404);
@@ -200,7 +252,7 @@ describe('weather away from home', () => {
 			weather_code: [61, 61],
 		},
 	};
-	function setup() {
+	function setup(apple?: AppleWeather) {
 		const calls: string[] = [];
 		const net = (async (url: string) => {
 			calls.push(url);
@@ -215,7 +267,7 @@ describe('weather away from home', () => {
 		db.prepare(`INSERT INTO settings (key, value) VALUES ('homeAddress', ?)`).run(
 			JSON.stringify('1 Main St, Irvine, CA'),
 		);
-		const app = buildApp(db, { weatherFetch: net });
+		const app = buildApp(db, { weatherFetch: net, appleWeather: apple });
 		const add = async (title: string, location: string, allDay: boolean, start: string, end: string) =>
 			(
 				await app.inject({ method: 'POST', url: '/api/events', payload: { title, location, allDay, start, end } })
@@ -271,9 +323,28 @@ describe('weather away from home', () => {
 				{ date: '2026-10-09', high: 83, low: 71, code: 2, rain: 20, feelsHigh: 87, feelsLow: 73 },
 			],
 			wear: { pants: false, jacket: false, rain: true },
+			source: 'open-meteo',
 		});
 		expect(res[luau].at).toEqual({ temp: 80, feels: 82, rain: 40, code: 61 });
 		expect(res[luau].days.map((d: { date: string }) => d.date)).toEqual(['2026-10-08']);
 		expect(res[far]).toMatchObject({ days: [], wear: null, later: true });
+	});
+
+	it("goes to Open-Meteo for an event past Apple's 10 days", async () => {
+		// Apple's days ahead stop before the trip.
+		const apple: AppleWeather = {
+			async lookUp() {
+				return {
+					...HAWAII,
+					daily: Object.fromEntries(Object.entries(HAWAII.daily).map(([k, v]) => [k, v.slice(0, 1)])),
+				} as unknown as OpenMeteoAnswer;
+			},
+		};
+		const { app, add, calls } = setup(apple);
+		const trip = await add('Hawaii trip', 'Waikiki, Honolulu, HI', true, '2026-10-08', '2026-10-10');
+		const res = (await app.inject({ url: `/api/weather/events?ids=${trip}` })).json();
+		expect(res[trip]).toMatchObject({ later: false, source: 'open-meteo' });
+		expect(res[trip].days).toHaveLength(2);
+		expect(calls.filter((u) => u.includes('forecast_days=16'))).toHaveLength(1);
 	});
 });

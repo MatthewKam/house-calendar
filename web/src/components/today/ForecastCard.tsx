@@ -12,6 +12,7 @@ import { Segmented } from '../ui/Segmented';
 import s from './Today.module.css';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
+import WeatherCredit from '../ui/WeatherCredit';
 
 type Hour = Weather['hours'][number];
 
@@ -94,6 +95,7 @@ export default function ForecastCard({ weather: w }: { weather: Weather }) {
 				{weekOpen ? 'Hide next 7 days' : 'See next 7 days'}
 			</Button>
 			{weekOpen && <Week days={w.days.slice(1)} />}
+			<WeatherCredit source={w.source} />
 		</Card>
 	);
 }

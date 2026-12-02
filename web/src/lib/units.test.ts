@@ -18,6 +18,7 @@ const W: Weather = {
 	cloudCover: 30,
 	wind: 10,
 	wear: { pants: true, jacket: false, rain: false },
+	source: 'apple',
 };
 
 describe('°F or °C', () => {
@@ -40,6 +41,7 @@ describe('°F or °C', () => {
 					at: { temp: 80, feels: 84, rain: 30, code: 2 },
 					wear: null,
 					later: false,
+					source: 'apple',
 				},
 			},
 			'C',

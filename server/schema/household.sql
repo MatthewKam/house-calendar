@@ -1,4 +1,4 @@
--- A household's database (server/db.ts), at version 90. Written by server/schema.test.ts; don't edit by hand.
+-- A household's database (server/db.ts), at version 91. Written by server/schema.test.ts; don't edit by hand.
 
 CREATE TABLE auth (
     id        INTEGER PRIMARY KEY CHECK (id = 1),
@@ -714,3 +714,9 @@ CREATE TABLE uploads (
   );
 
 CREATE INDEX uploads_kind ON uploads(kind, at);
+
+CREATE TABLE weather_saved (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    at    INTEGER NOT NULL
+  );

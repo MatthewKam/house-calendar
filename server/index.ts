@@ -27,6 +27,7 @@ import { calendarApps } from './calendarApps.ts';
 import { loadKey, sealer } from './secrets.ts';
 import { loadVapid, webPusher } from './push.ts';
 import { applePusher } from './apns.ts';
+import { appleWeather } from './weatherKit.ts';
 import { claudeUnderstand } from './capture.ts';
 import { claudeReadRecipe } from './recipes.ts';
 import { claudeDishIdeas, claudeSurprise } from './dishIdeas.ts';
@@ -126,6 +127,18 @@ const push = {
 			: undefined,
 };
 
+// Weather from Apple (WeatherKit), with its own key (WEATHERKIT_*); without one, Open-Meteo's.
+const weatherKitTeam = env.WEATHERKIT_TEAM_ID || env.APNS_TEAM_ID;
+const appleWeatherSource =
+	env.WEATHERKIT_KEY && env.WEATHERKIT_KEY_ID && weatherKitTeam
+		? appleWeather({
+				key: env.WEATHERKIT_KEY,
+				keyId: env.WEATHERKIT_KEY_ID,
+				teamId: weatherKitTeam,
+				serviceId: env.WEATHERKIT_SERVICE_ID || list(env.APPLE_APP_IDS)[0] || 'com.sprigfamily.app',
+			})
+		: undefined;
+
 const households = householdRegistry((h) => {
 	const db = openDb(fromStored(dataDir, h.db_file));
 	// Phones that changes made here wait for are woken to save them (phoneWake.ts).
@@ -145,6 +158,7 @@ const households = householdRegistry((h) => {
 	let apps: ReturnType<typeof calendarApps> | null = null;
 	const app = buildApp(db, {
 		photosDir: fromStored(dataDir, h.photos_dir),
+		appleWeather: appleWeatherSource,
 		// Not while developing: a nearly full laptop is no reason to refuse a photo.
 		disk: env.NODE_ENV === 'production' ? diskOf(dataDir) : undefined,
 		onServerError: (err, where) => crashes.server(err, { ...where, householdId: h.id }),
