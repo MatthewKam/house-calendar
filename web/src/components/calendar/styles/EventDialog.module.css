@@ -126,6 +126,19 @@ h2.formTitle {
 	text-decoration: underline;
 	text-underline-offset: 0.2em;
 }
+/* The day an event is on, large, then its time smaller (the summary sheet). */
+.when {
+	margin: 0 0 var(--space-2);
+	line-height: var(--leading-tight);
+}
+.whenDay {
+	font-size: var(--text-xl);
+}
+/* A new section of the sheet (Alerts, This event is for, the buttons): room above it, so each reads as
+   its own part. div. so it wins over the shared Sheet .actions margin. */
+div.sectionStart {
+	margin-top: var(--space-5);
+}
 /* Alerts: its heading and what they are. */
 .sectionTitle {
 	margin: 0;
