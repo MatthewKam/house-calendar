@@ -210,16 +210,42 @@
 	align-items: flex-end;
 	gap: var(--space-1);
 }
+/* A place choice: its icon beside its name, never on top of each other. */
+.placeChoice {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	white-space: nowrap;
+}
+.placeIcon {
+	display: inline-flex;
+}
+.placeIcon svg {
+	width: 1.2em;
+	height: 1.2em;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
 /* A long place's name, cut short in its choice. */
 .placeName {
 	display: block;
 	max-width: 9rem;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	white-space: nowrap;
 }
-.placePin {
-	display: inline-block;
+/* On a phone, the icons alone (the name is still read out). */
+@media (max-width: 700px) {
+	.placeName {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
 }
 [aria-busy='true'] .placePin {
 	animation: placeBob 0.8s ease-in-out infinite;

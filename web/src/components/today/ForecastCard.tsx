@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from 'react';
 import { api } from '../../lib/api';
 import { fromDayKey, longDate } from '../../lib/dates';
 import { sky } from '../../lib/weather';
@@ -13,8 +13,18 @@ import s from './Today.module.css';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import WeatherCredit from '../ui/WeatherCredit';
+import { HomeIcon, PinIcon, SearchIcon } from '../ui/icons';
 
 type Hour = Weather['hours'][number];
+
+/** A place choice: its icon beside its name, always side by side; on a phone, the icon alone (the name
+ *  still read out). */
+const placeLabel = (icon: ReactNode, name: string, iconClass?: string) => (
+	<span className={s.placeChoice} title={name}>
+		<span className={[s.placeIcon, iconClass].filter(Boolean).join(' ')}>{icon}</span>
+		<span className={s.placeName}>{name}</span>
+	</span>
+);
 
 /** "5 PM" (the tooltip). */
 const hourLabel = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric' });
@@ -185,25 +195,18 @@ function PlaceSwitch() {
 					onChange={pick}
 					disabled={finding}
 					options={[
-						{ id: 'home', label: '🏠 Home' },
+						{ id: 'home', label: placeLabel(<HomeIcon />, 'Home') },
 						...(canFindHere() || onHere
 							? [
 									{
 										id: 'here' as const,
 										// While finding where you are, the pin bobs and the words stay, so the bar keeps its width.
 										busy: finding && !typing,
-										label: (
-											<span>
-												<span className={s.placePin} aria-hidden="true">
-													📍
-												</span>{' '}
-												Here
-											</span>
-										),
+										label: placeLabel(<PinIcon />, 'Here', s.placePin),
 									},
 								]
 							: []),
-						{ id: 'other', label: <span className={s.placeName}>{place ? `🔎 ${place.name}` : '🔎 Other'}</span> },
+						{ id: 'other', label: placeLabel(<SearchIcon />, place?.name || 'Other') },
 					]}
 				/>
 				{problem && <span className={s.placeProblem}>{problem}</span>}
