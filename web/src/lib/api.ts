@@ -585,8 +585,15 @@ export const api = {
 	travelTimes: () => call<Record<string, number>>('GET', '/api/travel/times'),
 	travel: (id: string, signal?: AbortSignal) => call<Trip>('GET', `/api/events/${id}/travel`, undefined, { signal }),
 	/** At home, or (here) where this device is. */
-	weather: (here?: { lat: number; lon: number } | null) =>
-		call<Weather>('GET', here ? `/api/weather?lat=${here.lat}&lon=${here.lon}` : '/api/weather'),
+	/** `openMeteo`: Open-Meteo's weather only, never Apple's (for Surprise me, which passes it on to AI). */
+	weather: (here?: { lat: number; lon: number } | null, openMeteo = false) =>
+		call<Weather>(
+			'GET',
+			`/api/weather?${new URLSearchParams({
+				...(here ? { lat: String(here.lat), lon: String(here.lon) } : {}),
+				...(openMeteo ? { source: 'open-meteo' } : {}),
+			})}`,
+		),
 	/** Where a place typed in is, for its weather. */
 	weatherPlace: (q: string) =>
 		call<{ lat: number; lon: number }>('GET', `/api/weather/place?${new URLSearchParams({ q })}`),

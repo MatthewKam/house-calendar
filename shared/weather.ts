@@ -4,9 +4,16 @@
 
 import { z } from 'zod';
 
-/** The weather at a place (GET /api/weather): where you are, else home. */
+/**
+ * The weather at a place (GET /api/weather): where you are, else home. `source=open-meteo` for Open-Meteo's
+ * only (Surprise me: Apple's weather isn't passed on to AI).
+ */
 export const WeatherQuery = z
-	.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) })
+	.object({
+		lat: z.number().min(-90).max(90),
+		lon: z.number().min(-180).max(180),
+		source: z.literal('open-meteo'),
+	})
 	.partial();
 /** Where a place typed in is, for its weather (GET /api/weather/place). */
 export const PlaceQuery = z.object({ q: z.string().min(2).max(300) });

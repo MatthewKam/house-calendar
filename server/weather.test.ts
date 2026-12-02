@@ -183,11 +183,14 @@ describe('weather', () => {
 		expect([home.source, home.temp, home.wear]).toEqual(['apple', 74, { pants: false, jacket: true, rain: false }]);
 		expect(asked).toEqual(['now']);
 		expect(calls.some((u) => u.includes('/v1/forecast'))).toBe(false);
+		// Open-Meteo's only (Surprise me): Apple's isn't asked.
+		const forAi = (await app.inject({ url: '/api/weather?source=open-meteo' })).json();
+		expect([forAi.source, asked.length]).toEqual(['open-meteo', 1]);
 		// Somewhere else, with Apple's down: Open-Meteo's.
 		appleUp = false;
 		const there = await app.inject({ url: '/api/weather?lat=21.3&lon=-157.8' });
 		expect([there.statusCode, there.json().source]).toEqual([200, 'open-meteo']);
-		expect(calls.filter((u) => u.includes('/v1/forecast'))).toHaveLength(1);
+		expect(calls.filter((u) => u.includes('/v1/forecast'))).toHaveLength(2);
 	});
 
 	it('keeps the last forecast through a restart, for up to a day', async () => {

@@ -6,7 +6,8 @@ import { NEEDS_INTERNET, useOnline } from '../../lib/useOnline';
 import { useWeather } from '../../lib/queries';
 import { minutesText } from '../../lib/recipes';
 import type { DishIdea, SurprisePick, Weather } from '../../lib/types';
-import { useTempUnit } from '../../lib/units';
+import { useTempUnit, weatherIn } from '../../lib/units';
+import { useWeatherHere } from '../../lib/useWeatherHere';
 import { sky } from '../../lib/weather';
 import Sheet from '../ui/Sheet';
 import { Loading, Skeleton } from '../ui/Skeleton';
@@ -69,7 +70,23 @@ export default function DishIdeas({
 	const [problem, setProblem] = useState<{ text: string; retry: () => void; limit: boolean } | null>(null);
 	const choices = [...new Set([...kinds, ...MORE_KINDS, ...(firstKind ? [firstKind] : [])])].sort();
 	const weather = useWeather().data;
+	const here = useWeatherHere();
 	const [unit] = useTempUnit();
+
+	/**
+	 * The weather in words for Surprise me: Open-Meteo's only, as Apple's terms don't let its weather be
+	 * passed on to AI. The one showing when it's Open-Meteo's, else asked for; none when Open-Meteo's down.
+	 */
+	async function surpriseWeather() {
+		const w =
+			weather?.source === 'open-meteo'
+				? weather
+				: await api.weather(here, true).then(
+						(w) => weatherIn(w, unit),
+						() => null,
+					);
+		return w ? weatherWords(w, unit) : null;
+	}
 
 	async function surprise() {
 		const signal = stop();
@@ -81,7 +98,7 @@ export default function DishIdeas({
 					time: time || null,
 					kind: kind || null,
 					ask: ask.trim() || null,
-					weather: weather ? weatherWords(weather, unit) : null,
+					weather: await surpriseWeather(),
 					seen: picked,
 				},
 				signal,

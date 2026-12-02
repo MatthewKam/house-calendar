@@ -378,13 +378,16 @@ export function registerWeather(app: FastifyInstance, db: DB, fetchImpl: typeof 
 			{ value: string } | undefined;
 		return row ? (JSON.parse(row.value) as string).trim() : '';
 	};
-	/** Today's weather at a place, saved for 10 minutes; when the lookup fails, the last one (up to a day old). */
-	async function weatherAt(place: Place) {
-		const key = `now:${place.lat},${place.lon}`;
+	/**
+	 * Today's weather at a place, saved for 10 minutes; when the lookup fails, the last one (up to a day old).
+	 * `openMeteo`: Open-Meteo's only, never Apple's.
+	 */
+	async function weatherAt(place: Place, openMeteo = false) {
+		const key = `${openMeteo ? 'open-meteo' : 'now'}:${place.lat},${place.lon}`;
 		const was = saved<Weather>(key);
 		if (was && Date.now() - was.at < CACHE_MS) return was.value;
 		try {
-			const weather = await forecast(place, fetchImpl, apple, warn);
+			const weather = await forecast(place, fetchImpl, openMeteo ? undefined : apple, warn);
 			keep(key, weather);
 			return weather;
 		} catch (err) {
@@ -430,7 +433,7 @@ export function registerWeather(app: FastifyInstance, db: DB, fetchImpl: typeof 
 				if (!place) return reply.code(404).send({ error: "Couldn't find the home address on a map" });
 			}
 			try {
-				return await weatherAt(place);
+				return await weatherAt(place, req.query.source === 'open-meteo');
 			} catch {
 				return reply.code(502).send({ error: "Couldn't get the weather" });
 			}
