@@ -366,10 +366,14 @@ describe('the admin page', () => {
 		const pat = device();
 		await pat.signIn('pat@example.com');
 		await pat.post('/api/account/households', { name: 'The Lees', yourName: 'Pat' });
-		const id = (accounts.prepare(`SELECT id FROM households WHERE name = 'The Lees'`).get() as { id: string }).id;
-		accounts
-			.prepare(`INSERT INTO memberships (id, household_id, member_id, role) VALUES ('k1', ?, 'kid-ruby', 'kid')`)
-			.run(id);
+		// Two kids with no sign-in of their own (by a stage, by a birthday) and a grown-up: counted from the household.
+		await consent(pat, 'pat@example.com');
+		const ruby = (await pat.post('/api/members', { name: 'Ruby', color: '#2f6b3a' })).body;
+		await pat.patch(`/api/members/${ruby.id}`, { stage: 'little' });
+		const juno = (await pat.post('/api/members', { name: 'Juno', color: '#2f6b3a' })).body;
+		await pat.patch(`/api/members/${juno.id}`, { birthdate: '2022-05-01' });
+		const gran = (await pat.post('/api/members', { name: 'Gran', color: '#2f6b3a' })).body;
+		await pat.patch(`/api/members/${gran.id}`, { stage: 'adult' });
 		const tester = device();
 		await tester.signIn('tester@example.com');
 		await tester.post('/api/account/households', { name: 'Test', yourName: 'T' });
@@ -379,11 +383,12 @@ describe('the admin page', () => {
 		const byEmail = (e: string) => body.users.find((u: { emails: string[] }) => u.emails.includes(e));
 		expect(byEmail('pat@example.com')).toMatchObject({
 			tag: null,
-			households: [{ number: 1, role: 'guardian', kids: 1 }],
+			households: [{ number: 1, role: 'guardian', kids: 2 }],
 		});
 		expect(byEmail('tester@example.com')).toMatchObject({ tag: 'test', households: [{ number: 2 }] });
 		expect(body.users.find((u: { tag: string }) => u.tag === 'you')).toBeTruthy();
-		expect(JSON.stringify(body)).not.toMatch(/ruby/i);
+		expect(JSON.stringify(body)).not.toMatch(/Ruby|Juno|Gran/);
+		expect((await alex.get('/api/admin/overview')).body.households[0]).toMatchObject({ number: 1, kids: 2 });
 	});
 });
 

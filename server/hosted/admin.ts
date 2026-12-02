@@ -1,4 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import Database from 'better-sqlite3';
+import { fromStored } from '../accounts.ts';
+import { localDay, stageOf } from '../stages.ts';
 import type { AccountsDB } from '../accounts.ts';
 import type { AdminFound, AdminOverview, AdminUser, HouseholdTag } from '../../shared/admin.ts';
 import { CLAUDE_LIMITS } from '../claudeLimit.ts';
@@ -50,10 +53,38 @@ export function adminRoutes(app: FastifyInstance, accounts: AccountsDB, x: Sessi
 			demo ? 'demo' : null,
 		]);
 
+	/** How many kids a household has: its people a birthday or stage makes a child, as the app counts them (most
+	 *  have no sign-in of their own, so only the household's own database knows). Read only, and nothing else. */
+	function kidsIn(dbFile: string) {
+		let db: Database.Database | undefined;
+		try {
+			db = new Database(fromStored(opts.dataDir, dbFile), { readonly: true, fileMustExist: true });
+			const today = localDay();
+			return (
+				db.prepare('SELECT birthdate, stage FROM members').all() as { birthdate: string | null; stage: string | null }[]
+			)
+				.map((m) => stageOf(m, today))
+				.filter((s) => s !== null && s !== 'adult').length;
+		} catch {
+			return null;
+		} finally {
+			db?.close();
+		}
+	}
+
 	function allHouseholds() {
 		const households = accounts
-			.prepare('SELECT rowid AS number, id, legacy, created_at FROM households ORDER BY rowid')
-			.all() as { number: number; id: string; legacy: number; created_at: string }[];
+			.prepare('SELECT rowid AS number, id, legacy, db_file, created_at FROM households ORDER BY rowid')
+			.all() as { number: number; id: string; legacy: number; db_file: string; created_at: string }[];
+		// Kids by the household's own people; those with a kid's sign-in when its database can't be read.
+		const signedInKids = new Map(
+			(
+				accounts
+					.prepare(`SELECT household_id, COUNT(*) AS n FROM memberships WHERE role = 'kid' GROUP BY household_id`)
+					.all() as { household_id: string; n: number }[]
+			).map((k) => [k.household_id, k.n]),
+		);
+		const kids = new Map(households.map((h) => [h.id, kidsIn(h.db_file) ?? signedInKids.get(h.id) ?? 0]));
 		// Each household's guardians' accounts, for its tag.
 		const guardians = accounts
 			.prepare(
@@ -65,11 +96,11 @@ export function adminRoutes(app: FastifyInstance, accounts: AccountsDB, x: Sessi
 		const tagAs = (id: string, tag: HouseholdTag) => tags.set(id, firstTag([tags.get(id) ?? null, tag]));
 		for (const h of households) if (h.legacy) tagAs(h.id, 'you');
 		for (const g of guardians) tagAs(g.household_id, userTag(emailsOf(g.user_id), !!g.demo_until));
-		return { households, tagOf: (id: string) => tags.get(id) ?? null };
+		return { households, tagOf: (id: string) => tags.get(id) ?? null, kidsOf: (id: string) => kids.get(id) ?? 0 };
 	}
 
 	function overview(): Omit<AdminOverview, 'health'> {
-		const { households, tagOf } = allHouseholds();
+		const { households, tagOf, kidsOf } = allHouseholds();
 		const numberOf = new Map(households.map((h) => [h.id, h.number]));
 
 		const people = accounts
@@ -185,7 +216,7 @@ export function adminRoutes(app: FastifyInstance, accounts: AccountsDB, x: Sessi
 					premium: opts.plans?.why(h.id) ?? null,
 					createdAt: h.created_at,
 					guardians: count('guardian'),
-					kids: count('kid'),
+					kids: kidsOf(h.id),
 					devices: { user: kind('user'), device: kind('device'), wall: kind('wall') },
 					lastActive: mine.reduce<string | null>((a, d) => (a && a > d.last ? a : d.last), null),
 				};
@@ -208,15 +239,8 @@ export function adminRoutes(app: FastifyInstance, accounts: AccountsDB, x: Sessi
 
 	/** Every account, newest first: its name and emails, and the households it's in with how many kids each has. */
 	function users(): AdminUser[] {
-		const { households, tagOf } = allHouseholds();
+		const { households, tagOf, kidsOf } = allHouseholds();
 		const numberOf = new Map(households.map((h) => [h.id, h.number]));
-		const kids = new Map(
-			(
-				accounts
-					.prepare(`SELECT household_id, COUNT(*) AS n FROM memberships WHERE role = 'kid' GROUP BY household_id`)
-					.all() as { household_id: string; n: number }[]
-			).map((k) => [k.household_id, k.n]),
-		);
 		const memberships = accounts
 			.prepare('SELECT user_id, household_id, role FROM memberships WHERE user_id IS NOT NULL ORDER BY created_at')
 			.all() as { user_id: string; household_id: string; role: 'guardian' | 'kid' }[];
@@ -234,7 +258,7 @@ export function adminRoutes(app: FastifyInstance, accounts: AccountsDB, x: Sessi
 			const emails = emailsOf(u.id);
 			const mine = memberships
 				.filter((m) => m.user_id === u.id && numberOf.has(m.household_id))
-				.map((m) => ({ number: numberOf.get(m.household_id)!, role: m.role, kids: kids.get(m.household_id) ?? 0 }));
+				.map((m) => ({ number: numberOf.get(m.household_id)!, role: m.role, kids: kidsOf(m.household_id) }));
 			return {
 				name: u.name,
 				emails: [...new Set(emails)],
