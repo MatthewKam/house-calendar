@@ -86,7 +86,7 @@ export default function AlertPick({
 	};
 	return (
 		<>
-			<div>
+			<div className={s.sectionStart}>
 				<h3 className={s.sectionTitle}>Alerts</h3>
 				<p className={s.sectionHint}>These alerts remind you about the event</p>
 			</div>

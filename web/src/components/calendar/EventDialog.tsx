@@ -81,7 +81,7 @@ function WhoPicker({
 	};
 	return (
 		<>
-			<div className={`${s.switches} ${s.forLine}`}>
+			<div className={`${s.switches} ${s.forLine} ${s.sectionStart}`}>
 				<span className={`${s.label} ${s.labelPlain}`}>This event is for:</span>
 				<List>
 					<ListRow
@@ -218,14 +218,18 @@ function SyncedEvent({
 		setDraft(null);
 	}
 	const people = members.filter((m) => memberIds.includes(m.id));
-	const when = event.allDay
+	// The day large, then its time (or "all day") smaller after it.
+	const [day, time] = event.allDay
 		? fromDayKey(event.end) > addDays(fromDayKey(event.start), 1)
-			? `${longDate(fromDayKey(event.start))} – ${longDate(addDays(fromDayKey(event.end), -1))}`
-			: `${longDate(fromDayKey(event.start))}, all day`
+			? [`${longDate(fromDayKey(event.start))} – ${longDate(addDays(fromDayKey(event.end), -1))}`, '']
+			: [longDate(fromDayKey(event.start)), ', all day']
 		: dayKey(new Date(event.start)) === dayKey(new Date(event.end))
-			? `${longDate(new Date(event.start))}, ${timeLabel(event.start)} – ${timeLabel(event.end)}`
+			? [longDate(new Date(event.start)), `, ${timeLabel(event.start)} – ${timeLabel(event.end)}`]
 			: // Over several days: when it starts and when it ends, each with its day.
-				`${longDate(new Date(event.start))}, ${timeLabel(event.start)} – ${longDate(new Date(event.end))}, ${timeLabel(event.end)}`;
+				[
+					longDate(new Date(event.start)),
+					`, ${timeLabel(event.start)} – ${longDate(new Date(event.end))}, ${timeLabel(event.end)}`,
+				];
 	return (
 		<>
 			<Sheet label={event.title} onClose={onClose} className={sheet.drawer}>
@@ -233,7 +237,10 @@ function SyncedEvent({
 					<h2 className={sheet.heading}>{event.title}</h2>
 					<IconButton label="Close" icon="×" className={sheet.close} onClick={closing} />
 				</header>
-				<div>{when}</div>
+				<p className={s.when}>
+					<span className={s.whenDay}>{day}</span>
+					{time}
+				</p>
 				{draft ? (
 					<>
 						<WhoPicker members={members} value={draft} onChange={setDraft} />
@@ -293,7 +300,7 @@ function SyncedEvent({
 				<EventForecast event={event} />
 				<EventAlerts event={event} />
 				<EventReminders event={event} list={list} locked={locked} />
-				<div className={`${sheet.actions} ${onEdit && !draft ? s.closeOrEdit : ''}`}>
+				<div className={`${sheet.actions} ${s.sectionStart} ${onEdit && !draft ? s.closeOrEdit : ''}`}>
 					{onEdit && !draft && <Button onClick={onEdit}>Edit event</Button>}
 					<span className={sheet.spacer} />
 					{draft ? (
@@ -671,7 +678,7 @@ function EventForm({
 							</div>
 						</div>
 					) : (
-						<div className={sheet.actions}>
+						<div className={`${sheet.actions} ${s.sectionStart}`}>
 							{event && (
 								<Button variant="danger" onClick={() => setConfirmDelete(true)}>
 									Delete
