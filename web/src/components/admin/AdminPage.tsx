@@ -11,12 +11,13 @@ import DayChart, { shortDay } from './DayChart';
 import Health from './Health';
 import AiCosts from './AiCosts';
 import Households from './Households';
+import Users from './Users';
 import { ago, plural } from './words';
 import { areaName, areaOf, isAutomatic, routeName } from './features';
 import s from './Admin.module.css';
 
 // The admin page, at /admin: for the one admin (ADMIN_EMAIL) and no one else; to anyone else the server says
-// it isn't there, and so does this page. Households by number only. "Real families" leaves out the admin's own
+// it isn't there, and so does this page. Households by number only; names and emails only in the user list. "Real families" leaves out the admin's own
 // household, their test accounts', App Review's and the site's demos. Days are UTC.
 
 /** A signed-in device's kind, as the crash list says it. */
@@ -144,6 +145,7 @@ function Overview({
 				<Features data={data} counts={counts} />
 				<Crashes crashes={data.crashes} tagOf={tagOf} />
 				<Households households={households} all={data.households} plansOn={data.plansOn} today={today} />
+				<Users today={today} />
 			</div>
 		</main>
 	);

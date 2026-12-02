@@ -361,6 +361,30 @@ describe('the admin page', () => {
 		expect(body.crashes).toMatchObject([{ message: 'Error: broke', households: [1] }]);
 		expect(JSON.stringify(body)).not.toMatch(/Lees|pat@|Pat/);
 	});
+
+	it("lists the users, names and emails, tagged, with how many kids but never the kids' names", async () => {
+		const pat = device();
+		await pat.signIn('pat@example.com');
+		await pat.post('/api/account/households', { name: 'The Lees', yourName: 'Pat' });
+		const id = (accounts.prepare(`SELECT id FROM households WHERE name = 'The Lees'`).get() as { id: string }).id;
+		accounts
+			.prepare(`INSERT INTO memberships (id, household_id, member_id, role) VALUES ('k1', ?, 'kid-ruby', 'kid')`)
+			.run(id);
+		const tester = device();
+		await tester.signIn('tester@example.com');
+		await tester.post('/api/account/households', { name: 'Test', yourName: 'T' });
+		const alex = await guardian();
+		expect((await pat.get('/api/admin/users')).status).toBe(404);
+		const { body } = await alex.get('/api/admin/users');
+		const byEmail = (e: string) => body.users.find((u: { emails: string[] }) => u.emails.includes(e));
+		expect(byEmail('pat@example.com')).toMatchObject({
+			tag: null,
+			households: [{ number: 1, role: 'guardian', kids: 1 }],
+		});
+		expect(byEmail('tester@example.com')).toMatchObject({ tag: 'test', households: [{ number: 2 }] });
+		expect(body.users.find((u: { tag: string }) => u.tag === 'you')).toBeTruthy();
+		expect(JSON.stringify(body)).not.toMatch(/ruby/i);
+	});
 });
 
 describe('Premium', () => {

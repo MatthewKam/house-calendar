@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { AdminFound, AdminHousehold, HouseholdTag } from '../../../../shared/admin.ts';
+import type { AdminFound, AdminHousehold } from '../../../../shared/admin.ts';
 import { SERVER, authHeaders } from '../../lib/native';
 import { Card } from '../ui/Card';
 import { Field, Input } from '../ui/Field';
@@ -9,14 +9,8 @@ import { Tag } from '../ui/Chip';
 import { Button } from '../ui/Button';
 import { shortDay } from './DayChart';
 import { ago, plural } from './words';
+import { TAGS } from './Users';
 import s from './Admin.module.css';
-
-const TAGS: Record<Exclude<HouseholdTag, null>, string> = {
-	you: 'Yours',
-	test: 'Your test',
-	review: 'App Review',
-	demo: 'Demo',
-};
 
 async function post<T>(what: string, body: object): Promise<T> {
 	const res = await fetch(`${SERVER}/api/admin/${what}`, {
