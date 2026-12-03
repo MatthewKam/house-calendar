@@ -10,8 +10,9 @@ import Problem from '../ui/Problem';
 import Sheet from '../ui/Sheet';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from './Recipes.module.css';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
+import { CloseButton } from '../ui/CloseButton';
 
 /** `hour` o'clock on the day `days` from now. */
 const at = (now: Date, days: number, hour: number) => {
@@ -65,7 +66,7 @@ export default function RemindMe({ recipe: r, onClose }: { recipe: Recipe; onClo
 		>
 			<header className={sheet.head}>
 				<h2 className={sheet.heading}>Remind me</h2>
-				<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+				<CloseButton onClick={onClose} />
 			</header>
 			<div className={s.part}>
 				<h3 className={s.planLabel}>To do</h3>

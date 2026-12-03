@@ -15,7 +15,7 @@ import { useParent } from '../../lib/useParent';
 import { Loading, Skeleton } from '../ui/Skeleton';
 import Problem, { loadProblem } from '../ui/Problem';
 import Sheet from '../ui/Sheet';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import Fab from '../nav/Fab';
 import { Chip } from '../ui/Chip';
 import { Field, Fieldset, Input } from '../ui/Field';
@@ -23,6 +23,7 @@ import sheet from '../ui/styles/Sheet.module.css';
 import ListCard, { type CardList } from './ListCard';
 import { tapArea } from '../../lib/haptics';
 import s from './ListView.module.css';
+import { CloseButton } from '../ui/CloseButton';
 
 /** The Lists page: Sprig's own lists, and shared iCloud Reminders lists synced through the phones. */
 export default function ListView({
@@ -255,7 +256,7 @@ export function AddToListSheet({
 				>
 					<header className={sheet.head}>
 						<h2 className={sheet.heading}>Add to a list</h2>
-						<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+						<CloseButton onClick={onClose} />
 					</header>
 					{lists && lists.length === 0 ? (
 						<>

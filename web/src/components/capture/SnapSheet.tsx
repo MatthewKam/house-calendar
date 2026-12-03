@@ -3,7 +3,8 @@ import { NEEDS_INTERNET, useOnline } from '../../lib/useOnline';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from './Capture.module.css';
 import Sheet from '../ui/Sheet';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
+import { CloseButton } from '../ui/CloseButton';
 
 /** The most pictures a recipe is read from at once (as with From pictures). */
 const MOST_PAGES = 6;
@@ -42,7 +43,7 @@ export default function SnapSheet({ photos, onPhotos, onFlyer, onRecipe, onClose
 		<Sheet label="Snap it" onClose={onClose} keepOpen className={s.capture}>
 			<header className={sheet.head}>
 				<h2 className={sheet.heading}>Snap it</h2>
-				<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+				<CloseButton onClick={onClose} />
 			</header>
 			<div className={s.snapped}>
 				{previews.map((url, i) => (

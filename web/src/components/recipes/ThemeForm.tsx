@@ -6,8 +6,9 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import Sheet from '../ui/Sheet';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from './Recipes.module.css';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Input, Select } from '../ui/Field';
+import { CloseButton } from '../ui/CloseButton';
 
 const WEEKDAYS = Array.from({ length: 7 }, (_, i) =>
 	new Date(2024, 0, 7 + i).toLocaleDateString([], { weekday: 'long' }),
@@ -56,7 +57,7 @@ export default function ThemeForm({
 		>
 			<header className={sheet.head}>
 				<h2 className={sheet.heading}>Themed day</h2>
-				<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+				<CloseButton onClick={onClose} />
 			</header>
 			<Input
 				className={s.ideasInput}

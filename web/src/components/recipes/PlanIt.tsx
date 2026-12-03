@@ -20,9 +20,10 @@ import { useNow } from '../../lib/useNow';
 import Sheet from '../ui/Sheet';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from './Recipes.module.css';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Input, Select } from '../ui/Field';
+import { CloseButton } from '../ui/CloseButton';
 
 /** A step's time changed, or its reminder off; kept per day and meal ("day|meal|step"). */
 type Edits = Record<string, { at?: number; on?: boolean }>;
@@ -74,7 +75,7 @@ export default function PlanIt({
 					<h2 className={sheet.heading}>
 						{mealLabel(meal)}, {dayWord(day, today)}
 					</h2>
-					<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+					<CloseButton onClick={onClose} />
 				</header>
 				{onNewRecipe && (
 					<button type="button" className={s.planNew} onClick={onNewRecipe}>
@@ -160,7 +161,7 @@ export default function PlanIt({
 		>
 			<header className={sheet.head}>
 				<h2 className={sheet.heading}>{recipe.title}</h2>
-				<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+				<CloseButton onClick={onClose} />
 			</header>
 			<div className={s.part}>
 				<span className={s.planHead}>

@@ -8,6 +8,7 @@ import { Loading, Skeleton } from '../ui/Skeleton';
 import { feel } from '../../lib/haptics';
 import s from './styles/PhotoCard.module.css';
 import { shuffle } from '../../lib/random';
+import { CloseIcon } from '../ui/icons';
 
 /** A swipe: at least this far sideways, and more sideways than up or down. */
 const SWIPE_PX = 40;
@@ -236,7 +237,7 @@ export default function PhotoCard({ onPlay, className }: { onPlay: () => void; c
 								</>
 							)}
 							<button className={s.bigClose} onClick={() => setBig(false)} aria-label="Close">
-								✕
+								<CloseIcon />
 							</button>
 						</div>
 					</div>,

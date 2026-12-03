@@ -21,6 +21,7 @@ import { feel } from '../../lib/haptics';
 import { useSyncStatus } from '../../lib/remindersStatus';
 import { linkProblem, SyncLine } from './RemindersSheet';
 import s from './ListView.module.css';
+import { CloseButton } from '../ui/CloseButton';
 
 /** An item's place in the saved order: its name without the icon, ignoring case. */
 const keyOf = (title: string) => splitIcon(title).text.trim().toLowerCase();
@@ -496,7 +497,7 @@ export default function ListCard({ list, members, me, onShopping, color, onColor
 					<Sheet label="Pick an icon" onClose={() => setPicking(false)}>
 						<header className={sheet.head}>
 							<h2 className={sheet.heading}>Icon for {typed.text || 'the new item'}</h2>
-							<IconButton label="Close" icon="×" className={sheet.close} onClick={() => setPicking(false)} />
+							<CloseButton onClick={() => setPicking(false)} />
 						</header>
 						<IconPicker value={addIcon} onChange={setIcon} featured={iconChoices(typed.text)} />
 						{!sprig && <p className={s.pickNote}>{REMINDERS_ICON_NOTE}</p>}

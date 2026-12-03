@@ -27,11 +27,12 @@ import DateInput, { TimeInput } from '../ui/DateInput';
 import Switch from '../ui/Switch';
 import { usePush } from '../../lib/usePush';
 import Sheet from '../ui/Sheet';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Field, Fieldset, Input } from '../ui/Field';
 import { Segmented } from '../ui/Segmented';
 import { isKid } from '../../lib/people';
+import { CloseButton } from '../ui/CloseButton';
 
 interface Props {
 	task?: Task;
@@ -235,7 +236,7 @@ export default function TaskDialog({
 					<h2 className={sheet.heading}>
 						{task ? (isGoal ? 'Edit goal' : 'Edit task') : isGoal ? 'New goal' : 'New task'}
 					</h2>
-					<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+					<CloseButton onClick={onClose} />
 				</header>
 
 				{/* From the round +, who it's for decides the rest. */}

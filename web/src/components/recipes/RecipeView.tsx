@@ -54,6 +54,7 @@ import s from './Recipes.module.css';
 import { Button, IconButton } from '../ui/Button';
 import { Segmented } from '../ui/Segmented';
 import { Select, TextArea } from '../ui/Field';
+import { CloseButton } from '../ui/CloseButton';
 
 /** How many times the recipe: for a smaller meal, or a crowd. */
 const SCALES = [0.5, 1, 2, 4, 6, 8];
@@ -528,7 +529,7 @@ export default function RecipeView({
 							)}
 						</span>
 					)}
-					<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+					<CloseButton onClick={onClose} />
 				</header>
 
 				{/* The top: its photo, and what to know before starting. */}

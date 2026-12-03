@@ -14,8 +14,9 @@ import { Loading, Skeleton } from '../ui/Skeleton';
 import Problem from '../ui/Problem';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from './Recipes.module.css';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Input, Select } from '../ui/Field';
+import { CloseButton } from '../ui/CloseButton';
 
 const TIMES = ['Up to 30 min', 'Up to 1 hr', 'Over 1 hr'];
 /** Kinds to ask for, besides the ones the book has. */
@@ -152,7 +153,7 @@ export default function DishIdeas({
 		<Sheet label="Dish ideas" onClose={onClose} className={s.ideasView}>
 			<header className={sheet.head}>
 				<h2 className={sheet.heading}>Dish ideas</h2>
-				<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+				<CloseButton onClick={onClose} />
 			</header>
 			<form
 				className={s.ideasAsk}

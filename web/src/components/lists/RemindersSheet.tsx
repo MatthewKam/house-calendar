@@ -18,12 +18,13 @@ import { failed, syncing, useSyncStatus } from '../../lib/remindersStatus';
 import { firstName } from '../../lib/people';
 import type { ReminderLink } from '../../lib/types';
 import Sheet from '../ui/Sheet';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Fieldset } from '../ui/Field';
 import { ListRow } from '../ui/ListRow';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from './ListView.module.css';
+import { CloseButton } from '../ui/CloseButton';
 
 const device = () => (/iPad/.test(navigator.userAgent) ? 'iPad' : 'iPhone');
 
@@ -78,7 +79,7 @@ export default function RemindersSheet({
 		<Sheet label="Sync with Reminders" onClose={onClose} className={sheet.confirm}>
 			<header className={sheet.head}>
 				<h2 className={sheet.heading}>{list.title} and Reminders</h2>
-				<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+				<CloseButton onClick={onClose} />
 			</header>
 			{link ? <Linked link={link} open={list.open} onClose={onClose} /> : <NotLinked list={list} />}
 		</Sheet>

@@ -6,7 +6,7 @@ import type { Member } from '../../lib/types';
 import Sheet from '../ui/Sheet';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from '../settings/styles/Settings.module.css';
-import { IconButton } from '../ui/Button';
+import { CloseButton } from '../ui/CloseButton';
 
 /**
  * An older kid's colors, on their own device: the buttons' color here (theirs to pick), and asking for
@@ -22,7 +22,7 @@ export default function KidColors({ kid, onClose }: { kid: Member; onClose: () =
 		<Sheet label="My colors" onClose={onClose}>
 			<header className={sheet.head}>
 				<h2 className={sheet.heading}>My colors</h2>
-				<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+				<CloseButton onClick={onClose} />
 			</header>
 			<h3 className={s.kidColorsHead}>Buttons</h3>
 			<div className={s.accents} role="radiogroup" aria-label="Button color">

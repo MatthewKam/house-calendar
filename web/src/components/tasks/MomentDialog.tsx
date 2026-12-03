@@ -10,9 +10,10 @@ import sheet from '../ui/styles/Sheet.module.css';
 import s from './styles/Moments.module.css';
 import g from './styles/Goals.module.css';
 import Sheet from '../ui/Sheet';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Field, Fieldset, Input } from '../ui/Field';
 import { Segmented } from '../ui/Segmented';
+import { CloseButton } from '../ui/CloseButton';
 
 /** How far back the history goes. */
 const HISTORY_DAYS = 30;
@@ -50,7 +51,7 @@ export default function MomentDialog({ kids, today, onClose }: Props) {
 			<Sheet label="Caught being good" onClose={onClose}>
 				<div className={sheet.head}>
 					<h2 className={sheet.heading}>✨ Caught being good</h2>
-					<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+					<CloseButton onClick={onClose} />
 				</div>
 				<Segmented
 					tabs
