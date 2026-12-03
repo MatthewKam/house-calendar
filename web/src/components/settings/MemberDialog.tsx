@@ -7,10 +7,11 @@ import type { Member, Stage } from '../../lib/types';
 import Sheet from '../ui/Sheet';
 import DateInput from '../ui/DateInput';
 import { Chip } from '../ui/Chip';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Input, Select } from '../ui/Field';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from './styles/Settings.module.css';
+import { CloseButton } from '../ui/CloseButton';
 
 /** What's being changed about a person, saved together with Save. */
 export interface MemberEdit {
@@ -108,7 +109,7 @@ export default function MemberDialog({
 		<Sheet label={`Edit ${member.name}`} onClose={onClose} onSubmit={save}>
 			<div className={sheet.head}>
 				<h2 className={sheet.heading}>{member.name}</h2>
-				<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+				<CloseButton onClick={onClose} />
 			</div>
 
 			<div className={s.row}>

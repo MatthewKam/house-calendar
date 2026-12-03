@@ -14,8 +14,9 @@ import Problem from '../ui/Problem';
 import RecipeForm from './RecipeForm';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from './Recipes.module.css';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Field, TextArea } from '../ui/Field';
+import { CloseButton } from '../ui/CloseButton';
 
 /** As much as the server reads at once (MAX_RECIPE_TEXT in shared/recipes.ts, which would bring zod along). */
 const MAX_PASTE = 60_000;
@@ -204,7 +205,7 @@ export default function AddRecipe({
 		<Sheet label="Add a recipe" onClose={onClose} keepOpen={step.kind === 'reading'}>
 			<header className={sheet.head}>
 				<h2 className={sheet.heading}>Add a recipe</h2>
-				<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+				<CloseButton onClick={onClose} />
 			</header>
 			{backToPhoto}
 			{step.kind === 'reading' ? (

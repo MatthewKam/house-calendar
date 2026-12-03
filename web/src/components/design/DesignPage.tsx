@@ -14,6 +14,7 @@ import { TEXTURES, textureUrl } from '../../lib/texture';
 import { readTokens, type Group, type Token } from './tokens';
 import { DROPPED_TEXTURES } from './droppedTextures';
 import s from './Design.module.css';
+import { CloseButton } from '../ui/CloseButton';
 
 // The design page (/design, only while developing: main.tsx): every shared name in app.css and every
 // shared component, live, in light or dark and each accent, so anyone building a screen can see what to
@@ -271,7 +272,7 @@ export default function DesignPage() {
 							))}
 							<div className={s.row}>
 								<span className={s.label}>IconButton</span>
-								<IconButton label="Close" icon="×" />
+								<CloseButton />
 								<IconButton label="More" icon="⋯" variant="secondary" />
 								<IconButton label="Add" icon="+" variant="primary" />
 								<IconButton label="Add" icon="+" variant="primary" size="lg" />

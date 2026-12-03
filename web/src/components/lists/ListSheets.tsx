@@ -9,13 +9,14 @@ import DateInput, { TimeInput } from '../ui/DateInput';
 import IconPicker from '../ui/IconPicker';
 import Sheet from '../ui/Sheet';
 import Switch from '../ui/Switch';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Field, Fieldset, Input } from '../ui/Field';
 import { List, ListRow } from '../ui/ListRow';
 import sheet from '../ui/styles/Sheet.module.css';
 import RemindersSheet, { RemindersRow } from './RemindersSheet';
 import type { CardItem, CardList } from './ListCard';
 import s from './ListView.module.css';
+import { CloseButton } from '../ui/CloseButton';
 
 /** The icons offered first for an item: the one its name suggests, then groceries. */
 export const iconChoices = (text: string) => [
@@ -165,7 +166,7 @@ export function ItemSheet({ item, members, sprig, onRename, onClose }: ItemSheet
 			<Sheet label={`Edit ${name || 'item'}`} onClose={onClose} className={sheet.confirm}>
 				<div className={sheet.head}>
 					<h2 className={sheet.heading}>Edit item</h2>
-					<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+					<CloseButton onClick={onClose} />
 				</div>
 				<form className={s.nameRow} onSubmit={save}>
 					<button

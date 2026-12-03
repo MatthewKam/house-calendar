@@ -5,7 +5,7 @@ import { feel } from '../../lib/haptics';
 import Sheet from '../ui/Sheet';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from './Today.module.css';
-import { IconButton } from '../ui/Button';
+import { CloseButton } from '../ui/CloseButton';
 
 /**
  * A special day's plans, in a drawer from the right: the note, the list and your reminders, for it
@@ -30,10 +30,7 @@ export default function DayDrawer({
 					<div className={s.drawerDay}>{date.toLocaleDateString([], { weekday: 'long' })}</div>
 					<h2 className={sheet.heading}>{date.toLocaleDateString([], { month: 'long', day: 'numeric' })}</h2>
 				</div>
-				<IconButton
-					label="Close"
-					icon="×"
-					className={sheet.close}
+				<CloseButton
 					onClick={() => {
 						feel('select');
 						onClose();

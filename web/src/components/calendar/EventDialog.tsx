@@ -15,7 +15,7 @@ import {
 } from '../../lib/queries';
 import type { CalEvent, EventInput, Member, Scope, Visibility } from '../../lib/types';
 import { PencilIcon } from '../ui/icons';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import TravelInfo from './TravelInfo';
 import type { EventList } from './EventChecklist';
 import { useEventList } from './useEventList';
@@ -40,6 +40,7 @@ import { InfoButton } from '../ui/InfoButton';
 import Switch from '../ui/Switch';
 
 import { List, ListRow } from '../ui/ListRow';
+import { CloseButton } from '../ui/CloseButton';
 
 interface Props {
 	day: string;
@@ -235,7 +236,7 @@ function SyncedEvent({
 			<Sheet label={event.title} onClose={onClose} className={sheet.drawer}>
 				<header className={sheet.head}>
 					<h2 className={sheet.heading}>{event.title}</h2>
-					<IconButton label="Close" icon="×" className={sheet.close} onClick={closing} />
+					<CloseButton onClick={closing} />
 				</header>
 				<p className={s.when}>
 					<span className={s.whenDay}>{day}</span>
@@ -495,7 +496,7 @@ function EventForm({
 			<Sheet label={event ? 'Edit event' : 'New event'} onClose={onClose} onSubmit={submit} className={sheet.drawer}>
 				<header className={sheet.head}>
 					<h2 className={`${sheet.heading} ${s.formTitle}`}>{event ? 'Edit event' : 'New event'}</h2>
-					<IconButton label="Close" icon="×" className={sheet.close} onClick={closing} />
+					<CloseButton onClick={closing} />
 				</header>
 
 				<div className={s.form}>

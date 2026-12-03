@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import s from './Recipes.module.css';
+import { CloseIcon } from '../ui/icons';
 
 const MAX_ZOOM = 5;
 /** The steps − and + go through. */
@@ -58,7 +59,7 @@ export default function PhotoViewer({
 		<div className={s.viewer} role="dialog" aria-label="Photo">
 			<div className={s.viewerBar}>
 				<button type="button" className={s.viewerButton} onClick={onClose} aria-label="Close">
-					×
+					<CloseIcon />
 				</button>
 				<span className={s.spacer} />
 				<button

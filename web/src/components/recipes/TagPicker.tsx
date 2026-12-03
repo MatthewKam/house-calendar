@@ -3,9 +3,10 @@ import { COMMON_TAGS, tagEmoji } from '../../lib/recipes';
 import Sheet from '../ui/Sheet';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from './Recipes.module.css';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Input } from '../ui/Field';
+import { CloseButton } from '../ui/CloseButton';
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -52,7 +53,7 @@ export default function TagPicker({
 		>
 			<header className={sheet.head}>
 				<h2 className={sheet.heading}>Tags</h2>
-				<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+				<CloseButton onClick={onClose} />
 			</header>
 			<p className={s.hint}>
 				Tap to add or take off. They show on the recipe's card, and your recipes can be narrowed by them.

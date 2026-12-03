@@ -4,7 +4,7 @@ import { ago } from '../../lib/dates';
 import { APPS, appInfo, comingText, type AppInfo } from '../../lib/calendarApps';
 import type { Member } from '../../lib/types';
 import type { CalendarApp } from '../../../../shared/calendarApps.ts';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Field, Input, Select } from '../ui/Field';
 import { List, ListRow } from '../ui/ListRow';
 import ConfirmDialog from '../ui/ConfirmDialog';
@@ -13,6 +13,7 @@ import SeePlans from './SeePlans';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from '../account/styles/Account.module.css';
 import panel from './styles/Settings.module.css';
+import { CloseButton } from '../ui/CloseButton';
 
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -180,7 +181,7 @@ function AddApp({ members, onClose }: { members: Member[]; onClose: () => void }
 		<Sheet label={title} onClose={onClose} onSubmit={submit} keepOpen={busy}>
 			<header className={sheet.head}>
 				<h2 className={sheet.heading}>{title}</h2>
-				<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+				<CloseButton onClick={onClose} />
 			</header>
 			{!app ? (
 				<List divided>
@@ -290,7 +291,7 @@ function EditApp({ app, onClose }: { app: CalendarApp; onClose: () => void }) {
 			<Sheet label={`Edit ${app.name}`} onClose={onClose} onSubmit={submit} keepOpen={busy}>
 				<header className={sheet.head}>
 					<h2 className={sheet.heading}>{app.name}</h2>
-					<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+					<CloseButton onClick={onClose} />
 				</header>
 				<Field label="Name">
 					<Input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />

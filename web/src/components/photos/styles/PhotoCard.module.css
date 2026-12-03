@@ -167,6 +167,10 @@
 	background: rgb(0 0 0 / 0.35); /* own: over a photo or the dark viewer */
 	backdrop-filter: blur(4px);
 }
+.bigClose svg {
+	width: 1.35rem;
+	height: 1.35rem;
+}
 
 /* Phones: a full-width strip in the list. */
 @media (max-width: 959.98px) {

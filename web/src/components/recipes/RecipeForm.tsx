@@ -3,8 +3,9 @@ import { ingredientsText, parseIngredients } from '../../lib/recipes';
 import type { Meal, RecipeFields } from '../../lib/types';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from './Recipes.module.css';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Field, Fieldset, Input, Select, TextArea } from '../ui/Field';
+import { CloseButton } from '../ui/CloseButton';
 
 const MEALS: Meal[] = ['dinner', 'breakfast', 'lunch', 'side', 'dessert', 'snack'];
 
@@ -82,7 +83,7 @@ export default function RecipeForm({
 		>
 			<header className={sheet.head}>
 				<h2 className={sheet.heading}>{title}</h2>
-				<IconButton label="Close" icon="×" className={sheet.close} onClick={onCancel} />
+				<CloseButton onClick={onCancel} />
 			</header>
 			{above}
 			<Field label="Name">

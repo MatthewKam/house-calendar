@@ -10,7 +10,8 @@ import { StarIcon } from '../ui/icons';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from './styles/Potty.module.css';
 import Sheet from '../ui/Sheet';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
+import { CloseButton } from '../ui/CloseButton';
 
 type Kind = PottyKind | null;
 
@@ -298,7 +299,7 @@ export default function PottyCard({ kid, chart, canEdit, askFirst, compact, atta
 							<Sheet label="Pee or poop?" onClose={() => setChoosing(false)} className={s.chooser}>
 								<div className={sheet.head}>
 									<h2 className={s.chooseHeading}>Pee or poop?</h2>
-									<IconButton label="Close" icon="×" className={sheet.close} onClick={() => setChoosing(false)} />
+									<CloseButton onClick={() => setChoosing(false)} />
 								</div>
 								{/* Each one toggles; both on is both. */}
 								<div className={s.choices}>

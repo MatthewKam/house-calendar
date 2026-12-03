@@ -16,7 +16,9 @@ import { feel, tapArea } from '../../lib/haptics';
 import { Segmented } from '../ui/Segmented';
 import s from './styles/Photos.module.css';
 import Sheet from '../ui/Sheet';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
+import { CloseButton } from '../ui/CloseButton';
+import { CloseIcon } from '../ui/icons';
 
 interface Props {
 	/** Starts the screen saver now (to see how it looks). */
@@ -432,7 +434,7 @@ export default function PhotosPage({ onPreview, incoming, onTaken, plusInBar }: 
 							{index + 1} of {shown.length}
 						</span>
 						<button className={s.viewerClose} onClick={() => setViewing(null)} aria-label="Close">
-							×
+							<CloseIcon />
 						</button>
 					</div>
 					<div className={s.stage}>
@@ -506,7 +508,7 @@ export default function PhotosPage({ onPreview, incoming, onTaken, plusInBar }: 
 					<Sheet label="Screen saver settings" onClose={() => setSettingsOpen(false)}>
 						<header className={sheet.head}>
 							<h2 className={sheet.heading}>Screen saver settings</h2>
-							<IconButton label="Close" icon="×" className={sheet.close} onClick={() => setSettingsOpen(false)} />
+							<CloseButton onClick={() => setSettingsOpen(false)} />
 						</header>
 						<ScreenSaverSettings
 							bare
@@ -553,7 +555,7 @@ export default function PhotosPage({ onPreview, incoming, onTaken, plusInBar }: 
 					<Sheet label="Upload photos" onClose={() => setUploadOpen(false)}>
 						<header className={sheet.head}>
 							<h2 className={sheet.heading}>Upload photos and videos</h2>
-							<IconButton label="Close" icon="×" className={sheet.close} onClick={() => setUploadOpen(false)} />
+							<CloseButton onClick={() => setUploadOpen(false)} />
 						</header>
 						<div className={`${s.dropZone} ${dragging ? s.dropHot : ''}`}>
 							<span className={s.dropIcon} aria-hidden="true">

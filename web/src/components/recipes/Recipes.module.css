@@ -446,6 +446,12 @@
 	background: rgb(255 255 255 / 0.15); /* own: on the dark backdrop */
 	color: #fff; /* own: on the dark backdrop */
 	font-size: var(--text-xl);
+	display: inline-grid;
+	place-items: center;
+}
+.viewerButton svg {
+	width: 1.35rem;
+	height: 1.35rem;
 }
 .viewerButton:disabled {
 	opacity: 0.35;

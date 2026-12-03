@@ -26,8 +26,9 @@ import sheet from '../ui/styles/Sheet.module.css';
 import s from './Capture.module.css';
 import { isKid, firstName } from '../../lib/people';
 import Sheet from '../ui/Sheet';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Input, TextArea } from '../ui/Field';
+import { CloseButton } from '../ui/CloseButton';
 
 /** A card being checked: the proposal, in the shape the fields edit. */
 interface Card {
@@ -479,7 +480,7 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 			<Sheet label={photo ? 'Add a flyer' : 'Say it'} onClose={onClose} className={s.capture}>
 				<header className={sheet.head}>
 					<h2 className={sheet.heading}>{cards ? 'Add these?' : photo ? 'Add a flyer' : 'Say it'}</h2>
-					<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+					<CloseButton onClick={onClose} />
 				</header>
 
 				{!cards && !photo && (

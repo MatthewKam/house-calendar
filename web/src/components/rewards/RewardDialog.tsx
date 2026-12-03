@@ -9,9 +9,10 @@ import sheet from '../ui/styles/Sheet.module.css';
 import r from './Rewards.module.css';
 import DateInput from '../ui/DateInput';
 import Sheet from '../ui/Sheet';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Field, Fieldset, Input } from '../ui/Field';
+import { CloseButton } from '../ui/CloseButton';
 
 interface Props {
 	/** Who a new jar starts out for (e.g. the kid whose section it was added from). */
@@ -75,7 +76,7 @@ export default function RewardDialog({ member, reward, today, onClose }: Props) 
 			<Sheet label={reward ? 'Change jar' : 'Add a reward'} onClose={onClose} onSubmit={submit}>
 				<header className={sheet.head}>
 					<h2 className={sheet.heading}>{reward ? 'Change jar' : 'Add a reward'}</h2>
-					<IconButton label="Close" icon="×" className={sheet.close} onClick={onClose} />
+					<CloseButton onClick={onClose} />
 				</header>
 				<Field label="What they earn">
 					<Input
