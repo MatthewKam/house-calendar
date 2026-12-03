@@ -87,7 +87,11 @@ button.close[aria-label] {
 	color: var(--muted);
 	margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) 0 0;
 }
-/* Its X (CloseButton): drawn, so it's the same size and centered whatever the font. */
+/* Its X (CloseButton): drawn, so it's the same size and centered whatever the font. Its wrapper a box, not a
+   line of text: inline, it sat the X on Aleo's baseline, 2px above the middle. */
+button.close[aria-label] > span {
+	display: flex;
+}
 button.close[aria-label] svg {
 	width: 1.35rem;
 	height: 1.35rem;
