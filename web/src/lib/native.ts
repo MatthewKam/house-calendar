@@ -10,6 +10,7 @@ import type {
 	RegistrationResponseJSON,
 } from '@simplewebauthn/browser';
 import { failed, synced, syncing } from './remindersStatus';
+import { ZONE_HEADER } from '../../../shared/limits.ts';
 
 // The phone app (Capacitor): the same pages, shipped inside the app, calling sprig-family.com. It's
 // another origin, so instead of the cookie it keeps its session token in the iPhone's Keychain and sends
@@ -58,8 +59,12 @@ export function forgetSession() {
 	void PhoneReminders.stop().catch(() => {});
 }
 
-/** The headers that say who's calling: the token in the app, nothing on the web (the cookie does it). */
-export const authHeaders = (): Record<string, string> => (session ? { authorization: `Bearer ${session.token}` } : {});
+/** The headers that say who's calling (the token in the app; on the web the cookie does it) and its time zone. */
+export const authHeaders = (): Record<string, string> => ({
+	...(session ? { authorization: `Bearer ${session.token}` } : {}),
+	// Where it is, so a daily limit is the family's own day (server/localDay.ts).
+	[ZONE_HEADER]: Intl.DateTimeFormat().resolvedOptions().timeZone,
+});
 
 /** A picture's, video's or sound's address from the server, as the app can open it. */
 export function mediaUrl(url: string): string;

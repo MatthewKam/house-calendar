@@ -18,6 +18,12 @@
 	color: var(--on-accent);
 	box-shadow: 0 0.5rem 1.2rem color-mix(in srgb, var(--accent) 30%, transparent);
 }
+/* Off once the month's Say it is used (LimitNote above it says why), like any disabled button. */
+.mic:disabled {
+	opacity: 0.4;
+	cursor: default;
+	box-shadow: none;
+}
 .mic svg {
 	width: 2.8rem;
 	height: 2.8rem;

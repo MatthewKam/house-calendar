@@ -33,6 +33,7 @@ import { purchaseRoutes } from './hosted/purchases.ts';
 import { adminRoutes } from './hosted/admin.ts';
 import { crashLog, watchServerErrors } from './crashes.ts';
 import { watchTiming } from './health.ts';
+import { ZONE_HEADER } from '../shared/limits.ts';
 
 /**
  * A Cooking together link's calls: /api/cook/<household>/<secret>, and its /me, /live, /share and photos
@@ -190,7 +191,7 @@ export function buildServer(accounts: AccountsDB, households: HouseholdRegistry,
 			if (req.method === 'OPTIONS') {
 				res.writeHead(204, {
 					'access-control-allow-methods': 'GET, HEAD, POST, PUT, PATCH, DELETE',
-					'access-control-allow-headers': 'authorization, content-type',
+					'access-control-allow-headers': `authorization, content-type, ${ZONE_HEADER}`,
 					'access-control-max-age': '86400',
 				});
 				return res.end();

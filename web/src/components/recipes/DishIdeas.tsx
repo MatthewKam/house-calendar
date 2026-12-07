@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import SeePlans from '../settings/SeePlans';
+import LimitNote from '../settings/LimitNote';
 import { api, needsPremium, problemText } from '../../lib/api';
 import { useStop } from '../../lib/useStop';
 import { NEEDS_INTERNET, useOnline } from '../../lib/useOnline';
-import { useWeather } from '../../lib/queries';
+import { useSmartLimit, useWeather } from '../../lib/queries';
 import { minutesText } from '../../lib/recipes';
 import type { DishIdea, SurprisePick, Weather } from '../../lib/types';
 import { useTempUnit, weatherIn } from '../../lib/units';
@@ -68,6 +69,9 @@ export default function DishIdeas({
 	const [picked, setPicked] = useState<string[]>([]);
 	const [busy, setBusy] = useState<'ideas' | 'surprise' | null>(null);
 	const online = useOnline();
+	// The month's dish ideas, said before asking; once used, nothing is asked.
+	const smart = useSmartLimit();
+	const usedUp = smart?.state === 'used';
 	const [problem, setProblem] = useState<{ text: string; retry: () => void; limit: boolean } | null>(null);
 	const choices = [...new Set([...kinds, ...MORE_KINDS, ...(firstKind ? [firstKind] : [])])].sort();
 	const weather = useWeather().data;
@@ -196,13 +200,13 @@ export default function DishIdeas({
 					maxLength={200}
 					onChange={(e) => setAsk(e.target.value)}
 				/>
-				<Button variant="primary" type="submit" disabled={busy !== null || !online}>
+				<Button variant="primary" type="submit" disabled={busy !== null || !online || usedUp}>
 					{ideas.length ? 'New ideas' : 'Show ideas'}
 				</Button>
 			</form>
 			{/* Or just one, for the weather. */}
 			<div className={s.surpriseRow}>
-				<Button icon="🎲" disabled={busy !== null || !online} onClick={() => void surprise()}>
+				<Button icon="🎲" disabled={busy !== null || !online || usedUp} onClick={() => void surprise()}>
 					{pick ? 'Again' : 'Surprise me'}
 				</Button>
 				<span className={s.hint}>
@@ -212,6 +216,7 @@ export default function DishIdeas({
 				</span>
 			</div>
 
+			{online && !problem && <LimitNote limit={smart} />}
 			{!online ? (
 				<Problem message={`Ideas: ${NEEDS_INTERNET}`} />
 			) : (
@@ -293,7 +298,9 @@ export default function DishIdeas({
 				<div className={sheet.actions}>
 					<p className={s.hint}>Found one you like? Add it with ＋ Recipe (its link or a screenshot).</p>
 					<span className={sheet.spacer} />
-					<Button onClick={() => void think(false)}>More ideas</Button>
+					<Button disabled={usedUp} onClick={() => void think(false)}>
+						More ideas
+					</Button>
 				</div>
 			)}
 		</Sheet>

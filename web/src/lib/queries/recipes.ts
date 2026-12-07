@@ -90,6 +90,8 @@ export function useRecipeActions() {
 		addImages: useMutation({
 			mutationFn: ({ id, images, step }: { id: string; images: RecipeImage[]; step: number | null }) =>
 				api.addRecipeImages(id, images, step),
+			// Its problems are said on the recipe (RecipeView).
+			meta: { inline: true },
 			onSuccess: (r: Recipe) => book((list) => list.map((x) => (x.id === r.id ? r : x))),
 			onSettled: refresh,
 		}),

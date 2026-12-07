@@ -8,6 +8,7 @@ import { buildApp } from './app.ts';
 import { household } from './testing.ts';
 import { usedText } from '../shared/uploads.ts';
 import type { Disk } from './uploadLimits.ts';
+import { midnightIn } from './localDay.ts';
 
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(996)]);
 const PICTURE = { mediaType: 'image/jpeg', data: JPEG.toString('base64') };
@@ -158,7 +159,7 @@ describe('videos', () => {
 });
 
 describe('a day', () => {
-	it('takes so many pictures and videos, deleted ones too, and starts afresh a day later', async () => {
+	it('takes so many pictures and videos, deleted ones too, and starts afresh at midnight', async () => {
 		const u = uploader({ uploadLimits: { perDay: { picture: 3, video: 1 } } });
 		const p = (await u.photo()).body;
 		const recipe = (await u.recipe(1)).body;
@@ -168,7 +169,7 @@ describe('a day', () => {
 		await u.call('DELETE', `/api/photos/${p.id}`);
 		for (const res of [await u.photo(), await u.photo('&flyer=true'), await u.recipe(1), await u.addTo(recipe.id, 1)]) {
 			expect(res.status).toBe(429);
-			expect(res.body.error).toMatch(/pictures for one day \(3 at most\)/);
+			expect(res.body.error).toMatch(/photos for one day/);
 		}
 		// Videos have a count of their own, and a recipe without pictures isn't one.
 		expect((await u.video()).status).toBe(201);
@@ -185,7 +186,10 @@ describe('a day', () => {
 				payload: JPEG,
 			});
 		expect((await send()).statusCode).toBe(429);
-		u.db.prepare('UPDATE uploads SET at = ?').run(new Date(Date.now() - 86_400_001).toISOString());
+		// Yesterday's (no time zone sent: UTC's day) don't count; those two days old are forgotten.
+		u.db.prepare('UPDATE uploads SET at = ?').run(new Date(Date.parse(midnightIn('UTC')) - 1).toISOString());
+		expect((await send()).statusCode).toBe(201);
+		u.db.prepare('UPDATE uploads SET at = ?').run(new Date(Date.now() - 2 * 86_400_000 - 1).toISOString());
 		expect((await send()).statusCode).toBe(201);
 		expect(u.db.prepare('SELECT COUNT(*) AS n FROM uploads').get()).toEqual({ n: 1 });
 	});

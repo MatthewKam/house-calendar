@@ -69,6 +69,10 @@
 }
 
 /* Uploads in flight. */
+/* Photo space nearly or wholly full (LimitNote), in the page's column. */
+.spaceNote {
+	composes: pageColumn from global;
+}
 .uploads {
 	composes: pageColumn from global;
 	list-style: none;

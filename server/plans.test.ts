@@ -60,7 +60,7 @@ describe("a plan's AI", () => {
 		const res = await call('POST', url, body);
 		expect(res.status).toBe(402);
 		expect(res.body).toMatchObject({ premium: true });
-		expect(res.body.error).toMatch(/5 AI requests/);
+		expect(res.body.error).toMatch(/this month's limit for Say it, flyers, recipes and dish ideas/);
 		expect(asked()).toBe(0);
 	});
 

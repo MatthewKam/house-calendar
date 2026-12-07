@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NEEDS_INTERNET, useOnline } from '../../lib/useOnline';
+import { useSmartLimit } from '../../lib/queries';
+import LimitNote from '../settings/LimitNote';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from './Capture.module.css';
 import Sheet from '../ui/Sheet';
@@ -23,6 +25,8 @@ interface Props {
  */
 export default function SnapSheet({ photos, onPhotos, onFlyer, onRecipe, onClose }: Props) {
 	const online = useOnline();
+	// The month's flyers and recipes, said before picking (a recipe can still be typed in from the photo).
+	const smart = useSmartLimit();
 	const another = useRef<HTMLInputElement>(null);
 	const retake = useRef<HTMLInputElement>(null);
 	const [previews, setPreviews] = useState<string[]>([]);
@@ -51,10 +55,11 @@ export default function SnapSheet({ photos, onPhotos, onFlyer, onRecipe, onClose
 				))}
 			</div>
 			{!online && <p className={s.error}>{NEEDS_INTERNET}</p>}
+			{online && <LimitNote limit={smart} />}
 			{online && (
 				<div className={s.choices}>
 					{photos.length === 1 && (
-						<Button block icon="📅" onClick={onFlyer}>
+						<Button block icon="📅" disabled={smart?.state === 'used'} onClick={onFlyer}>
 							<span className={s.choice}>
 								Add a flyer
 								<small>Events, to-dos and lists</small>
