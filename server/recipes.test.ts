@@ -33,22 +33,34 @@ const PICTURE = { mediaType: 'image/jpeg' as const, data: Buffer.from('a jpeg').
 let dir: string;
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-function setup() {
+/** A recipe page with recipe data too thin for code (no steps): Claude reads it. */
+const THIN_PAGE = `<html><head><meta property="og:image" content="/dish.jpg">
+		<script type="application/ld+json">{"@graph":[{"@type":"WebPage"},{"@type":"Recipe","name":"Bulgogi","recipeIngredient":["1/4 cup soy sauce"]}]}</script>
+		</head><body><p>My life story…</p></body></html>`;
+
+/** A recipe page with whole recipe data, as most recipe sites have: code reads it. */
+const FULL_PAGE = `<html><head>
+		<script type="application/ld+json">{"@context":"https://schema.org","@type":"Recipe","name":"Beef Bulgogi",
+		"image":["https://food.example/dish.jpg"],"recipeYield":["4","4 servings"],"prepTime":"PT15M","totalTime":"PT25M",
+		"recipeIngredient":["1/3 cup soy sauce","1 &frac12; lb ribeye, thinly sliced"],
+		"recipeInstructions":[{"@type":"HowToStep","text":"Marinate the beef overnight."},{"@type":"HowToStep","text":"Cook in a hot pan."}],
+		"recipeCuisine":"Korean"}</script></head><body><p>My life story…</p></body></html>`;
+
+function setup(page = THIN_PAGE, readRecipe = true) {
 	dir = mkdtempSync(join(tmpdir(), 'recipes-'));
 	const seen: RecipeInput[] = [];
 	const fetched: string[] = [];
-	const page = `<html><head><meta property="og:image" content="/dish.jpg">
-		<script type="application/ld+json">{"@graph":[{"@type":"WebPage"},{"@type":"Recipe","name":"Bulgogi","recipeIngredient":["1/4 cup soy sauce"]}]}</script>
-		</head><body><p>My life story…</p></body></html>`;
 	const h = household([], {
 		photosDir: dir,
-		readRecipe: async (input) => {
-			seen.push(input);
-			return {
-				recipe: BULGOGI,
-				cover: 'images' in input ? { image: 0, x: 0.1, y: 0.2, width: 0.5, height: 0.4 } : null,
-			};
-		},
+		readRecipe: readRecipe
+			? async (input) => {
+					seen.push(input);
+					return {
+						recipe: BULGOGI,
+						cover: 'images' in input ? { image: 0, x: 0.1, y: 0.2, width: 0.5, height: 0.4 } : null,
+					};
+				}
+			: undefined,
 		recipeFetch: (async (url: URL | string) => {
 			fetched.push(String(url));
 			return String(url).endsWith('/dish.jpg')
@@ -100,6 +112,50 @@ describe('recipes', () => {
 		expect((await call('DELETE', `/api/recipes/${saved.body.id}`)).status).toBe(204);
 		expect(existsSync(join(dir, 'recipes', `${picture.id}.jpg`))).toBe(false);
 		expect((await call('GET', '/api/recipes')).body).toEqual([]);
+	});
+
+	it('reads a link with whole recipe data by code: nothing asked, its photo kept, and free without a key', async () => {
+		const { call, seen, fetched } = setup(FULL_PAGE);
+		const draft = await call('POST', '/api/recipes/read', { url: 'https://food.example/bulgogi' });
+		expect(draft.status).toBe(200);
+		expect(seen).toEqual([]);
+		expect(draft.body.recipe).toMatchObject({
+			title: 'Beef Bulgogi',
+			servings: 4,
+			totalMinutes: 25,
+			activeMinutes: 15,
+			ingredients: [
+				{ group: null, amount: 1 / 3, unit: 'cup', item: 'soy sauce' },
+				{ group: null, amount: 1.5, unit: 'lb', item: 'ribeye, thinly sliced' },
+			],
+			steps: ['Marinate the beef overnight.', 'Cook in a hot pan.'],
+			prepAhead: [{ what: 'Marinate the beef overnight.', hoursBefore: 12 }],
+			proteins: ['beef'],
+			types: ['Korean'],
+			sourceUrl: 'https://food.example/bulgogi',
+		});
+		expect(fetched).toContain('https://food.example/dish.jpg');
+		expect(draft.body.image).toEqual({ mediaType: 'image/jpeg', data: Buffer.from('dish').toString('base64') });
+
+		// The app's own way in (POST /api/recipes/link): the same, and without Claude at all.
+		const keyless = setup(FULL_PAGE, false);
+		const link = await keyless.call('POST', '/api/recipes/link', { url: 'https://food.example/bulgogi' });
+		expect(link.body.draft.recipe.title).toBe('Beef Bulgogi');
+		expect(link.body.draft.image).not.toBeNull();
+	});
+
+	it('says when a link has no recipe data to read for free, and never opens a home address', async () => {
+		const { call, seen } = setup(THIN_PAGE);
+		expect((await call('POST', '/api/recipes/link', { url: 'https://food.example/bulgogi' })).body).toEqual({
+			draft: null,
+		});
+		expect(seen).toEqual([]);
+		const home = await call('POST', '/api/recipes/link', { url: 'http://router.home/admin' });
+		expect(home.status).toBe(502);
+		expect((await call('POST', '/api/recipes/link', { url: 'not a link' })).status).toBe(400);
+		// It opens other sites: 20 a minute.
+		for (let i = 0; i < 18; i++) await call('POST', '/api/recipes/link', { url: 'https://food.example/bulgogi' });
+		expect((await call('POST', '/api/recipes/link', { url: 'https://food.example/bulgogi' })).status).toBe(429);
 	});
 
 	it("reads a link from the page's recipe data, keeping its photo, and never a home address", async () => {

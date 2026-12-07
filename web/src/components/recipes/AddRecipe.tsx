@@ -4,6 +4,7 @@ import { api, needsPremium, problemText, type RecipeImage } from '../../lib/api'
 import { useRecipeActions, useRecipeReading, useRecipes, useSmartLimit, useSpaceLimit } from '../../lib/queries';
 import LimitNote from '../settings/LimitNote';
 import { fromBase64, pasted, toJpeg } from '../../lib/recipes';
+import { parseRecipeText } from '../../../../shared/recipeParse.ts';
 import { fromLink } from '../../lib/sameLink';
 import { alreadyRead, keepRead } from '../../lib/readOnce';
 import { useStop } from '../../lib/useStop';
@@ -80,6 +81,8 @@ export default function AddRecipe({
 	// The link pasted is one that's in the book already: this recipe.
 	const [have, setHave] = useState<Recipe | null>(null);
 	const [problem, setProblem] = useState<string | null>(null);
+	// Pasted words code couldn't find a recipe in: reading them another way (a month's read) is offered.
+	const [notFound, setNotFound] = useState(false);
 	// It's a Free plan's limit: See plans goes with it.
 	const [limit, setLimit] = useState(false);
 	// The month's recipe reads, said before starting: once used, pictures are kept to type it in, and pasting waits.
@@ -95,6 +98,8 @@ export default function AddRecipe({
 		};
 	}, [unfinished, step, paste]);
 	const tooLong = paste.trim().length > MAX_PASTE;
+	// Pasted words are read here, by code (offline too); a link needs the internet.
+	const isLink = 'url' in pasted(paste);
 	const pick = useRef<HTMLInputElement>(null);
 
 	/** Pictures (shrunk to JPEG first, so they're quick to send) into a draft. */
@@ -134,9 +139,20 @@ export default function AddRecipe({
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [dropped, reading, readingQuery.isFetching]);
 
-	/** What's pasted into a draft. It stays in the box if it can't be read, so it needn't be copied again. */
-	async function readPaste(again = false) {
+	/**
+	 * What's pasted into a draft. It stays in the box if it can't be read, so it needn't be copied again. Words
+	 * are read by code here; `ask` reads them another way (one of the month's reads), only when tapped.
+	 */
+	async function readPaste(again = false, ask = false) {
 		const from = pasted(paste);
+		if ('text' in from && !ask) {
+			const found = parseRecipeText(from.text);
+			setProblem(null);
+			setNotFound(!found);
+			if (found) setStep({ kind: 'check', recipe: found, pictures: [], cover: null });
+			return;
+		}
+		setNotFound(false);
 		// In the book already: said first, as reading it again costs.
 		const mine = 'url' in from && !again ? fromLink(recipes, from.url) : undefined;
 		setHave(mine ?? null);
@@ -145,7 +161,14 @@ export default function AddRecipe({
 		setProblem(null);
 		setStep({ kind: 'reading' });
 		try {
-			const draft = await api.readRecipe(from, signal);
+			// A link's recipe data is read free; only a page without it (or pasted words) uses one of the month's reads.
+			const free = 'url' in from ? (await api.readLink(from.url, signal)).draft : null;
+			if (!free && 'url' in from && (usedUp || reading?.on === false)) {
+				setLimit(usedUp && !!smart?.premium);
+				setProblem(`Sprig can't read that page for free. ${usedUp ? smart!.text : 'You can type it in instead.'}`);
+				return setStep({ kind: 'source' });
+			}
+			const draft = free ?? (await api.readRecipe(from, signal));
 			// The page's own photo of the dish, as a JPEG like the rest.
 			const cover = draft.image ? await toJpeg(fromBase64(draft.image)).catch(() => null) : null;
 			setStep({ kind: 'check', recipe: draft.recipe, pictures: [], cover });
@@ -226,7 +249,9 @@ export default function AddRecipe({
 					{!problem && <LimitNote limit={smart} />}
 					<LimitNote limit={space} />
 					{!online && reading?.on !== false && (
-						<Problem message={`Reading pictures, links and text: ${NEEDS_INTERNET} You can still type it in.`} />
+						<Problem
+							message={`Reading pictures and links: ${NEEDS_INTERNET} You can still paste a recipe's words or type it in.`}
+						/>
 					)}
 					<button
 						type="button"
@@ -254,54 +279,67 @@ export default function AddRecipe({
 							if (files.length) void readPictures(files);
 						}}
 					/>
-					{reading?.on && (
-						<form
-							className={s.pasteForm}
-							onSubmit={(e) => {
-								e.preventDefault();
-								if (paste.trim()) void readPaste();
-							}}
+					<form
+						className={s.pasteForm}
+						onSubmit={(e) => {
+							e.preventDefault();
+							if (paste.trim()) void readPaste();
+						}}
+					>
+						<Field
+							label="Or paste a recipe or a link"
+							hint="Copy a whole recipe from your notes, one at a time. Photos can be added once it's saved."
 						>
-							<Field
-								label="Or paste a recipe or a link"
-								hint="Copy a whole recipe from your notes, one at a time. Photos can be added once it's saved."
-							>
-								{/* No maxLength: it would cut a long paste short without saying. */}
-								<TextArea
-									rows={5}
-									value={paste}
-									onChange={(e) => {
-										setPaste(e.target.value);
-										setHave(null);
-									}}
-								/>
-							</Field>
-							{tooLong && <Problem message="That's too long to read at once. Paste one recipe at a time." />}
-							{have ? (
-								<div role="status">
-									<p className={s.hint}>You already have this: {have.title}.</p>
-									<div className={sheet.actions}>
-										<Button disabled={!online || usedUp} onClick={() => void readPaste(true)}>
-											Read it again
+							{/* No maxLength: it would cut a long paste short without saying. */}
+							<TextArea
+								rows={5}
+								value={paste}
+								onChange={(e) => {
+									setPaste(e.target.value);
+									setHave(null);
+									setNotFound(false);
+								}}
+							/>
+						</Field>
+						{tooLong && <Problem message="That's too long to read at once. Paste one recipe at a time." />}
+						{notFound && (
+							<div role="status" className={s.notFound}>
+								<p>Sprig couldn't find the ingredients and steps in that.</p>
+								<p className={s.hint}>Put “Ingredients” and “Steps” above each part and read it again.</p>
+								{reading?.on && (
+									<>
+										<p className={s.hint}>Or read it another way: this uses one of the month's recipe reads.</p>
+										<Button disabled={!online || usedUp} onClick={() => void readPaste(false, true)}>
+											Read it another way
 										</Button>
-										<Button
-											variant="primary"
-											onClick={() => {
-												onClose();
-												onAdded(have);
-											}}
-										>
-											{haveLabel}
-										</Button>
-									</div>
+									</>
+								)}
+							</div>
+						)}
+						{have ? (
+							<div role="status">
+								<p className={s.hint}>You already have this: {have.title}.</p>
+								<div className={sheet.actions}>
+									<Button disabled={!online} onClick={() => void readPaste(true)}>
+										Read it again
+									</Button>
+									<Button
+										variant="primary"
+										onClick={() => {
+											onClose();
+											onAdded(have);
+										}}
+									>
+										{haveLabel}
+									</Button>
 								</div>
-							) : (
-								<Button variant="primary" type="submit" disabled={!paste.trim() || tooLong || !online || usedUp}>
-									Read
-								</Button>
-							)}
-						</form>
-					)}
+							</div>
+						) : (
+							<Button variant="primary" type="submit" disabled={!paste.trim() || tooLong || (isLink && !online)}>
+								Read
+							</Button>
+						)}
+					</form>
 					<Button
 						variant="link"
 						size="sm"
@@ -313,8 +351,8 @@ export default function AddRecipe({
 					</Button>
 					{reading && !reading.on && (
 						<p className={s.hint}>
-							Reading pictures, links and text needs Claude on the server (ANTHROPIC_API_KEY); for now pictures are kept
-							as they are.
+							Reading pictures, and pages and words code can't read, needs Claude on the server (ANTHROPIC_API_KEY); for
+							now pictures are kept as they are.
 						</p>
 					)}
 				</div>

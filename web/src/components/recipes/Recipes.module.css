@@ -593,6 +593,20 @@
 .pasteForm button {
 	align-self: flex-end;
 }
+/* Pasted words code couldn't read: said calmly, with reading it another way offered. */
+.notFound {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	padding: var(--space-3) var(--space-4);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
+	background: var(--info-bg);
+	font-size: var(--text-sm);
+}
+.notFound p {
+	margin: 0;
+}
 
 /* A recipe's pictures being dragged over the page. */
 .drop {
