@@ -480,6 +480,9 @@ export const api = {
 		},
 		signal?: AbortSignal,
 	) => call<{ pick: SurprisePick }>('POST', '/api/recipes/surprise', ask, { long: true, signal }),
+	/** A link read by code from its recipe data (free); draft null: the page has none, so it needs readRecipe. */
+	readLink: (url: string, signal?: AbortSignal) =>
+		call<{ draft: RecipeDraft | null }>('POST', '/api/recipes/link', { url }, { long: true, signal }),
 	readRecipe: (from: { images: RecipeImage[] } | { url: string } | { text: string }, signal?: AbortSignal) =>
 		call<RecipeDraft>('POST', '/api/recipes/read', from, { long: true, signal }),
 	addRecipe: (recipe: RecipeFields, images: RecipeImage[], cover: number | null) =>

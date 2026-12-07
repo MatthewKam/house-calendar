@@ -73,6 +73,9 @@ export const ReadRecipe = z.union([
 	z.strictObject({ text: z.string().max(MAX_RECIPE_TEXT).regex(/\S/) }),
 ]);
 
+/** A link to read by code (POST /api/recipes/link). */
+export const ReadLink = z.strictObject({ url: z.url().max(2000) });
+
 /** A new recipe (POST /api/recipes): its fields, its pictures, and which one is the cover (index). */
 export const NewRecipe = z.strictObject({
 	recipe: RecipeFields,

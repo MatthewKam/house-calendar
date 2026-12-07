@@ -176,6 +176,8 @@ export function parseIngredient(raw: string, group: string | null = null): Ingre
 	}
 	const unit = amount !== null ? unitOf(rest) : null;
 	if (unit) rest = rest.slice(unit[1]).trim();
+	// The same in another measure ("30 g / 2 tbsp butter"): the first is enough.
+	if (unit) rest = rest.replace(new RegExp(`^/\\s*${ONE}\\s*(?:[A-Za-z]+\\.?)?\\s+`), '');
 	rest = rest
 		.replace(/^of\s+/i, '')
 		.replace(/^[,.]\s*/, '')
@@ -577,5 +579,132 @@ export function parseRecipeText(text: string): RecipeFields | null {
 		prepAhead: prepAheadOf([...trimmed, ...notes]),
 		...tagsOf(fields),
 		sourceUrl: null,
+	};
+}
+
+// ---- A page's recipe data -------------------------------------------------------
+
+const ENTITIES: Record<string, string> = {
+	amp: '&',
+	lt: '<',
+	gt: '>',
+	quot: '"',
+	apos: "'",
+	nbsp: ' ',
+	frac12: '½',
+	frac14: '¼',
+	frac34: '¾',
+	frac13: '⅓',
+	frac23: '⅔',
+	frac18: '⅛',
+	deg: '°',
+	ndash: '–',
+	mdash: '—',
+	rsquo: '’',
+	lsquo: '‘',
+	rdquo: '”',
+	ldquo: '“',
+	hellip: '…',
+};
+
+/** Text from a page: its tags dropped, its &amp;s and &#39;s back to letters, its spaces tidied. */
+export function pageWords(v: unknown): string {
+	if (typeof v !== 'string') return '';
+	return v
+		.replace(/<br\s*\/?>/gi, '\n')
+		.replace(/<[^>]+>/g, ' ')
+		.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (all, e: string) => {
+			if (e[0] === '#') {
+				const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+				return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : ' ';
+			}
+			return ENTITIES[e.toLowerCase()] ?? all;
+		})
+		.replace(/[ \t ]+/g, ' ')
+		.replace(/\s*\n\s*/g, '\n')
+		.trim();
+}
+
+/** A recipe plugin's notes on a line, tidied: "((Note 1))" and "(, sliced)" are the page's, not the cook's. */
+const tidyNotes = (line: string) =>
+	line
+		.replace(/\s*\((?:see )?notes?\s*\d*\)/gi, '')
+		.replace(/\(\s*\(/g, '(')
+		.replace(/\)\s*\)/g, ')')
+		.replace(/\(\s*,\s*/g, '(')
+		.replace(/\s*\(\s*\)/g, '')
+		.trim();
+
+/** The steps in a page's recipeInstructions: words, a list, HowToStep {text} or HowToSection {itemListElement}. */
+function stepsOf(v: unknown): string[] {
+	if (typeof v === 'string')
+		return pageWords(v)
+			.split('\n')
+			.map((s) => s.replace(NUMBERED, '').trim())
+			.filter(Boolean);
+	if (Array.isArray(v)) return v.flatMap(stepsOf);
+	if (v && typeof v === 'object') {
+		const o = v as Record<string, unknown>;
+		if (o.itemListElement) return stepsOf(o.itemListElement);
+		return stepsOf(o.text ?? o.name);
+	}
+	return [];
+}
+
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
+
+/** What a page's recipeCategory says the meal is, when it says. */
+const MEAL_CATEGORY: [Meal, RegExp][] = [
+	['breakfast', /breakfast|brunch/i],
+	['dessert', /dessert|baking|sweet/i],
+	['side', /side/i],
+	['snack', /snack|appeti[sz]er/i],
+	['lunch', /lunch/i],
+	['dinner', /dinner|main|entr[eé]e|supper/i],
+];
+
+/**
+ * A recipe from a page's recipe data (schema.org Recipe, which most recipe sites give search engines):
+ * name, recipeYield, times, recipeIngredient, recipeInstructions, recipeCategory and recipeCuisine. Null when
+ * it hasn't both ingredients and steps.
+ */
+export function fromRecipeData(data: Record<string, unknown>, sourceUrl: string | null = null): RecipeFields | null {
+	const ingredients = list(data.recipeIngredient ?? data.ingredients)
+		.map((i) => parseIngredient(tidyNotes(pageWords(i))))
+		.filter((i): i is Ingredient => !!i)
+		.slice(0, 100);
+	const steps = stepsOf(data.recipeInstructions)
+		.map((s) => s.slice(0, 2000))
+		.slice(0, 60);
+	if (!ingredients.length || !steps.length) return null;
+	const title = (pageWords(list(data.name)[0]) || 'Recipe').slice(0, 120);
+	const minutes = (v: unknown) => (typeof v === 'string' ? minutesOf(v) : null);
+	const prep = minutes(data.prepTime);
+	const cook = minutes(data.cookTime);
+	const total = minutes(data.totalTime) ?? (prep || cook ? (prep ?? 0) + (cook ?? 0) : null);
+	const servings = list(data.recipeYield)
+		.map((y) => (typeof y === 'number' ? y : Number(/\d+/.exec(String(y))?.[0])))
+		.find((n) => n >= 1 && n <= 100);
+	const tags = tagsOf({ title, ingredients, steps });
+	const category = list(data.recipeCategory).map(pageWords).join(' ');
+	const meal = MEAL_CATEGORY.find(([, re]) => re.test(category))?.[0] ?? tags.meal;
+	// The page's own cuisine, when it's one we name.
+	const cuisines = list(data.recipeCuisine)
+		.flatMap((c) => pageWords(c).split(/\s*,\s*/))
+		.map((c) => CUISINES.find(([name]) => name.toLowerCase() === c.toLowerCase())?.[0])
+		.filter((c): c is string => !!c && !tags.types.includes(c));
+	return {
+		title,
+		servings: servings ? Math.round(servings) : null,
+		totalMinutes: total !== null && total <= 10000 ? total : null,
+		activeMinutes: prep !== null && prep <= 10000 ? prep : null,
+		ingredients,
+		steps,
+		notes: null,
+		prepAhead: prepAheadOf(steps),
+		...tags,
+		types: [...tags.types, ...cuisines].slice(0, 8),
+		meal,
+		sourceUrl,
 	};
 }

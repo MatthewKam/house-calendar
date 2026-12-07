@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	fromRecipeData,
 	minutesOf,
 	parseIngredient,
 	parseIngredients,
@@ -263,5 +264,72 @@ Roast for 30 minutes, stirring once.`;
 	it('gives up when there are no ingredients or no steps to find', () => {
 		expect(parseRecipeText('Dinner idea: tacos on Tuesday')).toBeNull();
 		expect(parseRecipeText('Ingredients\n1 cup rice\n2 cups water')).toBeNull();
+	});
+});
+
+describe("a page's recipe data", () => {
+	it('reads sections of steps, page codes, the category and the cuisine', () => {
+		const r = fromRecipeData(
+			{
+				'@type': 'Recipe',
+				name: 'Mom&#39;s Pancakes',
+				recipeYield: '12 pancakes',
+				cookTime: 'PT20M',
+				recipeCategory: ['Breakfast'],
+				recipeCuisine: 'American, Comfort food',
+				recipeIngredient: ['1 &frac12; cups flour', '<b>2</b> eggs', '1 cup milk'],
+				recipeInstructions: [
+					{
+						'@type': 'HowToSection',
+						name: 'Batter',
+						itemListElement: [{ '@type': 'HowToStep', text: 'Whisk it all &amp; rest 5 minutes.' }],
+					},
+					{
+						'@type': 'HowToSection',
+						name: 'Cook',
+						itemListElement: [{ '@type': 'HowToStep', text: 'Fry in butter.' }],
+					},
+				],
+			},
+			'https://food.example/pancakes',
+		)!;
+		expect(r).toMatchObject({
+			title: "Mom's Pancakes",
+			servings: 12,
+			totalMinutes: 20,
+			activeMinutes: null,
+			steps: ['Whisk it all & rest 5 minutes.', 'Fry in butter.'],
+			types: ['American'],
+			meal: 'breakfast',
+			sourceUrl: 'https://food.example/pancakes',
+		});
+		expect(r.ingredients.map((i) => [i.amount, i.unit, i.item])).toEqual([
+			[1.5, 'cups', 'flour'],
+			[2, null, 'eggs'],
+			[1, 'cup', 'milk'],
+		]);
+	});
+
+	it("tidies a recipe plugin's notes and second measures", () => {
+		const r = fromRecipeData({
+			recipeIngredient: [
+				'4 chicken drumsticks ((Note 1))',
+				'400 g / 14oz white mushrooms (, sliced)',
+				'30 g / 2 tbsp unsalted butter',
+			],
+			recipeInstructions: 'Cook.',
+		})!;
+		expect(r.ingredients.map((i) => i.item)).toEqual([
+			'chicken drumsticks',
+			'white mushrooms (sliced)',
+			'unsalted butter',
+		]);
+	});
+
+	it('takes steps given as one block of words, and gives up without ingredients or steps', () => {
+		const data = { name: 'Rice', recipeIngredient: ['1 cup rice'], recipeInstructions: '1. Rinse.<br>2. Simmer.' };
+		expect(fromRecipeData(data)!.steps).toEqual(['Rinse.', 'Simmer.']);
+		expect(fromRecipeData({ ...data, recipeInstructions: [] })).toBeNull();
+		expect(fromRecipeData({ name: 'Rice', recipeInstructions: 'Simmer.' })).toBeNull();
 	});
 });

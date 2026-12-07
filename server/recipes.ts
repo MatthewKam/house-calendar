@@ -13,11 +13,13 @@ import type { Billed } from './aiLog.ts';
 import { aiProblem } from './aiProblem.ts';
 import { dnsResolve, fetchPublic, publicFetch, type Resolve } from './publicFetch.ts';
 import { schemaOf } from './schemas.ts';
+import { fromRecipeData } from '../shared/recipeParse.ts';
 import {
 	AddImages,
 	CookNoteText,
 	NewCook,
 	NewRecipe,
+	ReadLink,
 	ReadRecipe,
 	RecipeCover,
 	RecipeFields,
@@ -247,6 +249,50 @@ export function registerRecipes(
 		(db.prepare('SELECT * FROM recipes ORDER BY created_at DESC').all() as Row[]).map(toRecipe),
 	);
 
+	/** A link's page: its recipe read by code when it has recipe data (null without), and the dish's photo. */
+	async function readLink(url: string) {
+		const page = await fetchPublic(url, fetchImpl, 5_000_000, resolve);
+		const html = page.body.toString('utf8');
+		const data = recipeData(html);
+		return {
+			html,
+			data,
+			recipe: data ? fromRecipeData(data, url) : null,
+			/** The page's own photo of the dish, to keep with it. */
+			photo: async (): Promise<RecipeDraft['image']> => {
+				const photo = pagePhoto(data, html, url);
+				if (!photo) return null;
+				const got = await fetchPublic(photo, fetchImpl, 8_000_000, resolve).catch(() => null);
+				const type = got?.type.split(';')[0] ?? '';
+				return got && (type === 'image/jpeg' || type === 'image/png' || type === 'image/webp')
+					? { mediaType: type, data: got.body.toString('base64') }
+					: null;
+			},
+		};
+	}
+
+	// A link read by code, from the recipe data most recipe sites have: free (no Claude, nothing counted), and
+	// without a key too. recipe null: the page has none, so reading it means asking Claude (POST /api/recipes/read).
+	// Free, but it opens other sites: a household's links, at most 20 a minute.
+	let linkTimes: number[] = [];
+	app.post<{ Body: z.infer<typeof ReadLink> }>(
+		'/api/recipes/link',
+		{ schema: { body: schemaOf(ReadLink) } },
+		async (req, reply): Promise<{ draft: RecipeDraft | null } | undefined> => {
+			const now = Date.now();
+			linkTimes = linkTimes.filter((at) => at > now - 60_000);
+			if (linkTimes.length >= 20) return reply.code(429).send({ error: 'One moment: try again in a minute.' });
+			linkTimes.push(now);
+			try {
+				const page = await readLink(req.body.url);
+				return { draft: page.recipe && { recipe: page.recipe, cover: null, image: await page.photo() } };
+			} catch (err) {
+				req.log.warn({ err }, 'recipe link failed');
+				return reply.code(502).send({ error: "Sprig couldn't open that link. Check it and try again." });
+			}
+		},
+	);
+
 	// Pictures, a link or pasted words into a draft to check: nothing is saved.
 	app.post<{ Body: z.infer<typeof ReadRecipe> }>(
 		'/api/recipes/read',
@@ -264,25 +310,13 @@ export function registerRecipes(
 					return { recipe: { ...found.recipe, sourceUrl: null }, cover: null, image: null };
 				}
 				const url = req.body.url;
-				const page = await fetchPublic(url, fetchImpl, 5_000_000, resolve);
-				const html = page.body.toString('utf8');
-				const data = recipeData(html);
-				// The recipe data when the page has it (clean and short), else the page's words.
-				const found = await read(
-					{ page: { url, text: data ? JSON.stringify(data) : pageText(html) } },
-					signal,
-					opts.billed,
-				);
-				// The page's own photo of the dish, to keep with it.
-				let image: RecipeDraft['image'] = null;
-				const photo = pagePhoto(data, html, url);
-				if (photo) {
-					const got = await fetchPublic(photo, fetchImpl, 8_000_000, resolve).catch(() => null);
-					const type = got?.type.split(';')[0] ?? '';
-					if (got && (type === 'image/jpeg' || type === 'image/png' || type === 'image/webp'))
-						image = { mediaType: type, data: got.body.toString('base64') };
-				}
-				return { recipe: { ...found.recipe, sourceUrl: url }, cover: null, image };
+				const page = await readLink(url);
+				// Its recipe data, read by code: nothing asked.
+				if (page.recipe) return { recipe: page.recipe, cover: null, image: await page.photo() };
+				// Read by Claude: the recipe data when there's some (clean and short), else the page's words.
+				const text = page.data ? JSON.stringify(page.data) : pageText(page.html);
+				const found = await read({ page: { url, text } }, signal, opts.billed);
+				return { recipe: { ...found.recipe, sourceUrl: url }, cover: null, image: await page.photo() };
 			} catch (err) {
 				req.log.warn({ err }, 'recipe reading failed');
 				return reply

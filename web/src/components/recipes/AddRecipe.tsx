@@ -95,6 +95,9 @@ export default function AddRecipe({
 		};
 	}, [unfinished, step, paste]);
 	const tooLong = paste.trim().length > MAX_PASTE;
+	// A link is read free when its page has recipe data, so it's tried even when the month's reads are used.
+	const isLink = 'url' in pasted(paste);
+	const cantRead = !isLink && (usedUp || reading?.on === false);
 	const pick = useRef<HTMLInputElement>(null);
 
 	/** Pictures (shrunk to JPEG first, so they're quick to send) into a draft. */
@@ -145,7 +148,14 @@ export default function AddRecipe({
 		setProblem(null);
 		setStep({ kind: 'reading' });
 		try {
-			const draft = await api.readRecipe(from, signal);
+			// A link's recipe data is read free; only a page without it (or pasted words) uses one of the month's reads.
+			const free = 'url' in from ? (await api.readLink(from.url, signal)).draft : null;
+			if (!free && 'url' in from && (usedUp || reading?.on === false)) {
+				setLimit(usedUp && !!smart?.premium);
+				setProblem(`Sprig can't read that page for free. ${usedUp ? smart!.text : 'You can type it in instead.'}`);
+				return setStep({ kind: 'source' });
+			}
+			const draft = free ?? (await api.readRecipe(from, signal));
 			// The page's own photo of the dish, as a JPEG like the rest.
 			const cover = draft.image ? await toJpeg(fromBase64(draft.image)).catch(() => null) : null;
 			setStep({ kind: 'check', recipe: draft.recipe, pictures: [], cover });
@@ -254,7 +264,7 @@ export default function AddRecipe({
 							if (files.length) void readPictures(files);
 						}}
 					/>
-					{reading?.on && (
+					{reading && (
 						<form
 							className={s.pasteForm}
 							onSubmit={(e) => {
@@ -281,7 +291,7 @@ export default function AddRecipe({
 								<div role="status">
 									<p className={s.hint}>You already have this: {have.title}.</p>
 									<div className={sheet.actions}>
-										<Button disabled={!online || usedUp} onClick={() => void readPaste(true)}>
+										<Button disabled={!online} onClick={() => void readPaste(true)}>
 											Read it again
 										</Button>
 										<Button
@@ -296,7 +306,7 @@ export default function AddRecipe({
 									</div>
 								</div>
 							) : (
-								<Button variant="primary" type="submit" disabled={!paste.trim() || tooLong || !online || usedUp}>
+								<Button variant="primary" type="submit" disabled={!paste.trim() || tooLong || !online || cantRead}>
 									Read
 								</Button>
 							)}
