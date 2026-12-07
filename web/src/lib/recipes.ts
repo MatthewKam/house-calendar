@@ -75,48 +75,8 @@ export function ingredientLine(i: Ingredient, scale = 1) {
 	return [i.amount ? amountText(i.amount * scale) : null, i.unit, i.item].filter(Boolean).join(' ');
 }
 
-const UNITS =
-	/^(cups?|c|tbsps?|tablespoons?|tsps?|teaspoons?|g|grams?|kg|ml|l|liters?|oz|ounces?|lbs?|pounds?|cloves?|cans?|pinch(es)?|slices?|sticks?|bunch(es)?|heads?|packages?|pkgs?|stalks?|sprigs?|handfuls?|quarts?|pints?)$/i;
-const UNICODE: Record<string, number> = { '⅛': 1 / 8, '¼': 1 / 4, '⅓': 1 / 3, '½': 1 / 2, '⅔': 2 / 3, '¾': 3 / 4 };
-
-/** "1", "1.5", "1/2", "½", "1 ½", "1½": its value, or null. */
-function parseAmount(words: string[]): [number | null, number] {
-	let total = 0;
-	let used = 0;
-	for (const w of words.slice(0, 2)) {
-		const m = /^(\d+(?:\.\d+)?)?([⅛¼⅓½⅔¾])?$/.exec(w) ?? null;
-		const frac = /^(\d+)\/(\d+)$/.exec(w);
-		if (frac && Number(frac[2])) total += Number(frac[1]) / Number(frac[2]);
-		else if (m && (m[1] || m[2])) total += (m[1] ? Number(m[1]) : 0) + (m[2] ? UNICODE[m[2]] : 0);
-		else break;
-		used++;
-	}
-	// "0" is no amount, as is none.
-	return used ? [total || null, used] : [null, 0];
-}
-
-/**
- * Ingredient lines as typed (one a line) back into amounts. A line ending in ":" ("For the marinade:")
- * is a heading for the lines after it.
- */
-export function parseIngredients(text: string): Ingredient[] {
-	let group: string | null = null;
-	const out: Ingredient[] = [];
-	for (const raw of text.split('\n')) {
-		const line = raw.trim();
-		if (!line) continue;
-		if (line.endsWith(':')) {
-			group = line.slice(0, -1).trim() || null;
-			continue;
-		}
-		const words = line.split(/\s+/);
-		const [amount, used] = parseAmount(words);
-		const unit = used && words[used] && UNITS.test(words[used]) ? words[used] : null;
-		const item = words.slice(used + (unit ? 1 : 0)).join(' ') || line;
-		out.push({ group, amount, unit, item });
-	}
-	return out;
-}
+/** Ingredient lines as typed back into amounts: read by the shared recipe reader. */
+export { parseIngredients } from '../../../shared/recipeParse.ts';
 
 /** The ingredients as lines to edit: headings ("For the marinade:") where the group changes. */
 export function ingredientsText(list: Ingredient[]) {
