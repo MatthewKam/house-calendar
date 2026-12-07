@@ -1,3 +1,4 @@
+import { todayOf } from './localDay.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
@@ -300,7 +301,7 @@ export function registerRecipes(
 			if (pictures.length && !dir)
 				return reply.code(503).send({ error: 'Pictures need a photos folder on the server' });
 			const refused = pictures.length
-				? (uploads.enough('picture', pictures.length) ?? uploads.noRoom(bytesOf(pictures)))
+				? (uploads.enough('picture', todayOf(req), pictures.length) ?? uploads.noRoom(bytesOf(pictures)))
 				: null;
 			if (refused) return reply.code(refused.status).send({ error: refused.error, premium: refused.premium });
 			const id = randomUUID();
@@ -358,7 +359,8 @@ export function registerRecipes(
 				return reply
 					.code(413)
 					.send({ error: `A recipe can have ${most} pictures at most. Take some out to add more.` });
-			const refused = uploads.enough('picture', req.body.images.length) ?? uploads.noRoom(bytesOf(req.body.images));
+			const refused =
+				uploads.enough('picture', todayOf(req), req.body.images.length) ?? uploads.noRoom(bytesOf(req.body.images));
 			if (refused) return reply.code(refused.status).send({ error: refused.error, premium: refused.premium });
 			mkdirSync(dir, { recursive: true });
 			const next = (

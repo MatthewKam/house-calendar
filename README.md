@@ -239,8 +239,8 @@ time.
   install script wasn't run, allow it once with `npm install-scripts approve ffmpeg-static`. Photos in the screen
   saver have a ✓. **Select** starts with those selected; tap photos to change it, then **Save selection**. Tap a photo
   to see it full size (or delete it). Photos are stored in `data/photos` (not in git). How much can be uploaded
-  is in `server/uploadLimits.ts`: 500 MB a household (what's used is in Settings, Family), 300 pictures and 20 videos in
-  24 hours, 300 MB a video with 3 waiting to be converted, 30 pictures a recipe; and nothing that would leave the
+  is in `server/uploadLimits.ts`: 500 MB a household (what's used is in Settings, Family), 300 pictures and 20 videos a
+  day (the family's own day, midnight to midnight where the app is), 300 MB a video with 3 waiting to be converted, 30 pictures a recipe; and nothing that would leave the
   server's disk over 90% full. To upload from phones, the server has to be
   reachable on your Wi-Fi (`HOST=0.0.0.0`). Untick **Add them to the screen saver** in the upload pop-up to keep a
   batch out of it.

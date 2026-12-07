@@ -3,6 +3,8 @@ import { readdirSync, statfsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DB } from './db.ts';
 import { VIDEO_BYTES, VIDEOS_WAITING, type UploadsUsed } from '../shared/uploads.ts';
+import { SPACE_FULL_TEXT } from '../shared/limits.ts';
+import { TWO_DAYS_MS } from './localDay.ts';
 
 // How much may be uploaded: photos, videos and recipe pictures. Every household shares the server's one
 // disk, and the databases are on it too, so uploads stop well before it's full.
@@ -21,7 +23,7 @@ export const UPLOAD_LIMITS = {
 	videosWaiting: VIDEOS_WAITING,
 	/** Pictures on one recipe, its steps' too. */
 	recipePictures: 30,
-	/** Added by a household in a day (24 hours): photos and recipe pictures, and videos. */
+	/** Added by a household in a day (its own, from midnight: localDay.ts): photos and recipe pictures, and videos. A backstop: families never get near it. */
 	perDay: { picture: 300, video: 20 },
 };
 export type UploadLimits = typeof UPLOAD_LIMITS;
@@ -92,23 +94,23 @@ export function uploadLimits(
 	let known: number | null = null;
 	const used = () => (known ??= opts.dir ? storedIn(opts.dir) : 0);
 	const most = () => opts.planBytes?.() ?? limits.householdBytes;
-	const dayAgo = () => new Date(Date.now() - 86_400_000).toISOString();
+	const forgetBefore = () => new Date(Date.now() - TWO_DAYS_MS).toISOString();
 	return {
 		limits,
-		/** Why this many more can't be added today, or null when they can. */
-		enough(kind: 'picture' | 'video', more = 1): Refused | null {
-			const { n } = db.prepare('SELECT COUNT(*) AS n FROM uploads WHERE kind = ? AND at > ?').get(kind, dayAgo()) as {
+		/** Why this many more can't be added today (it began then, an ISO time), or null when they can. */
+		enough(kind: 'picture' | 'video', today: string, more = 1): Refused | null {
+			const { n } = db.prepare('SELECT COUNT(*) AS n FROM uploads WHERE kind = ? AND at > ?').get(kind, today) as {
 				n: number;
 			};
 			if (n + more <= limits.perDay[kind]) return null;
 			return {
 				status: 429,
-				error: `That's a lot of ${kind === 'video' ? 'videos' : 'pictures'} for one day (${limits.perDay[kind]} at most). Add the rest tomorrow.`,
+				error: `That's a lot of ${kind === 'video' ? 'videos' : 'photos'} for one day. Add the rest tomorrow.`,
 			};
 		},
-		/** This many were added (those from before the last day are forgotten). */
+		/** This many were added (those from two days ago are forgotten). */
 		count(kind: 'picture' | 'video', how = 1) {
-			db.prepare('DELETE FROM uploads WHERE at <= ?').run(dayAgo());
+			db.prepare('DELETE FROM uploads WHERE at <= ?').run(forgetBefore());
 			const add = db.prepare('INSERT INTO uploads (kind, at) VALUES (?, ?)');
 			const at = new Date().toISOString();
 			for (let i = 0; i < how; i++) add.run(kind, at);
@@ -133,7 +135,7 @@ export function uploadLimits(
 			if (used() + kept > most())
 				return {
 					status: 413,
-					error: "Your family's photo space is full. Delete some photos or videos to make room.",
+					error: SPACE_FULL_TEXT,
 					premium: opts.free?.(),
 				};
 			return null;

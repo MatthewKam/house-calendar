@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AccountsDB } from './accounts.ts';
+import { monthUsedText } from '../shared/limits.ts';
 import { PLANS, type Plan, type PlanAnswer, type PremiumWhy, type Subscription } from '../shared/plans.ts';
 
 // Which plan each household is on, Free or Premium, and what that allows (shared/plans.ts): AI, storage and
@@ -68,10 +69,6 @@ export function plans(
 }
 export type Plans = ReturnType<typeof plans>;
 
-/** What a household that's used its month's AI is told. Nothing about buying: the app says that. */
-const monthUsed = (limit: number) =>
-	`Your family has used its ${limit} AI requests for this month. They start again on the 1st.`;
-
 /**
  * A plan's AI for the month: refused once it's used. Calls still being answered count too, so several at once
  * can't go over; one that fails gives its use back.
@@ -87,7 +84,7 @@ export function registerPlanAi(
 		const ai = plan.ai();
 		if (!ai) return;
 		if (ai.used >= ai.limit)
-			return reply.code(402).send({ error: monthUsed(ai.limit), premium: plan.now()?.plan === 'free' });
+			return reply.code(402).send({ error: monthUsedText(), premium: plan.now()?.plan === 'free' });
 		if (ai.used + asking >= ai.limit)
 			return reply.code(429).send({ error: 'One moment: your last one is still being worked on.' });
 		asking++;

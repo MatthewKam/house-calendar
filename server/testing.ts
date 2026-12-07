@@ -16,15 +16,15 @@ export const bornYearsAgo = (years: number, today = new Date()) => `${today.getF
 
 /**
  * A fresh household (in memory) with these people in this order, and the app over it with `opts`.
- * call(method, url, payload) answers with the status and the parsed body.
+ * call(method, url, payload, headers) answers with the status and the parsed body.
  */
 export function household(people: TestPerson[] = [], opts: Parameters<typeof buildApp>[1] = {}) {
 	const db = openDb(':memory:');
 	const add = db.prepare('INSERT INTO members (id, name, color, birthdate, sort_order) VALUES (?, ?, ?, ?, ?)');
 	people.forEach((p, i) => add.run(p.id, p.name, p.color ?? '#000000', p.birthdate ?? null, i));
 	const app = buildApp(db, opts);
-	const call = async (method: string, url: string, payload?: object) => {
-		const res = await app.inject({ method: method as 'GET', url, payload });
+	const call = async (method: string, url: string, payload?: object, headers?: Record<string, string>) => {
+		const res = await app.inject({ method: method as 'GET', url, payload, headers });
 		return { status: res.statusCode, body: res.body ? res.json() : undefined };
 	};
 	return { db, app, call };

@@ -21,6 +21,7 @@ import type { z } from 'zod';
 import { convertVideo, inTurn } from './video.ts';
 import { VIDEO_TOO_BIG } from '../shared/uploads.ts';
 import type { Uploads } from './uploadLimits.ts';
+import { todayOf } from './localDay.ts';
 
 // The photo album. Browsers resize photos before uploading (2560px on the long side, plus a small
 // thumbnail), so the server only stores JPEGs: data/photos/<id>.jpg and <id>.thumb.jpg.
@@ -178,7 +179,7 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 				req.query.takenAt && !Number.isNaN(Date.parse(req.query.takenAt))
 					? new Date(req.query.takenAt).toISOString()
 					: null;
-			const refused = uploads.enough('picture') ?? uploads.noRoom(body.length);
+			const refused = uploads.enough('picture', todayOf(req)) ?? uploads.noRoom(body.length);
 			if (refused) return reply.code(refused.status).send({ error: refused.error, premium: refused.premium });
 			const id = randomUUID();
 			writeFileSync(file(id), body);
@@ -216,7 +217,7 @@ export function registerPhotos(app: FastifyInstance, db: DB, dir: string, upload
 				return reply.code(429).send({
 					error: `${uploads.limits.videosWaiting} videos are still being converted. Try this one again when they're done.`,
 				});
-			const refused = uploads.enough('video') ?? uploads.noRoom(size, 'video');
+			const refused = uploads.enough('video', todayOf(req)) ?? uploads.noRoom(size, 'video');
 			if (refused) return reply.code(refused.status).send({ error: refused.error, premium: refused.premium });
 			const letGo = uploads.hold(size);
 			coming++;

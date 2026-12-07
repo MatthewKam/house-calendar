@@ -1,12 +1,13 @@
 import { PLANS, aiLeftText, planName, type Plan, type PlanNow } from '../../../../shared/plans.ts';
 import { sizeText, usedText } from '../../../../shared/uploads.ts';
+import { nextMonthText } from '../../../../shared/limits.ts';
 import { List, ListRow } from '../ui/ListRow';
 import { Tag } from '../ui/Chip';
 import Premium from './Premium';
 import s from './styles/Plan.module.css';
 
 const WHAT: [title: string, of: (p: Plan) => string][] = [
-	['AI requests a month', (p) => String(PLANS[p].aiUses)],
+	['Say it, flyers, recipes and dish ideas a month', (p) => String(PLANS[p].aiUses)],
 	['Photo space', (p) => sizeText(PLANS[p].bytes)],
 	['Apps on the calendar', (p) => String(PLANS[p].apps)],
 	['Textures', (p) => (PLANS[p].textures ? 'Canvas' : 'All five')],
@@ -20,7 +21,7 @@ export default function PlanDetails({ now }: { now: PlanNow }) {
 			<List divided>
 				<ListRow
 					title={aiLeftText(now.ai)}
-					detail="Flyers, Say it, reading recipes, Dish ideas and Surprise me share these. Use them any day: they start again on the 1st, and unused ones don't carry over."
+					detail={`Flyers, Say it, reading recipes, Dish ideas and Surprise me share these. Use them any day: they start again on ${nextMonthText()}, and unused ones don't carry over.`}
 				/>
 				<ListRow title={usedText(now.space)} detail="Photos, videos and recipe pictures. What's there always stays." />
 			</List>

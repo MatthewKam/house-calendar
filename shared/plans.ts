@@ -1,5 +1,7 @@
 // What each plan gives a household (server/plans.ts says which one it's on).
 
+import { SMART_FEATURES } from './limits.ts';
+
 export type Plan = 'free' | 'premium';
 
 const MB = 1024 ** 2;
@@ -55,9 +57,9 @@ export interface PlanAnswer {
 
 export const planName = (p: Plan) => (p === 'premium' ? 'Premium' : 'Free');
 
-/** "3 of 5 AI requests left this month". */
+/** "3 of 5 left this month for Say it, flyers…". Never "AI" (shared/limits.ts). */
 export const aiLeftText = ({ used, limit }: PlanNow['ai']) =>
-	`${Math.max(0, limit - used)} of ${limit} AI requests left this month`;
+	`${Math.max(0, limit - used)} of ${limit} left this month for ${SMART_FEATURES}`;
 
 /** A texture ('' for none) can be picked on a plan with these, or kept when it's the one worn now. */
 export const canWear = (texture: string, textures: readonly string[] | null | undefined, worn: string) =>

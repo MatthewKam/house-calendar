@@ -12,7 +12,7 @@ describe('aiProblem', () => {
 		[429, /busy/],
 		[529, /busy/],
 		[413, /too big/],
-		[400, /couldn't take/],
+		[400, /couldn't read that/],
 		[500, /having trouble/],
 	])('%i: says the kind of problem, never the API’s words', (status, words) => {
 		expect(aiProblem(api(status), 'fallback')).toMatch(words);
@@ -43,7 +43,7 @@ describe('aiProblem', () => {
 		] as const) {
 			expect(await call('POST', url, body), url).toEqual({
 				status: 502,
-				body: { error: 'The AI is busy right now. Try again in a few minutes.' },
+				body: { error: 'Sprig is busy right now. Try again in a few minutes.' },
 			});
 		}
 	});
