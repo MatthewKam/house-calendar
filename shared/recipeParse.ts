@@ -138,7 +138,13 @@ const BULLET = /^(?:[-–—•*·▪▫◦‣○●▢☐□✓✔]|\[\s?[xX]?\
  * The amount is a number to scale (the first of a range); null when there's none. Null for an empty line.
  */
 export function parseIngredient(raw: string, group: string | null = null): Ingredient | null {
-	const line = raw.replace(BULLET, '').replace(/\s+/g, ' ').trim();
+	const line = raw
+		.replace(BULLET, '')
+		// A page's own footnotes ("(*Footnote 1)", "(Note 2)") mean nothing off the page.
+		.replace(/\s*\(\s*\*?\s*(?:see )?(?:foot)?notes?\s*\d*\s*\)/gi, '')
+		.replace(/\s+/g, ' ')
+		.replace(/ ,/g, ',')
+		.trim();
 	if (!line) return null;
 	let rest = line;
 	let amount: number | null = null;
@@ -467,7 +473,10 @@ const looksLikeStep = (line: string) => {
 	return (words >= 6 && /[.!]$/.test(line)) || words >= 14;
 };
 /** A heading over some of the ingredients: "For the sauce:", "SAUCE", "Marinade:". */
-const groupHead = (line: string) => {
+/** What a recipe lists without an amount: an ingredient, never a heading ("Salt", "Olive oil", "Cilantro, to serve"). */
+const NO_AMOUNT_ITEM =
+	/\b(?:salt|pepper|oil|water|ice|spray|butter|cilantro|parsley|basil|mint|herbs?|lemon|lime|garnish|taste|serv(?:e|ing)|optional|sesame seeds|scallions?|green onions?)\b/i;
+const groupHead = (line: string, next = '') => {
 	const words = (HEADING.exec(line)?.[1] ?? line).trim();
 	if (!words || words.length > 60 || AMOUNT.test(words)) return null;
 	if (
@@ -476,6 +485,14 @@ const groupHead = (line: string) => {
 		(/[A-Z]/.test(words) && words === words.toUpperCase())
 	)
 		return words.split(/\s+/).length <= 6 ? words : null;
+	// A short name over amount lines ("Sauce", "Stir fry", then "2 tbsp soy sauce"), as recipe sites copy them.
+	if (
+		words.split(/\s+/).length <= 3 &&
+		!/[,()]/.test(words) &&
+		!NO_AMOUNT_ITEM.test(words) &&
+		AMOUNT.test(next.replace(BULLET, ''))
+	)
+		return words;
 	return null;
 };
 
@@ -540,7 +557,7 @@ export function parseRecipeText(text: string): RecipeFields | null {
 		if (mode === 'ingredients') {
 			if (looksLikeStep(line)) mode = 'steps';
 			else {
-				const head = groupHead(line);
+				const head = groupHead(line, lines.slice(n + 1).find(Boolean));
 				if (head) {
 					group = head.slice(0, 80);
 					continue;

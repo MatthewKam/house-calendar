@@ -261,6 +261,59 @@ Roast for 30 minutes, stirring once.`;
 		expect(r.notes).toBeNull();
 	});
 
+	it('takes short section names over amount lines as headings, as recipe sites copy them', () => {
+		const copied = `Chicken Chow Mein (鸡肉炒面)
+By Maggie Zhu
+4.89 from 18 votes
+Prep Time: 15minutes minutes
+Cook Time: 10minutes minutes
+Total Time: 25minutes minutes
+Servings: 4 servings
+This chicken chow mein is my 25 minute weeknight version with springy noodles.
+Ingredients
+Marinating
+6 oz boneless chicken breast or thighs , thinly sliced
+1 tablespoon Shaoxing wine (or dry sherry)
+Sauce
+1/4 cup chicken broth
+1 tablespoon soy sauce (*Footnote 1)
+Stir fry
+2 tablespoons peanut oil (or vegetable oil)
+4 cups shredded cabbage (*Footnote 2)
+Salt
+2 small carrots , julienned (yields 1 cup) (*Footnote 2)
+Instructions
+Add the chicken along with the marinating ingredients into a medium-sized bowl.
+Combine all the sauce ingredients in a small bowl and stir to mix well.
+Notes
+Add 1 teaspoon dark soy sauce for a dark brown color.`;
+		const r = parseRecipeText(copied)!;
+		expect(r).toMatchObject({
+			title: 'Chicken Chow Mein (鸡肉炒面)',
+			servings: 4,
+			totalMinutes: 25,
+			activeMinutes: 15,
+		});
+		expect(r.ingredients.map((i) => [i.group, i.amount, i.unit, i.item])).toEqual([
+			['Marinating', 6, 'oz', 'boneless chicken breast or thighs, thinly sliced'],
+			['Marinating', 1, 'tbsp', 'Shaoxing wine (or dry sherry)'],
+			['Sauce', 0.25, 'cup', 'chicken broth'],
+			['Sauce', 1, 'tbsp', 'soy sauce'],
+			['Stir fry', 2, 'tbsp', 'peanut oil (or vegetable oil)'],
+			['Stir fry', 4, 'cups', 'shredded cabbage'],
+			// Salt over an amount line is still salt.
+			['Stir fry', null, null, 'Salt'],
+			['Stir fry', 2, null, 'small carrots, julienned (yields 1 cup)'],
+		]);
+		expect(r.steps).toHaveLength(2);
+		expect(r.notes).toBe('Add 1 teaspoon dark soy sauce for a dark brown color.');
+		expect(r).toMatchObject({
+			proteins: ['chicken'],
+			vegetables: ['carrots', 'cabbage'],
+			types: ['noodles', 'Chinese'],
+		});
+	});
+
 	it('gives up when there are no ingredients or no steps to find', () => {
 		expect(parseRecipeText('Dinner idea: tacos on Tuesday')).toBeNull();
 		expect(parseRecipeText('Ingredients\n1 cup rice\n2 cups water')).toBeNull();
