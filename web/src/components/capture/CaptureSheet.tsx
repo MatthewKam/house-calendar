@@ -15,7 +15,8 @@ import { alreadyRead, keepRead } from '../../lib/readOnce';
 import { useStop } from '../../lib/useStop';
 import { isApp } from '../../lib/native';
 import { canListen, endedText, listen, listensByItself, type Listening } from '../../lib/speech';
-import { useAuthStatus, useHomeZone, useLists } from '../../lib/queries';
+import { useAuthStatus, useHomeZone, useLists, useSmartLimit } from '../../lib/queries';
+import LimitNote from '../settings/LimitNote';
 import { HOUSEHOLD, TIMES, type TaskKind } from '../../lib/tasks';
 import { Chip } from '../ui/Chip';
 import { Segmented } from '../ui/Segmented';
@@ -292,6 +293,11 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 	const [error, setError] = useState<string | null>(null);
 	// It's a Free plan's limit: See plans goes with it.
 	const [limit, setLimit] = useState(false);
+	// The month's Say it and flyers, said before starting; once used, nothing is sent.
+	const smart = useSmartLimit();
+	const usedUp = smart?.state === 'used';
+	const usedUpNow = useRef(usedUp);
+	usedUpNow.current = usedUp;
 	const online = useOnline();
 	const [cards, setCards] = useState<Card[] | null>(null);
 	const [adding, setAdding] = useState(false);
@@ -343,7 +349,7 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 		}
 	}
 
-	// A flyer: read straight away.
+	// A flyer: read straight away (not when the month's are used: the note says so).
 	useEffect(() => {
 		if (!photo) return;
 		const before = alreadyRead<Proposal[]>('flyer', [photo]);
@@ -351,6 +357,7 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 			setWorking(false);
 			return setCards(before.map(toCard));
 		}
+		if (usedUpNow.current) return setWorking(false);
 		let live = true;
 		flyerImage(photo).then(
 			(image) => {
@@ -393,14 +400,14 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 	}
 	// Opened by a hot action (the icon): straight to listening, and let go of the microphone on closing.
 	useEffect(() => {
-		if (listenNow && listensByItself()) talk();
+		if (listenNow && listensByItself() && !usedUpNow.current) talk();
 		return hush;
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
 	// Picked again from outside with this open: listen again (not once there are cards to check).
 	useEffect(() => {
-		const again = () => !rec.current && !cards && !photo && !working && listensByItself() && talk();
+		const again = () => !rec.current && !cards && !photo && !working && !usedUp && listensByItself() && talk();
 		window.addEventListener(SAY_AGAIN, again);
 		return () => window.removeEventListener(SAY_AGAIN, again);
 	});
@@ -483,6 +490,7 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 					<CloseButton onClick={onClose} />
 				</header>
 
+				{!cards && !error && <LimitNote limit={smart} />}
 				{!cards && !photo && (
 					<form
 						className={s.say}
@@ -496,6 +504,7 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 							<button
 								type="button"
 								className={`${s.mic} ${mic === 'on' ? s.listening : ''}`}
+								disabled={usedUp && !listening}
 								onClick={talk}
 								aria-label={listening ? 'Stop listening' : 'Tap to talk'}
 								aria-pressed={listening}
@@ -536,7 +545,7 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 							<Button
 								variant="primary"
 								type="submit"
-								disabled={!text.trim() || text.length > MOST || working || !online}
+								disabled={!text.trim() || text.length > MOST || working || !online || usedUp}
 							>
 								{working ? 'Working it out…' : 'Go'}
 							</Button>

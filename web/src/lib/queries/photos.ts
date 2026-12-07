@@ -22,7 +22,9 @@ export function useUploads() {
 
 export function usePhotoActions() {
 	const qc = useQueryClient();
-	const refresh = () => qc.invalidateQueries({ queryKey: ['photos'] });
+	// What's stored changes with them: the photo space (useSpaceLimit) is asked again too.
+	const refresh = () =>
+		Promise.all([qc.invalidateQueries({ queryKey: ['photos'] }), qc.invalidateQueries({ queryKey: ['uploads'] })]);
 	const photos = (apply: (list: Photo[]) => Photo[]) => showNow(qc, [{ key: ['photos'], apply }]);
 	return {
 		refresh,

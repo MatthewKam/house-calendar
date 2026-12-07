@@ -12,7 +12,9 @@ import {
 	useMembers,
 	useRecipeActions,
 	useRecipes,
+	useSpaceLimit,
 } from '../../lib/queries';
+import LimitNote from '../settings/LimitNote';
 import {
 	aheadText,
 	prepBadge,
@@ -161,6 +163,8 @@ export default function RecipeView({
 	// A photo opened big (its id, to delete it from there).
 	const [big, setBig] = useState<{ id: string; url: string } | null>(null);
 	const [said, setSaid] = useState<string | null>(null);
+	// The family's photo space, nearly or wholly full: said under the photos, before adding more.
+	const space = useSpaceLimit();
 	// A Free plan's limit that was said: See plans goes with it while it's still what's said.
 	const [plansFor, setPlansFor] = useState<string | null>(null);
 	// The share button's choices: the recipe as text, or a link to cook it together.
@@ -885,6 +889,7 @@ export default function RecipeView({
 								</button>
 							)}
 						</div>
+						{parent && <LimitNote limit={space} />}
 					</section>
 				)}
 				<input

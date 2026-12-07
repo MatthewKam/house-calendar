@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import SeePlans from '../settings/SeePlans';
 import { api, needsPremium, problemText, type RecipeImage } from '../../lib/api';
-import { useRecipeActions, useRecipeReading, useRecipes } from '../../lib/queries';
+import { useRecipeActions, useRecipeReading, useRecipes, useSmartLimit, useSpaceLimit } from '../../lib/queries';
+import LimitNote from '../settings/LimitNote';
 import { fromBase64, pasted, toJpeg } from '../../lib/recipes';
 import { fromLink } from '../../lib/sameLink';
 import { alreadyRead, keepRead } from '../../lib/readOnce';
@@ -81,6 +82,11 @@ export default function AddRecipe({
 	const [problem, setProblem] = useState<string | null>(null);
 	// It's a Free plan's limit: See plans goes with it.
 	const [limit, setLimit] = useState(false);
+	// The month's recipe reads, said before starting: once used, pictures are kept to type it in, and pasting waits.
+	const smart = useSmartLimit();
+	const usedUp = smart?.state === 'used';
+	// The family's photo space: a recipe's pictures go in it.
+	const space = useSpaceLimit();
 	useEffect(() => {
 		if (!unfinished) return;
 		unfinished.current = step.kind !== 'source' || !!paste.trim();
@@ -100,7 +106,7 @@ export default function AddRecipe({
 			const pictures = await Promise.all(files.map((f) => toJpeg(f)));
 			// Off on the server: typed in, with the pictures kept. Not known (it couldn't be asked, offline
 			// say): try anyway, so a problem is said rather than a blank form.
-			if (reading && !reading.on) return setStep({ kind: 'check', recipe: BLANK, pictures, cover: null });
+			if ((reading && !reading.on) || usedUp) return setStep({ kind: 'check', recipe: BLANK, pictures, cover: null });
 			const draft = alreadyRead<RecipeDraft>('recipe', files) ?? (await api.readRecipe({ images: pictures }, signal));
 			keepRead('recipe', files, draft);
 			setStep({ kind: 'check', recipe: draft.recipe, pictures, cover: await cutCover(draft, pictures) });
@@ -217,6 +223,8 @@ export default function AddRecipe({
 			) : (
 				<div className={s.sources}>
 					{problem && <Problem message={problem} action={limit && <SeePlans />} />}
+					{!problem && <LimitNote limit={smart} />}
+					<LimitNote limit={space} />
 					{!online && reading?.on !== false && (
 						<Problem message={`Reading pictures, links and text: ${NEEDS_INTERNET} You can still type it in.`} />
 					)}
@@ -273,7 +281,7 @@ export default function AddRecipe({
 								<div role="status">
 									<p className={s.hint}>You already have this: {have.title}.</p>
 									<div className={sheet.actions}>
-										<Button disabled={!online} onClick={() => void readPaste(true)}>
+										<Button disabled={!online || usedUp} onClick={() => void readPaste(true)}>
 											Read it again
 										</Button>
 										<Button
@@ -288,7 +296,7 @@ export default function AddRecipe({
 									</div>
 								</div>
 							) : (
-								<Button variant="primary" type="submit" disabled={!paste.trim() || tooLong || !online}>
+								<Button variant="primary" type="submit" disabled={!paste.trim() || tooLong || !online || usedUp}>
 									Read
 								</Button>
 							)}

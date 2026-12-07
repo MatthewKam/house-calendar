@@ -1,7 +1,8 @@
 import SeePlans from '../settings/SeePlans';
 import { needsPremium } from '../../lib/api';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { usePhotoActions, usePhotos } from '../../lib/queries';
+import { usePhotoActions, usePhotos, useSpaceLimit } from '../../lib/queries';
+import LimitNote from '../settings/LimitNote';
 import { isVideo, preparePhoto, uploadPhoto, uploadVideo } from '../../lib/photos';
 import type { Photo } from '../../lib/types';
 import { useMediaQuery } from '../../lib/useMediaQuery';
@@ -108,6 +109,8 @@ export default function PhotosPage({ onPreview, incoming, onTaken, plusInBar }: 
 	const { refresh, update, remove, setSlideshow } = usePhotoActions();
 	const [show, setShow] = useState<Show>('all');
 	const [uploads, setUploads] = useState<Upload[]>([]);
+	// The family's photo space, nearly or wholly full: said on the page, before picking.
+	const space = useSpaceLimit();
 	// A converted video shows "Ready" for a moment, then leaves the list (one removed meanwhile, too).
 	const doneVideos = uploads
 		.filter((u) => u.videoId && !photos.find((p) => p.id === u.videoId && !p.ready))
@@ -335,6 +338,7 @@ export default function PhotosPage({ onPreview, incoming, onTaken, plusInBar }: 
 				</div>
 			)}
 
+			<LimitNote limit={space} className={s.spaceNote} />
 			{uploads.length > 0 && (
 				<ul className={s.uploads}>
 					{uploads.map((u) => (
@@ -557,6 +561,7 @@ export default function PhotosPage({ onPreview, incoming, onTaken, plusInBar }: 
 							<h2 className={sheet.heading}>Upload photos and videos</h2>
 							<CloseButton onClick={() => setUploadOpen(false)} />
 						</header>
+						<LimitNote limit={space} />
 						<div className={`${s.dropZone} ${dragging ? s.dropHot : ''}`}>
 							<span className={s.dropIcon} aria-hidden="true">
 								🖼️
