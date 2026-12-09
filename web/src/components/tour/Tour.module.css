@@ -30,6 +30,12 @@
 	stroke: var(--accent);
 	stroke-width: 3;
 }
+/* The page's button in the nav bar: lit the whole time the tour is on its page, with a lighter ring. */
+.navRing {
+	fill: none;
+	stroke: var(--accent);
+	stroke-width: 2;
+}
 
 .bubble {
 	position: absolute;

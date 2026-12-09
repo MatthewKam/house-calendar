@@ -9,9 +9,11 @@ import s from './Tour.module.css';
 // part into view and follows it as the page moves. Nothing under the dimming can be tapped until it
 // ends. Words and the order in lib/tour.ts.
 
-/** Room around a lit part, and its corners. */
+/** Room around a lit part, and its corners; and around the lit page's button in the nav bar. */
 const PAD = 6;
 const RADIUS = 14;
+const NAV_PAD = 3;
+const NAV_RADIUS = 12;
 /** Between the lit part and the bubble, and from the screen's edges. */
 const GAP = 14;
 const EDGE = 12;
@@ -40,6 +42,27 @@ function find(id: string): { el: Element; box: Box } | null {
 	return null;
 }
 
+/** The page's button in the nav bar (on a phone, More, for the pages behind it). */
+function findNav(page: Page): Box | null {
+	return (find(`nav-${page}`) ?? find('nav-more'))?.box ?? null;
+}
+
+/** A box grown by `pad` all round. */
+const grow = (b: Box, pad: number): Box => ({ x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2 });
+const same = (a: Box | null, b: Box | null) =>
+	a === b || (!!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h);
+const overlap = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/** A rounded box, as an SVG path (a hole in the dimming). */
+function roundBox(b: Box, r: number): string {
+	return (
+		`M${b.x + r} ${b.y} H${b.x + b.w - r} A${r} ${r} 0 0 1 ${b.x + b.w} ${b.y + r} ` +
+		`V${b.y + b.h - r} A${r} ${r} 0 0 1 ${b.x + b.w - r} ${b.y + b.h} ` +
+		`H${b.x + r} A${r} ${r} 0 0 1 ${b.x} ${b.y + b.h - r} ` +
+		`V${b.y + r} A${r} ${r} 0 0 1 ${b.x + r} ${b.y} Z`
+	);
+}
+
 export default function Tour({
 	stops,
 	page,
@@ -55,6 +78,8 @@ export default function Tour({
 }) {
 	const [at, setAt] = useState<{ index: number; dir: 1 | -1 }>({ index: 0, dir: 1 });
 	const [box, setBox] = useState<Box | null>(null);
+	// The page's button in the nav bar, lit the whole time the tour is on that page.
+	const [navBox, setNavBox] = useState<Box | null>(null);
 	const [view, setView] = useState({ w: window.innerWidth, h: window.innerHeight });
 	const bubble = useRef<HTMLDivElement>(null);
 	const [bubbleH, setBubbleH] = useState(0);
@@ -78,14 +103,17 @@ export default function Tour({
 		const started = performance.now();
 		const look = Math.max(LOOK_OPEN_MS, LOOK_MS - (started - pageSince.current.at));
 		const tick = () => {
+			const nav = findNav(page);
+			const navLit = nav && grow(nav, NAV_PAD);
+			setNavBox((was) => (same(was, navLit) ? was : navLit));
 			const found = find(stop.id);
 			if (found) {
 				if (!scrolled) {
 					scrolled = true;
 					found.el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
 				}
-				const b = { x: found.box.x - PAD, y: found.box.y - PAD, w: found.box.w + PAD * 2, h: found.box.h + PAD * 2 };
-				setBox((was) => (was && was.x === b.x && was.y === b.y && was.w === b.w && was.h === b.h ? was : b));
+				const b = grow(found.box, PAD);
+				setBox((was) => (same(was, b) ? was : b));
 			} else if (!scrolled && performance.now() - started > look) {
 				const then = passOver(stops.length, at.index, at.dir);
 				if (then) setAt(then);
@@ -137,19 +165,20 @@ export default function Tour({
 	const place = placeBubble(box, { vw: view.w, vh: view.h, bw: width, bh: bubbleH, gap: GAP, edge: EDGE });
 	const nib =
 		box && place.side !== 'over' ? Math.min(width - 28, Math.max(14, box.x + box.w / 2 - place.left - 7)) : null;
-	const hole = box
-		? `M${box.x + RADIUS} ${box.y} H${box.x + box.w - RADIUS} A${RADIUS} ${RADIUS} 0 0 1 ${box.x + box.w} ${box.y + RADIUS} ` +
-			`V${box.y + box.h - RADIUS} A${RADIUS} ${RADIUS} 0 0 1 ${box.x + box.w - RADIUS} ${box.y + box.h} ` +
-			`H${box.x + RADIUS} A${RADIUS} ${RADIUS} 0 0 1 ${box.x} ${box.y + box.h - RADIUS} ` +
-			`V${box.y + RADIUS} A${RADIUS} ${RADIUS} 0 0 1 ${box.x + RADIUS} ${box.y} Z`
-		: '';
+	const hole = box ? roundBox(box, RADIUS) : '';
+	// The nav button stays lit unless the part itself runs over it (two holes overlapping would dim it again).
+	const nav = navBox && !(box && overlap(box, navBox)) ? navBox : null;
 
 	return (
 		// Taps anywhere but the bubble do nothing while the tour is on.
 		<div className={s.tour} onPointerDown={(e) => e.target === e.currentTarget && e.preventDefault()}>
 			<svg className={s.dim} width={view.w} height={view.h} aria-hidden="true">
-				<path d={`M0 0 H${view.w} V${view.h} H0 Z ${hole}`} fillRule="evenodd" />
+				<path
+					d={`M0 0 H${view.w} V${view.h} H0 Z ${hole} ${nav ? roundBox(nav, NAV_RADIUS) : ''}`}
+					fillRule="evenodd"
+				/>
 				{box && <rect className={s.ring} x={box.x} y={box.y} width={box.w} height={box.h} rx={RADIUS} />}
+				{nav && <rect className={s.navRing} x={nav.x} y={nav.y} width={nav.w} height={nav.h} rx={NAV_RADIUS} />}
 			</svg>
 			<div
 				ref={bubble}
