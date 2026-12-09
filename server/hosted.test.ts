@@ -570,6 +570,39 @@ describe('Google calling about a watched calendar', () => {
 	});
 });
 
+describe('the tour', () => {
+	it("starts unseen for someone new, is theirs to mark seen or unseen, and never a kid's device's", async () => {
+		const phone = await guardian();
+		expect((await phone.get('/api/auth/status')).body.tourSeen).toBe(false);
+		expect((await phone.put('/api/account/tour', { seen: true })).status).toBe(204);
+		expect((await phone.get('/api/auth/status')).body.tourSeen).toBe(true);
+		// Seen on one device is seen on the next.
+		const ipad = device();
+		await ipad.signIn('alex@example.com');
+		expect((await ipad.get('/api/auth/status')).body.tourSeen).toBe(true);
+		expect((await ipad.put('/api/account/tour', { seen: false })).status).toBe(204);
+		expect((await phone.get('/api/auth/status')).body.tourSeen).toBe(false);
+		expect((await ipad.put('/api/account/tour', { seen: 'yes' })).status).toBe(400);
+		expect((await device().put('/api/account/tour', { seen: true })).status).toBe(401);
+	});
+
+	it('counts as seen for everyone who was here before it', () => {
+		const file = join(mkdtempSync(join(tmpdir(), 'tour-')), 'accounts.db');
+		const before = openAccounts(file);
+		before.prepare("INSERT INTO users (id, name, email) VALUES ('u1', 'Sam', NULL)").run();
+		// As it was before the tour: no column, one upgrade fewer.
+		const version = before.pragma('user_version', { simple: true }) as number;
+		before.exec('ALTER TABLE users DROP COLUMN tour_seen_at');
+		before.pragma(`user_version = ${version - 1}`);
+		before.close();
+		const after = openAccounts(file);
+		expect(after.prepare("SELECT tour_seen_at FROM users WHERE id = 'u1'").get()).toEqual({
+			tour_seen_at: expect.any(String),
+		});
+		after.close();
+	});
+});
+
 describe('signing in', () => {
 	it('signs in by email code, creates a household, and reaches its data', async () => {
 		const phone = device();

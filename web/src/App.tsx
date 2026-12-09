@@ -17,6 +17,7 @@ import {
 	useSyncStatus,
 	useAuthStatus,
 	useLiveEvents,
+	keys,
 } from './lib/queries';
 import EventDialog from './components/calendar/EventDialog';
 import CalendarPage from './components/calendar/CalendarPage';
@@ -46,7 +47,7 @@ import ParentUnlock from './components/account/ParentUnlock';
 import KidModeStart from './components/kid/KidModeStart';
 import GrownUpPin from './components/account/GrownUpPin';
 import { useKidMode } from './lib/useKidMode';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './lib/api';
 import { SAY_AGAIN, hotStep, useHotAction, type HotAction } from './lib/useHotAction';
 import { takePicture } from './lib/native';
@@ -64,6 +65,8 @@ import ErrorBoundary from './components/ui/ErrorBoundary';
 import { lazyPage } from './lib/lazyPage';
 import s from './App.module.css';
 import PasskeyOffer from './components/account/PasskeyOffer';
+import Tour from './components/tour/Tour';
+import { TOUR_STOPS } from './lib/tour';
 
 // Loaded when first opened, so a phone opening the calendar doesn't download them: kid mode (with
 // Learn's games), Photos, the screen saver and Settings. Each is shown inside <Suspense fallback={null}>.
@@ -218,6 +221,34 @@ export default function App() {
 	// Kid mode turned on here: every kid, to switch between, starting with the one picked. A kid's own
 	// device: just them.
 	const kidView = kidModeFor ? kids : kidDevice ? members.filter((m) => m.id === kidDevice) : null;
+	// The tour (components/tour): a grown-up's first visit (after the setup steps, which AuthGate shows
+	// first), and again from Settings. It goes page to page by itself, and ends back where it started.
+	const qc = useQueryClient();
+	const [tour, setTour] = useState<{ from: Page } | null>(null);
+	const startTour = useCallback(() => {
+		setOpen(null);
+		setTour({ from: page });
+	}, [page]);
+	const firstVisit =
+		signedIn?.kind === 'user' && signedIn.role === 'guardian' && signedIn.tourSeen === false && !kidView;
+	const tourOffered = useRef(false);
+	useEffect(() => {
+		// Once the family has loaded, so the pages have something to point at.
+		if (!firstVisit || tourOffered.current || members.length === 0) return;
+		tourOffered.current = true;
+		setOpen(null);
+		setTour({ from: home });
+	}, [firstVisit, members.length, home]);
+	function endTour() {
+		if (!tour) return;
+		go(tour.from);
+		setTour(null);
+		// Seen (finished or skipped): not again on this person's other devices.
+		if (signedIn && signedIn.tourSeen === false) {
+			qc.setQueryData(keys.auth, { ...signedIn, tourSeen: true });
+			api.tourSeen(true).catch(() => {});
+		}
+	}
 	// Light or dark, as picked in Settings (or the device's own); kid mode stays light.
 	useTheme(!!kidView);
 	// The wall wears the household's accent (the account holder's pick); everything else its own.
@@ -537,6 +568,7 @@ export default function App() {
 											kids.length && signedIn?.role !== 'kid' ? () => setOpen({ kind: 'kidModeStart' }) : undefined
 										}
 										onLeave={() => go(home)}
+										onTour={startTour}
 									/>
 								</Suspense>
 							)
@@ -707,6 +739,8 @@ export default function App() {
 			<OfflineBar />
 			{/* Just signed in on the website: offer a passkey for next time. */}
 			<PasskeyOffer />
+
+			{tour && <Tour stops={TOUR_STOPS} page={page} onPage={go} onDone={endTour} />}
 
 			<Floats>
 				{/* "Time to leave" alerts, on whichever page is showing (above the screen saver too). */}

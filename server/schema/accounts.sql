@@ -1,4 +1,4 @@
--- The accounts database (server/accounts.ts), at version 17. Written by server/schema.test.ts; don't edit by hand.
+-- The accounts database (server/accounts.ts), at version 18. Written by server/schema.test.ts; don't edit by hand.
 
 CREATE TABLE ai_asks (
     household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
@@ -184,4 +184,4 @@ CREATE TABLE users (
     name        TEXT NOT NULL,
     email       TEXT,
     created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-  , demo_until TEXT);
+  , demo_until TEXT, tour_seen_at TEXT);

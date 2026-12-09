@@ -356,10 +356,11 @@ export function sessions(accounts: AccountsDB, households: HouseholdRegistry) {
 			return { signedIn: false as const };
 		}
 		const row = s.user_id
-			? (accounts.prepare('SELECT name, email, demo_until FROM users WHERE id = ?').get(s.user_id) as {
+			? (accounts.prepare('SELECT name, email, demo_until, tour_seen_at FROM users WHERE id = ?').get(s.user_id) as {
 					name: string;
 					email: string | null;
 					demo_until: string | null;
+					tour_seen_at: string | null;
 				})
 			: null;
 		const user = row && { name: row.name, email: row.email };
@@ -442,6 +443,8 @@ export function sessions(accounts: AccountsDB, households: HouseholdRegistry) {
 			pinLength: pinLengths.length && pinLengths.every((n) => n !== null && n === pinLengths[0]) ? pinLengths[0] : null,
 			/** The site's demo (hosted/demo.ts): when it's deleted, and the PIN to unlock with. */
 			demo: row?.demo_until ? { until: row.demo_until, pin: DEMO_PIN } : null,
+			/** This person has seen the app's tour (or skipped it); a kid's device and the wall never get it. */
+			tourSeen: s.kind !== 'user' || !!row?.tour_seen_at,
 		};
 	}
 
