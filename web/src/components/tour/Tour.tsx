@@ -43,15 +43,25 @@ export function TourSpot({ id, children }: { id: string; children: ReactNode }) 
 	);
 }
 
-/** Where a part is on screen now: its own box, or (a TourSpot) its children's; the first that shows. */
+/**
+ * Where a part is on screen now: its own box, or (a TourSpot) its children's. Of several (each list's
+ * button, every event), the first on screen, else the first that shows.
+ */
 function find(id: string): { el: Element; box: Box } | null {
+	let first: { el: Element; box: Box } | null = null;
 	for (const el of document.querySelectorAll(`[data-tour="${id}"]`)) {
 		const own = el.getBoundingClientRect();
-		if (own.width > 0 && own.height > 0) return { el, box: around([own])! };
-		const box = around([...el.children].map((c) => c.getBoundingClientRect()));
-		if (box && el.firstElementChild) return { el: el.firstElementChild, box };
+		const found =
+			own.width > 0 && own.height > 0
+				? { el, box: around([own])! }
+				: el.firstElementChild && around([...el.children].map((c) => c.getBoundingClientRect()));
+		if (!found) continue;
+		const part = 'el' in found ? found : { el: el.firstElementChild!, box: found };
+		const { x, y, w, h } = part.box;
+		if (x < window.innerWidth && y < window.innerHeight && x + w > 0 && y + h > 0) return part;
+		first ??= part;
 	}
-	return null;
+	return first;
 }
 
 /** The first of these parts that's on screen. */

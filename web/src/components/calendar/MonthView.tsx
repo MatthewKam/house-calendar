@@ -86,6 +86,7 @@ export default function MonthView({ days, month, today, selected, events, member
 											className={`${s.ev} ${ev.allDay ? s.allday : ''} ${isOver(ev, now) ? s.past : ''}`}
 											style={eventPaint(ev, members).vars}
 											data-busy={ev.busy || undefined}
+											data-tour="calendar-event"
 											onClick={(e) => {
 												e.stopPropagation();
 												onOpen(ev, key);

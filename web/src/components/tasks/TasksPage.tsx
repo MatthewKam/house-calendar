@@ -110,7 +110,7 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 	const ownTasks = (p: Person) => tasks.filter((t) => (p.id === HOUSEHOLD ? t.household : t.memberId === p.id)).length;
 	return (
 		<section className={s.page} aria-label="Tasks" {...tapArea}>
-			<header className={s.pageHead} data-tour="tasks-head">
+			<header className={s.pageHead}>
 				<div>
 					<h1 className={s.pageTitle}>Tasks</h1>
 					<div className={panel.dow}>{longDate(fromDayKey(today))}</div>

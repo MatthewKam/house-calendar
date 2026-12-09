@@ -15,6 +15,7 @@ import { SectionHead } from '../ui/Card';
 import { tapArea } from '../../lib/haptics';
 import s from './Rewards.module.css';
 import { useFolded } from '../../lib/useFolded';
+import { TourSpot } from '../tour/Tour';
 
 interface Props {
 	today: string;
@@ -83,7 +84,7 @@ export default function RewardsPage({ today, members, plusInBar }: Props) {
 
 	return (
 		<section className={s.page} aria-label="Rewards" {...tapArea}>
-			<header className={s.pageHead} data-tour="rewards-head">
+			<header className={s.pageHead}>
 				<div>
 					<h1 className={s.pageTitle}>Rewards</h1>
 				</div>
@@ -123,35 +124,37 @@ export default function RewardsPage({ today, members, plusInBar }: Props) {
 					</div>
 				)}
 
-				<FoldHead
-					title="Earned 🎉"
-					count={waiting.length}
-					folded={folds.isFolded('earned')}
-					onFold={() => folds.fold(['earned'], !folds.isFolded('earned'))}
-				/>
-				{folds.isFolded('earned') ? null : waiting.length === 0 ? (
-					<p className={s.none}>Full jars wait here to be redeemed.</p>
-				) : (
-					<ul className={s.givenList}>
-						{waiting.map((w) => (
-							<li key={w.id} className={s.earned}>
-								<span className={s.givenTitle}>🎁 {w.title}</span>
-								<Who ids={w.memberIds} members={members} />
-								<span className={s.givenDates}>
-									filled {shortDay(w.earnedDay)} · {w.stars} ⭐
-								</span>
-								{Object.values(w.memberStars).some((n) => n > 0) && (
-									<Button variant="quiet" size="sm" onClick={() => setTakingBack(w)}>
-										Take back
+				<TourSpot id="rewards-earned">
+					<FoldHead
+						title="Earned 🎉"
+						count={waiting.length}
+						folded={folds.isFolded('earned')}
+						onFold={() => folds.fold(['earned'], !folds.isFolded('earned'))}
+					/>
+					{folds.isFolded('earned') ? null : waiting.length === 0 ? (
+						<p className={s.none}>Full jars wait here to be redeemed.</p>
+					) : (
+						<ul className={s.givenList}>
+							{waiting.map((w) => (
+								<li key={w.id} className={s.earned}>
+									<span className={s.givenTitle}>🎁 {w.title}</span>
+									<Who ids={w.memberIds} members={members} />
+									<span className={s.givenDates}>
+										filled {shortDay(w.earnedDay)} · {w.stars} ⭐
+									</span>
+									{Object.values(w.memberStars).some((n) => n > 0) && (
+										<Button variant="quiet" size="sm" onClick={() => setTakingBack(w)}>
+											Take back
+										</Button>
+									)}
+									<Button variant="primary" size="sm" disabled={redeem.isPending} onClick={() => redeem.mutate(w.id)}>
+										Redeem
 									</Button>
-								)}
-								<Button variant="primary" size="sm" disabled={redeem.isPending} onClick={() => redeem.mutate(w.id)}>
-									Redeem
-								</Button>
-							</li>
-						))}
-					</ul>
-				)}
+								</li>
+							))}
+						</ul>
+					)}
+				</TourSpot>
 
 				<FoldHead
 					title="Redeemed"

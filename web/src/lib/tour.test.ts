@@ -31,10 +31,10 @@ describe('the tour', () => {
 	});
 
 	it("says which page it's on, and which of its stops", () => {
-		const calendar = TOUR_STOPS.findIndex((s) => s.id === 'calendar-people');
-		expect(whereLabel(TOUR_STOPS, calendar)).toBe('Calendar · 2 of 3');
-		const rewards = TOUR_STOPS.findIndex((s) => s.id === 'rewards-head');
-		expect(whereLabel(TOUR_STOPS, rewards)).toBe('Rewards');
+		const calendar = TOUR_STOPS.findIndex((s) => s.id === 'calendar-week');
+		expect(whereLabel(TOUR_STOPS, calendar)).toBe('Calendar · 2 of 4');
+		// A section of one stop: just its name.
+		expect(whereLabel([{ ...TOUR_STOPS[0], section: 'say' }], 0)).toBe('Say it');
 	});
 
 	it('passes over a missing part the way it was going, and turns round at the start', () => {

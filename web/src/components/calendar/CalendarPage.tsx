@@ -16,7 +16,6 @@ import WeekCarousel from './WeekCarousel';
 import WeekTimeline from './WeekTimeline';
 import { feel, pressArea } from '../../lib/haptics';
 import s from './styles/CalendarPage.module.css';
-import { TourSpot } from '../tour/Tour';
 
 const fmt = (d: Date) => d.toLocaleDateString([], { month: 'short', day: 'numeric' });
 const monthName = (d: Date) => d.toLocaleDateString([], { month: 'long' });
@@ -94,12 +93,10 @@ export default function CalendarPage({
 				</div>
 				{/* Beside the month; below 1040px, just the filter button, after the dates. */}
 				{!compact && (
-					<TourSpot id="calendar-people">
-						<PeopleFilter members={members} tasks={tasks} progress={progress} focus={focus} onFocus={onFocus} />
-					</TourSpot>
+					<PeopleFilter members={members} tasks={tasks} progress={progress} focus={focus} onFocus={onFocus} />
 				)}
 			</div>
-			<header className={s.header} {...ticks} data-tour="calendar-view">
+			<header className={s.header} {...ticks}>
 				<div className={s.group}>
 					{/* Week or Month: one switch, its knob on the side away from the view's name. */}
 					<button
@@ -131,16 +128,14 @@ export default function CalendarPage({
 						<span className={s.dates}>
 							<h1 className={s.title}>{view === 'month' ? cursor.getFullYear() : range}</h1>
 							{compact && (
-								<TourSpot id="calendar-people">
-									<PeopleFilter
-										members={members}
-										tasks={tasks}
-										progress={progress}
-										focus={focus}
-										onFocus={onFocus}
-										folded
-									/>
-								</TourSpot>
+								<PeopleFilter
+									members={members}
+									tasks={tasks}
+									progress={progress}
+									focus={focus}
+									onFocus={onFocus}
+									folded
+								/>
 							)}
 						</span>
 					</div>

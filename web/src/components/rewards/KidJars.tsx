@@ -143,6 +143,7 @@ export default function KidJars({
 		<section
 			ref={sectionRef}
 			className={`${s.kid} ${big ? s.big : ''}`}
+			data-tour="rewards-kid"
 			style={{ '--c': kid.color } as CSSProperties}
 			aria-label={kid.name}
 		>
@@ -187,6 +188,7 @@ export default function KidJars({
 									setStage({ counts: {} });
 								})
 							}
+							data-tour="rewards-use"
 						>
 							Use stars
 						</Button>
