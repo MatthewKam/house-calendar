@@ -32,6 +32,9 @@ export const SettingsView = createContext<{
  * list); in the view, its settings while it's the one picked; in one column, a row that slides open to its
  * settings (closing the one that was open) and shut again.
  */
+/** A group's row, as the tour finds it ("Look and feel" → settings-look-and-feel). */
+const tourName = (title: string) => `settings-${title.toLowerCase().replace(/\s+/g, '-')}`;
+
 export function Group({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
 	const { view, open, close, mode } = useContext(SettingsView);
 	const isOpen = view === title;
@@ -49,6 +52,7 @@ export function Group({ title, note, children }: { title: string; note?: string;
 				className={s.groupRow}
 				aria-current={isOpen ? 'page' : undefined}
 				onClick={() => open(title)}
+				data-tour={tourName(title)}
 			>
 				<span>{title}</span>
 				{note && <span className={s.foldNote}>{note}</span>}
@@ -64,6 +68,7 @@ export function Group({ title, note, children }: { title: string; note?: string;
 					className={s.groupRow}
 					aria-expanded={isOpen}
 					onClick={() => (isOpen ? close() : open(title))}
+					data-tour={tourName(title)}
 				>
 					<span>{title}</span>
 					{note && <span className={s.foldNote}>{note}</span>}

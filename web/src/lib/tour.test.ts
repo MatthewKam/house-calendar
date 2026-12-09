@@ -12,7 +12,8 @@ describe('the tour', () => {
 		}
 		// It starts on Today and ends in Settings, where it can be played again.
 		expect(TOUR_STOPS[0].page).toBe('today');
-		expect(TOUR_STOPS.at(-1)!.id).toBe('tour-again');
+		expect(TOUR_STOPS.at(-1)!.page).toBe('settings');
+		expect(TOUR_STOPS.at(-1)!.body).toMatch(/tour again/);
 	});
 
 	it('goes through each section once, in one go, in the order of its contents', () => {

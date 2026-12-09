@@ -34,6 +34,8 @@ import { Segmented } from '../ui/Segmented';
 import { Input, Select } from '../ui/Field';
 import { Button } from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
+import { TourSpot } from '../tour/Tour';
+import { useTourScene } from '../../lib/tour';
 
 /**
  * The time there is, and which recipes fit it: up to so many minutes, or the long ones (over an hour). A
@@ -191,6 +193,9 @@ export default function RecipesPage({
 			(prep === '' || (prep === 'tonight') === longestPrep(r) < OVERNIGHT),
 	);
 	const opened = recipes.find((r) => r.id === open) ?? null;
+	// The tour shows the first recipe (its groceries, cooking and sharing), without it being a step of its own.
+	const tourRecipe = useTourScene().recipe ? (recipes[0] ?? null) : null;
+	const onScreen = opened ?? tourRecipe;
 	// An open recipe is a step of its own: Back or a swipe closes it before leaving Recipes. Not the one a
 	// link brought us here for (a meal on Today): Back from it goes straight back where the link was.
 	// Its ‹ Back is on the recipe only: Recipes behind it takes the link's way back for it, so it shows none.
@@ -214,12 +219,12 @@ export default function RecipesPage({
 
 	return (
 		<section className={s.page} aria-label="Recipes" {...tapArea}>
-			<header className={s.pageHead} data-tour="recipes-head">
+			<header className={s.pageHead}>
 				<h1 className={s.pageTitle}>Recipes</h1>
 				<span className={s.headButtons}>
 					{/* Out of ideas: dishes to try (with Claude on the server). */}
 					{parent && reading?.on && (
-						<Button icon="✨" onClick={() => setIdeas({ kind: '' })}>
+						<Button icon="✨" onClick={() => setIdeas({ kind: '' })} data-tour="recipes-ideas">
 							Dish ideas
 						</Button>
 					)}
@@ -228,17 +233,19 @@ export default function RecipesPage({
 			{parent && !plusInBar && <Fab label="Add a recipe" onClick={() => setAdding(true)} />}
 
 			{/* Two tabs: the recipes saved over time, and the days ahead to put them on. */}
-			<Segmented
-				tabs
-				className={s.pageTabs}
-				label="Recipes or plan ahead"
-				value={tab}
-				onChange={pickTab}
-				options={[
-					{ id: 'recipes', label: 'Recipes' },
-					{ id: 'plan', label: 'Plan ahead' },
-				]}
-			/>
+			<TourSpot id="recipes-plan">
+				<Segmented
+					tabs
+					className={s.pageTabs}
+					label="Recipes or plan ahead"
+					value={tab}
+					onChange={pickTab}
+					options={[
+						{ id: 'recipes', label: 'Recipes' },
+						{ id: 'plan', label: 'Plan ahead' },
+					]}
+				/>
+			</TourSpot>
 			{tab === 'plan' ? (
 				<div className={s.scroll}>
 					<PlanAhead
@@ -516,12 +523,12 @@ export default function RecipesPage({
 					<span className={s.dropBox}>Drop the recipe's pictures</span>
 				</div>
 			)}
-			{opened && (
+			{onScreen && (
 				<RecipeView
-					recipe={opened}
+					recipe={onScreen}
 					parent={parent}
 					back={
-						opened.id === linked.current?.id ? { to: linked.current.from, onBack: () => history.back() } : undefined
+						onScreen.id === linked.current?.id ? { to: linked.current.from, onBack: () => history.back() } : undefined
 					}
 					onClose={() => {
 						// Closed by hand: opened again, it's a step like any other.

@@ -73,9 +73,17 @@ function findFirst(ids: string[]): { el: Element; box: Box } | null {
 	return null;
 }
 
-/** The page's button in the nav bar (on a phone, More, for the pages behind it). */
+/**
+ * The page's button in the nav bar (on a phone, More, for the pages behind it); null while something's
+ * over it (a recipe open full screen on a phone covers the bar).
+ */
 function findNav(page: Page): Box | null {
-	return (find(`nav-${page}`) ?? find('nav-more'))?.box ?? null;
+	const nav = find(`nav-${page}`) ?? find('nav-more');
+	if (!nav) return null;
+	const { x, y, w, h } = nav.box;
+	// What's on top there, under the tour's own dimming.
+	const top = document.elementsFromPoint(x + w / 2, y + h / 2).find((el) => !el.closest('[data-tour-layer]'));
+	return top && nav.el.contains(top) ? nav.box : null;
 }
 
 /** A box grown by `pad` all round. */
@@ -262,7 +270,7 @@ export default function Tour({
 
 	return (
 		// Taps anywhere but the bubble do nothing while the tour is on.
-		<div className={s.tour} onPointerDown={(e) => e.target === e.currentTarget && e.preventDefault()}>
+		<div className={s.tour} data-tour-layer onPointerDown={(e) => e.target === e.currentTarget && e.preventDefault()}>
 			<svg className={s.dim} width={view.w} height={view.h} aria-hidden="true">
 				<path
 					d={`M0 0 H${view.w} V${view.h} H0 Z ${hole} ${nav ? roundBox(nav, NAV_RADIUS) : ''}`}
