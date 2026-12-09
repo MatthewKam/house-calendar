@@ -224,10 +224,11 @@ export default function App() {
 	// The tour (components/tour): a grown-up's first visit (after the setup steps, which AuthGate shows
 	// first), and again from Settings. It goes page to page by itself, and ends back where it started.
 	const qc = useQueryClient();
-	const [tour, setTour] = useState<{ from: Page } | null>(null);
+	// From Settings it opens on its contents, to start at the beginning or jump to a part.
+	const [tour, setTour] = useState<{ from: Page; contents?: boolean } | null>(null);
 	const startTour = useCallback(() => {
 		setOpen(null);
-		setTour({ from: page });
+		setTour({ from: page, contents: true });
 	}, [page]);
 	const firstVisit =
 		signedIn?.kind === 'user' && signedIn.role === 'guardian' && signedIn.tourSeen === false && !kidView;
@@ -740,7 +741,7 @@ export default function App() {
 			{/* Just signed in on the website: offer a passkey for next time. */}
 			<PasskeyOffer />
 
-			{tour && <Tour stops={TOUR_STOPS} page={page} onPage={go} onDone={endTour} />}
+			{tour && <Tour stops={TOUR_STOPS} page={page} onPage={go} onDone={endTour} startOnContents={tour.contents} />}
 
 			<Floats>
 				{/* "Time to leave" alerts, on whichever page is showing (above the screen saver too). */}

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { TOUR_STOPS, around, passOver, placeBubble, whereLabel } from './tour';
+import { TOUR_SECTIONS, TOUR_STOPS, around, contents, inSection, passOver, placeBubble, whereLabel } from './tour';
 
 describe('the tour', () => {
 	it('has one stop for each part it lights, each with words', () => {
 		const ids = TOUR_STOPS.map((s) => s.id);
 		expect(new Set(ids).size).toBe(ids.length);
 		for (const s of TOUR_STOPS) {
+			expect(s.spots.length).toBeGreaterThan(0);
 			expect(s.title.length).toBeGreaterThan(0);
 			expect(s.body.length).toBeGreaterThan(0);
 		}
@@ -14,9 +15,19 @@ describe('the tour', () => {
 		expect(TOUR_STOPS.at(-1)!.id).toBe('tour-again');
 	});
 
-	it('visits each page once, in one go', () => {
-		const pages = TOUR_STOPS.map((s) => s.page).filter((p, i, all) => p !== all[i - 1]);
-		expect(new Set(pages).size).toBe(pages.length);
+	it('goes through each section once, in one go, in the order of its contents', () => {
+		const sections = TOUR_STOPS.map((s) => s.section).filter((x, i, all) => x !== all[i - 1]);
+		expect(new Set(sections).size).toBe(sections.length);
+		const order = TOUR_SECTIONS.map((x) => x.id);
+		expect(sections).toEqual(order.filter((x) => sections.includes(x)));
+	});
+
+	it('lists each section in its contents, with its first stop and how many it has', () => {
+		const toc = contents(TOUR_STOPS);
+		expect(toc[0]).toMatchObject({ id: 'today', name: 'Today', first: 0 });
+		expect(toc.reduce((n, x) => n + x.count, 0)).toBe(TOUR_STOPS.length);
+		for (const x of toc) expect(TOUR_STOPS[x.first].section).toBe(x.id);
+		expect(inSection(TOUR_STOPS, toc[1].first)).toEqual({ at: 0, of: toc[1].count });
 	});
 
 	it("says which page it's on, and which of its stops", () => {

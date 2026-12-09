@@ -121,19 +121,45 @@
 	font-size: var(--text-sm);
 	font-weight: var(--weight-semibold);
 }
-.close {
+.headButtons {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+}
+
+/* The contents: a button for each section (two across), to jump to its first stop. */
+.toc {
 	display: grid;
-	place-items: center;
-	width: var(--tap-sm);
-	height: var(--tap-sm);
-	margin: calc(var(--space-2) * -1) calc(var(--space-3) * -1) calc(var(--space-2) * -1) 0;
-	border: 0;
-	border-radius: var(--radius-round);
-	background: none;
-	color: var(--muted);
-	font-size: var(--text-xl);
-	line-height: 1;
+	grid-template-columns: 1fr 1fr;
+	gap: var(--space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.tocItem {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	width: 100%;
+	min-height: var(--tap);
+	padding: var(--space-2) var(--space-3);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
+	background: var(--surface);
+	color: var(--text);
+	font: inherit;
+	font-weight: var(--weight-semibold);
+	text-align: left;
 	cursor: pointer;
+}
+.tocOn {
+	border-color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.tocCount {
+	color: var(--muted);
+	font-size: var(--text-xs);
+	font-weight: var(--weight-regular);
 }
 
 .title {

@@ -1,140 +1,223 @@
 // The app's tour (components/tour/Tour.tsx): the page dims, and a lit window moves from one part of the
-// app to the next, each with a bubble saying what it is (Back / Next, × to skip). It goes from page to
-// page by itself, phone or tablet. It plays the first time a grown-up opens the app (after the setup
-// steps), and again from Settings. Words here; each part it lights is marked with TourSpot (or a
-// data-tour attribute) where it's drawn.
+// app to the next, each with a bubble saying what it is (Back / Next, Contents to jump to a section,
+// Leave tour). It goes from page to page by itself, phone or tablet. It plays the first time a grown-up
+// opens the app (after the setup steps), and again from Settings (starting on its contents). Words
+// here; each part it lights is marked with TourSpot (or a data-tour attribute) where it's drawn.
 
+import { useSyncExternalStore } from 'react';
 import type { Page } from '../components/nav/NavBar';
 
+/** The tour's sections, in order: its contents, and the name the bubble shows ("Lists · 3 of 4"). */
+export const TOUR_SECTIONS = [
+	{ id: 'today', name: 'Today' },
+	{ id: 'calendar', name: 'Calendar' },
+	{ id: 'tasks', name: 'Tasks' },
+	{ id: 'lists', name: 'Lists' },
+	{ id: 'rewards', name: 'Rewards' },
+	{ id: 'photos', name: 'Photos' },
+	{ id: 'recipes', name: 'Recipes' },
+	{ id: 'say', name: 'Say it' },
+	{ id: 'snap', name: 'Snap it' },
+	{ id: 'settings', name: 'Settings' },
+] as const;
+export type TourSection = (typeof TOUR_SECTIONS)[number]['id'];
+
+/** What a page shows while the tour is at a stop, beyond what it lights (pages read it with useTourScene). */
+export interface TourScene {
+	/** The calendar in month or week view, whatever's been picked (put back when the tour moves on). */
+	calendarView?: 'month' | 'week';
+	/** Recipes: the first recipe open. */
+	recipe?: boolean;
+}
+
 export interface TourStop {
-	/** The data-tour name of the part it lights. */
+	/** This stop, among them all. */
 	id: string;
-	/** The page that part is on: the tour goes there first. */
+	section: TourSection;
+	/** The page its part is on: the tour goes there first. */
 	page: Page;
+	/**
+	 * The data-tour names of the part it lights: the first one there (a tablet's side-bar button, else the
+	 * phone's +, say). None there: the bubble shows in the middle, the page's nav button lit.
+	 */
+	spots: string[];
+	/** None of its spots there: passed over, not shown in the middle (a part some devices never have). */
+	skipIfMissing?: boolean;
+	scene?: TourScene;
 	title: string;
 	body: string;
 }
 
-/** Each page's name, as the bubble shows where the tour is ("Calendar · 2 of 3"). */
-export const TOUR_PAGE_NAMES: Record<Page, string> = {
-	today: 'Today',
-	calendar: 'Calendar',
-	tasks: 'Tasks',
-	lists: 'Lists',
-	rewards: 'Rewards',
-	photos: 'Photos',
-	recipes: 'Recipes',
-	settings: 'Settings',
-};
-
-/** Every stop, in order. A part that isn't there (no kids yet, say) is passed over. */
+/** Every stop, in order. */
 export const TOUR_STOPS: TourStop[] = [
 	{
 		id: 'today-head',
+		section: 'today',
 		page: 'today',
+		spots: ['today-head'],
 		title: 'Welcome to Sprig',
 		body: 'Here’s a quick look around. Today is your day at a glance: the time, the date and the weather where you are.',
 	},
 	{
 		id: 'today-calendar',
+		section: 'today',
 		page: 'today',
+		spots: ['today-calendar'],
 		title: 'What’s on today',
 		body: 'Today’s events for the whole family. Tap one to see where it is, who’s going and what to bring.',
 	},
 	{
 		id: 'today-tasks',
+		section: 'today',
 		page: 'today',
+		spots: ['today-tasks'],
 		title: 'Your tasks',
 		body: 'Your own to-dos for today, with a reminder if you want one.',
 	},
 	{
 		id: 'today-kids',
+		section: 'today',
 		page: 'today',
+		spots: ['today-kids'],
 		title: 'The kids’ day',
 		body: 'Each kid’s tasks and stars for today. Tap to see more.',
 	},
 	{
-		id: 'plus',
+		id: 'today-plus',
+		section: 'today',
 		page: 'today',
+		spots: ['plus'],
 		title: 'Add anything',
 		body: 'The + adds an event, a task or a list item from any page. Say it out loud or snap a flyer, and Sprig fills it in.',
 	},
 	{
 		id: 'calendar-view',
+		section: 'calendar',
 		page: 'calendar',
+		spots: ['calendar-view'],
 		title: 'Week or month',
 		body: 'Switch between the week and the month, and step back and forward. Today brings you back.',
 	},
 	{
 		id: 'calendar-people',
+		section: 'calendar',
 		page: 'calendar',
+		spots: ['calendar-people'],
 		title: 'Just one person',
 		body: 'Pick names to see only their events and tasks. Each person has their own color.',
 	},
 	{
 		id: 'calendar-days',
+		section: 'calendar',
 		page: 'calendar',
+		spots: ['calendar-days'],
 		title: 'Your calendar',
 		body: 'Tap a day to see it, and an event to change it. Your iPhone, Google and team calendars all show here (Settings → Calendars).',
 	},
 	{
 		id: 'tasks-head',
+		section: 'tasks',
 		page: 'tasks',
+		spots: ['tasks-head'],
 		title: 'Tasks',
 		body: 'Everyday jobs for each kid, and for you. Add your own or pick from ideas for their age.',
 	},
 	{
 		id: 'tasks-kid',
+		section: 'tasks',
 		page: 'tasks',
+		spots: ['tasks-kid'],
 		title: 'A kid’s list',
 		body: 'Tick a task when it’s done and a star flies to their jar. Locked, kids can tick but not change the list.',
 	},
 	{
 		id: 'lists-head',
+		section: 'lists',
 		page: 'lists',
+		spots: ['lists-head'],
 		title: 'Lists',
 		body: 'Shopping and to-do lists the whole family shares. They change on every phone straight away. Choose lists picks which ones show.',
 	},
 	{
 		id: 'lists-card',
+		section: 'lists',
 		page: 'lists',
+		spots: ['lists-card'],
 		title: 'A list',
 		body: 'Tap an item to tick it off. The list’s ⋯ sorts it, shops together, or keeps it in step with Apple Reminders.',
 	},
 	{
 		id: 'rewards-head',
+		section: 'rewards',
 		page: 'rewards',
+		spots: ['rewards-head'],
 		title: 'Rewards',
 		body: 'Stars fill each kid’s jar. Set what a full jar earns: a trip to the park, a new book, anything.',
 	},
 	{
 		id: 'photos-head',
+		section: 'photos',
 		page: 'photos',
+		spots: ['photos-head'],
 		title: 'Photos',
 		body: 'Family photos and videos, kept together. On a tablet they play as a slideshow when it’s resting.',
 	},
 	{
 		id: 'recipes-head',
+		section: 'recipes',
 		page: 'recipes',
+		spots: ['recipes-head'],
 		title: 'Recipes',
 		body: 'Add a recipe from a link, a photo or pasted words. Plan dinners, cook today, and share a recipe with anyone.',
 	},
 	{
 		id: 'tour-again',
+		section: 'settings',
 		page: 'settings',
+		spots: ['tour-again'],
 		title: 'Settings',
 		body: 'Your family, calendars, alerts, look and feel, and kid mode. You can take this tour again here any time.',
 	},
 ];
 
-/** Where the bubble says the tour is: the page's name, and which of its stops this is. */
-export function whereLabel(stops: TourStop[], index: number): string {
-	const stop = stops[index];
-	const onPage = stops.filter((s) => s.page === stop.page);
-	const name = TOUR_PAGE_NAMES[stop.page];
-	if (onPage.length === 1) return name;
-	return `${name} · ${onPage.indexOf(stop) + 1} of ${onPage.length}`;
+/** A section's name. */
+export const sectionName = (id: TourSection) => TOUR_SECTIONS.find((x) => x.id === id)!.name;
+
+/** The sections the tour has stops in, in order, each with its first stop and how many. */
+export function contents(stops: TourStop[]): { id: TourSection; name: string; first: number; count: number }[] {
+	return TOUR_SECTIONS.flatMap(({ id, name }) => {
+		const first = stops.findIndex((st) => st.section === id);
+		return first < 0 ? [] : [{ id, name, first, count: stops.filter((st) => st.section === id).length }];
+	});
 }
+
+/** Which of its section's stops this is, and how many there are. */
+export function inSection(stops: TourStop[], index: number): { at: number; of: number } {
+	const mine = stops.filter((st) => st.section === stops[index].section);
+	return { at: mine.indexOf(stops[index]), of: mine.length };
+}
+
+/** Where the bubble says the tour is: the section's name, and which of its stops this is. */
+export function whereLabel(stops: TourStop[], index: number): string {
+	const name = sectionName(stops[index].section);
+	const { at, of } = inSection(stops, index);
+	return of === 1 ? name : `${name} · ${at + 1} of ${of}`;
+}
+
+// What the pages show for the stop the tour is at (TourScene): set by the tour, read by the pages.
+let scene: TourScene = {};
+const watchers = new Set<() => void>();
+export function setTourScene(next: TourScene) {
+	if (next.calendarView === scene.calendarView && next.recipe === scene.recipe) return;
+	scene = next;
+	for (const w of watchers) w();
+}
+const watch = (w: () => void) => {
+	watchers.add(w);
+	return () => watchers.delete(w);
+};
+/** The tour's scene for this page: empty when the tour's off or wants nothing changed. */
+export const useTourScene = () => useSyncExternalStore(watch, () => scene);
 
 /**
  * After a stop whose part isn't there: the next one in the same direction, or, going back from the
