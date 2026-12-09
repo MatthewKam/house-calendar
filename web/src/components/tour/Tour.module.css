@@ -29,6 +29,17 @@
 	fill: none;
 	stroke: var(--accent);
 	stroke-width: 3;
+	animation: fade-in 0.3s ease-out;
+}
+@keyframes fade-in {
+	from {
+		opacity: 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.ring {
+		animation: none;
+	}
 }
 /* The page's button in the nav bar: lit the whole time the tour is on its page, with a lighter ring. */
 .navRing {
@@ -48,11 +59,17 @@
 	border: 2px solid var(--accent);
 	border-radius: var(--radius-lg);
 	box-shadow: var(--shadow-xl);
-	animation: appear 0.2s ease-out;
 }
-/* Looking for the part (a page still opening): the bubble waits out of sight. */
+/* Looking for the part (a page still opening, or the pause after moving to it): the bubble waits out of sight. */
 .waiting {
 	visibility: hidden;
+}
+/* Its part lit: on the same page the bubble fades in; on a new page it slides down into place. */
+.shown {
+	animation: appear 0.2s ease-out;
+}
+.slideIn {
+	animation: slide-down 0.4s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 @keyframes appear {
 	from {
@@ -60,8 +77,15 @@
 		transform: translateY(4px);
 	}
 }
+@keyframes slide-down {
+	from {
+		opacity: 0;
+		transform: translateY(-28px);
+	}
+}
 @media (prefers-reduced-motion: reduce) {
-	.bubble {
+	.shown,
+	.slideIn {
 		animation: none;
 	}
 }
