@@ -116,6 +116,7 @@ export default function NavBar({ page, onPage, onSettings, lock, phone, center, 
 			aria-current={page === p ? 'page' : undefined}
 			onClick={() => onPage(p)}
 			aria-label={label}
+			data-tour={`nav-${p}`}
 		>
 			{icon}
 			<span className={s.label}>{label}</span>
@@ -171,6 +172,7 @@ export default function NavBar({ page, onPage, onSettings, lock, phone, center, 
 				aria-current={page === 'settings' ? 'page' : undefined}
 				onClick={onSettings}
 				aria-label="Settings"
+				data-tour="nav-settings"
 			>
 				<SettingsIcon />
 				<span className={s.label}>Settings</span>
@@ -201,6 +203,7 @@ function BottomBar({ page, onPage, onSettings, lock, center }: Omit<Props, 'phon
 			aria-current={page === p ? 'page' : undefined}
 			aria-label={short ? label : undefined}
 			onClick={() => onPage(p)}
+			data-tour={`nav-${p}`}
 		>
 			{icon}
 			<span>{short ?? label}</span>
@@ -222,6 +225,7 @@ function BottomBar({ page, onPage, onSettings, lock, center }: Omit<Props, 'phon
 					className={`${s.tab} ${inMore || more || page === 'settings' ? s.tabOn : ''}`}
 					aria-expanded={more}
 					onClick={() => setMore(!more)}
+					data-tour="nav-more"
 				>
 					<MoreIcon />
 					<span>More</span>
