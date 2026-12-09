@@ -264,7 +264,7 @@ export default function PhotosPage({ onPreview, incoming, onTaken, plusInBar }: 
 
 	return (
 		<section className={s.page} aria-label="Photos" {...drag} {...tapArea}>
-			<header className={s.pageHead}>
+			<header className={s.pageHead} data-tour="photos-head">
 				<h1 className={s.pageTitle}>Photos</h1>
 				<div className={s.actions}>
 					{parent && (

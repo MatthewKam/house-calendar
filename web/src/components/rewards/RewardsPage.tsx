@@ -83,7 +83,7 @@ export default function RewardsPage({ today, members, plusInBar }: Props) {
 
 	return (
 		<section className={s.page} aria-label="Rewards" {...tapArea}>
-			<header className={s.pageHead}>
+			<header className={s.pageHead} data-tour="rewards-head">
 				<div>
 					<h1 className={s.pageTitle}>Rewards</h1>
 				</div>
