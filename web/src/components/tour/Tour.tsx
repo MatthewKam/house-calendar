@@ -53,6 +53,15 @@ const same = (a: Box | null, b: Box | null) =>
 	a === b || (!!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h);
 const overlap = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
+/** A box cut to the screen (less its scroll bar), so a part running past the edge stays ringed all round. */
+function onScreen(b: Box): Box {
+	const right = Math.min(b.x + b.w, document.documentElement.clientWidth - 2);
+	const bottom = Math.min(b.y + b.h, document.documentElement.clientHeight - 2);
+	const x = Math.max(2, b.x);
+	const y = Math.max(2, b.y);
+	return { x, y, w: Math.max(0, right - x), h: Math.max(0, bottom - y) };
+}
+
 /** A rounded box, as an SVG path (a hole in the dimming). */
 function roundBox(b: Box, r: number): string {
 	return (
@@ -104,7 +113,7 @@ export default function Tour({
 		const look = Math.max(LOOK_OPEN_MS, LOOK_MS - (started - pageSince.current.at));
 		const tick = () => {
 			const nav = findNav(page);
-			const navLit = nav && grow(nav, NAV_PAD);
+			const navLit = nav && onScreen(grow(nav, NAV_PAD));
 			setNavBox((was) => (same(was, navLit) ? was : navLit));
 			const found = find(stop.id);
 			if (found) {
@@ -112,7 +121,7 @@ export default function Tour({
 					scrolled = true;
 					found.el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
 				}
-				const b = grow(found.box, PAD);
+				const b = onScreen(grow(found.box, PAD));
 				setBox((was) => (same(was, b) ? was : b));
 			} else if (!scrolled && performance.now() - started > look) {
 				const then = passOver(stops.length, at.index, at.dir);

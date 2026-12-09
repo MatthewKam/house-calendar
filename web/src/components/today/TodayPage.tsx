@@ -379,30 +379,33 @@ export default function TodayPage({
 
 	return (
 		<section className={s.page} aria-label="Today" {...tapArea}>
-			<header className={`${s.head} ${scrolled ? s.scrolled : ''}`} data-tour="today-head">
-				<div className={s.headText}>
-					<h1 className={s.hello}>
-						{greeting(now)}
-						{meMember ? `, ${firstName(meMember.name)}` : ''}
-					</h1>
-					<div className={s.date}>
-						<span className={`${s.nowrap} ${s.time}`}>{timeLabel(now)}</span> · {longDate(now)}
+			<header className={`${s.head} ${scrolled ? s.scrolled : ''}`}>
+				{/* The tour lights the words and the weather: the header itself runs edge to edge. */}
+				<TourSpot id="today-head">
+					<div className={s.headText}>
+						<h1 className={s.hello}>
+							{greeting(now)}
+							{meMember ? `, ${firstName(meMember.name)}` : ''}
+						</h1>
+						<div className={s.date}>
+							<span className={`${s.nowrap} ${s.time}`}>{timeLabel(now)}</span> · {longDate(now)}
+						</div>
 					</div>
-				</div>
-				{weatherQuery.isPending && (
-					<Loading label="Loading the weather" className={s.headWeather}>
-						<Skeleton width="4.5rem" height="2.2rem" />
-					</Loading>
-				)}
-				{weather && look && (
-					<div className={s.headWeather} aria-label={`${weather.temp}°, feels like ${weather.feels}°, ${look.label}`}>
-						<span className={s.headIcon} aria-hidden="true">
-							{look.icon}
-						</span>
-						<span className={s.headTemp}>{weather.temp}°</span>
-						<span className={s.headFeels}>Feels {weather.feels}°</span>
-					</div>
-				)}
+					{weatherQuery.isPending && (
+						<Loading label="Loading the weather" className={s.headWeather}>
+							<Skeleton width="4.5rem" height="2.2rem" />
+						</Loading>
+					)}
+					{weather && look && (
+						<div className={s.headWeather} aria-label={`${weather.temp}°, feels like ${weather.feels}°, ${look.label}`}>
+							<span className={s.headIcon} aria-hidden="true">
+								{look.icon}
+							</span>
+							<span className={s.headTemp}>{weather.temp}°</span>
+							<span className={s.headFeels}>Feels {weather.feels}°</span>
+						</div>
+					)}
+				</TourSpot>
 			</header>
 
 			<div className={s.scroll} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 8)}>
