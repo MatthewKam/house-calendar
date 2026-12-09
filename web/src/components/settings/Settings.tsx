@@ -288,7 +288,7 @@ export default function Settings({ members, onLeave, onKidMode, onTour }: Props)
 	// The app's tour, again (it ends back here).
 	const tourButton = onTour && (
 		<div className={s.tour}>
-			<Button icon="🧭" onClick={onTour} data-tour="tour-again">
+			<Button icon="🧭" onClick={onTour}>
 				Take the tour
 			</Button>
 		</div>

@@ -12,6 +12,7 @@ export default function Fab({ label, onClick }: { label: string; onClick: () => 
 			}}
 			aria-label={label}
 			title={label}
+			data-tour="add"
 		>
 			<svg viewBox="0 0 24 24" aria-hidden="true">
 				<path d="M12 5v14M5 12h14" />

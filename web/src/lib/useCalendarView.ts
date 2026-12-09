@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { addDays, addMonths, dayKey, fromDayKey, monthGridDays, startOfWeek } from './dates';
 import { useSetSetting, useSettings } from './queries';
+import { useTourScene } from './tour';
 import { COMPACT_CALENDAR, useMediaQuery } from './useMediaQuery';
 
 export type View = 'month' | 'week';
@@ -34,7 +35,9 @@ function read() {
 export function useCalendarView(today: string) {
 	const settings = useSettings();
 	const setSetting = useSetSetting();
-	const view: View = settings.data?.view === 'month' ? 'month' : 'week';
+	// The tour shows the month and the week in turn, without changing the one picked.
+	const tourView = useTourScene().calendarView;
+	const view: View = tourView ?? (settings.data?.view === 'month' ? 'month' : 'week');
 	// Any day inside the month or week on screen.
 	const [kept] = useState(() => keptPlace(today));
 	const [cursor, setCursor] = useState(() => (kept ? fromDayKey(kept.cursor) : new Date()));

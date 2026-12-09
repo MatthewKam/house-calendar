@@ -167,6 +167,7 @@ export default function WeekTimeline({ days, today, selected, events, members, o
 								} as CSSProperties
 							}
 							data-busy={b.ev.busy || undefined}
+							data-tour="calendar-event"
 							onClick={() => onOpen(b.ev, dayKey(days[b.from]))}
 							title={b.ev.allDay ? b.ev.title : `${b.ev.title}, from ${timeLabel(b.ev.start)}`}
 						>
@@ -263,6 +264,7 @@ export function TimedEvent({
 				} as CSSProperties
 			}
 			data-busy={p.ev.busy || undefined}
+			data-tour="calendar-event"
 			onClick={(e) => {
 				e.stopPropagation();
 				onOpen(p.ev, dayKey(day));

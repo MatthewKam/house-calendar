@@ -428,6 +428,7 @@ export default function WeekCarousel({ days, today, main, events, members, onMai
 																className={`${s.allDay} ${isOver(ev, now) ? t.past : ''}`}
 																style={eventPaint(ev, members).vars}
 																data-busy={ev.busy || undefined}
+																data-tour="calendar-event"
 																onClick={(e) => {
 																	e.stopPropagation();
 																	onOpen(ev, key);

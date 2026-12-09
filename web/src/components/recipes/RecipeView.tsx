@@ -414,6 +414,7 @@ export default function RecipeView({
 						size="sm"
 
 						disabled={groceries.isPending}
+						data-tour="recipe-groceries"
 						onClick={() =>
 							groceries.mutate(
 								{ section: r.title, lines: missing.map(({ i }) => ingredientLine(i, scale)) },
@@ -498,6 +499,7 @@ export default function RecipeView({
 									setSharing(!sharing);
 								}}
 								aria-label="Share the recipe"
+								data-tour="recipe-share"
 								aria-haspopup={canSendLink ? 'menu' : undefined}
 								aria-expanded={canSendLink ? sharing : undefined}
 							>
@@ -796,7 +798,13 @@ export default function RecipeView({
 										cooking this · Join
 									</Button>
 								)}
-								<Button variant="primary" size="lg" className={s.startCooking} onClick={startCooking}>
+								<Button
+									variant="primary"
+									size="lg"
+									className={s.startCooking}
+									onClick={startCooking}
+									data-tour="recipe-cook"
+								>
 									Start cooking
 								</Button>
 							</>

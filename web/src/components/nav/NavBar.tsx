@@ -133,12 +133,12 @@ export default function NavBar({ page, onPage, onSettings, lock, phone, center, 
 			{item('recipes', 'Recipes', <RecipesIcon />)}
 			{capture && (
 				<>
-					<button className={s.item} onClick={capture.onSay} aria-label="Say it">
+					<button className={s.item} onClick={capture.onSay} aria-label="Say it" data-tour="say-it">
 						<MicIcon />
 						<span className={s.label}>Say it</span>
 					</button>
 					{/* A tablet asks: take a photo, or pick one; a computer opens its files. */}
-					<button className={s.item} onClick={() => snap.current?.click()} aria-label="Snap it">
+					<button className={s.item} onClick={() => snap.current?.click()} aria-label="Snap it" data-tour="snap-it">
 						<SnapIcon />
 						<span className={s.label}>Snap</span>
 					</button>

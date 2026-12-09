@@ -369,6 +369,7 @@ export default function ListCard({ list, members, me, onShopping, color, onColor
 							label={`Change ${list.title}`}
 							title={sprig ? 'Rename, sync or delete' : 'Remove'}
 							onClick={() => setSettingUp(true)}
+							data-tour="list-menu"
 						/>
 					)}
 				</div>
@@ -401,7 +402,7 @@ export default function ListCard({ list, members, me, onShopping, color, onColor
 					)}
 					{/* Under the name, and folded away with the list. */}
 					{sprig && (
-						<div className={s.shopping}>
+						<div className={s.shopping} data-tour="list-shopping">
 							<ShoppingButton shopping={list.shopping} me={me} members={members} onChange={onShopping} />
 						</div>
 					)}

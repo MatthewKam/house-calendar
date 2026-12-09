@@ -1,12 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Page } from '../nav/NavBar';
 import { Button } from '../ui/Button';
-import { around, passOver, placeBubble, whereLabel, type Box, type TourStop } from '../../lib/tour';
+import {
+	around,
+	contents,
+	inSection,
+	passOver,
+	placeBubble,
+	setTourScene,
+	whereLabel,
+	type Box,
+	type TourStop,
+} from '../../lib/tour';
 import s from './Tour.module.css';
 
 // The app's tour: the page dims, and a lit window moves from one part of the app to the next, each with
-// a bubble saying what it is (Back / Next, × to skip). It goes to each part's page itself, scrolls the
-// part into view and follows it as the page moves. Nothing under the dimming can be tapped until it
+// a bubble saying what it is (Back / Next, Contents to jump to a section, Leave tour). It goes to each
+// part's page itself, scrolls the part into view and follows it as the page moves. Nothing under the dimming can be tapped until it
 // ends. Words and the order in lib/tour.ts.
 
 /** Room around a lit part, and its corners; and around the lit page's button in the nav bar. */
@@ -19,7 +29,7 @@ const GAP = 14;
 const EDGE = 12;
 const BUBBLE_MAX = 380;
 /** How long to look for a part on a page that's just opened (it may still be loading), and on one that's been open a while. */
-const LOOK_MS = 1600;
+const LOOK_MS = 1400;
 const LOOK_OPEN_MS = 250;
 /** On to another page: the pause before its first part lights and the bubble slides down to it. */
 const SWITCH_MS = 450;
@@ -33,20 +43,47 @@ export function TourSpot({ id, children }: { id: string; children: ReactNode }) 
 	);
 }
 
-/** Where a part is on screen now: its own box, or (a TourSpot) its children's; the first that shows. */
+/**
+ * Where a part is on screen now: its own box, or (a TourSpot) its children's. Of several (each list's
+ * button, every event), the first on screen, else the first that shows.
+ */
 function find(id: string): { el: Element; box: Box } | null {
+	let first: { el: Element; box: Box } | null = null;
 	for (const el of document.querySelectorAll(`[data-tour="${id}"]`)) {
 		const own = el.getBoundingClientRect();
-		if (own.width > 0 && own.height > 0) return { el, box: around([own])! };
-		const box = around([...el.children].map((c) => c.getBoundingClientRect()));
-		if (box && el.firstElementChild) return { el: el.firstElementChild, box };
+		const found =
+			own.width > 0 && own.height > 0
+				? { el, box: around([own])! }
+				: el.firstElementChild && around([...el.children].map((c) => c.getBoundingClientRect()));
+		if (!found) continue;
+		const part = 'el' in found ? found : { el: el.firstElementChild!, box: found };
+		const { x, y, w, h } = part.box;
+		if (x < window.innerWidth && y < window.innerHeight && x + w > 0 && y + h > 0) return part;
+		first ??= part;
+	}
+	return first;
+}
+
+/** The first of these parts that's on screen. */
+function findFirst(ids: string[]): { el: Element; box: Box } | null {
+	for (const id of ids) {
+		const found = find(id);
+		if (found) return found;
 	}
 	return null;
 }
 
-/** The page's button in the nav bar (on a phone, More, for the pages behind it). */
+/**
+ * The page's button in the nav bar (on a phone, More, for the pages behind it); null while something's
+ * over it (a recipe open full screen on a phone covers the bar).
+ */
 function findNav(page: Page): Box | null {
-	return (find(`nav-${page}`) ?? find('nav-more'))?.box ?? null;
+	const nav = find(`nav-${page}`) ?? find('nav-more');
+	if (!nav) return null;
+	const { x, y, w, h } = nav.box;
+	// What's on top there, under the tour's own dimming.
+	const top = document.elementsFromPoint(x + w / 2, y + h / 2).find((el) => !el.closest('[data-tour-layer]'));
+	return top && nav.el.contains(top) ? nav.box : null;
 }
 
 /** A box grown by `pad` all round. */
@@ -79,17 +116,25 @@ export default function Tour({
 	page,
 	onPage,
 	onDone,
+	startOnContents = false,
 }: {
 	stops: TourStop[];
 	/** The page showing, and going to another. */
 	page: Page;
 	onPage: (page: Page) => void;
-	/** Ended: finished (Got it) or skipped (× or Esc). */
+	/** Ended: finished (Got it) or left (Leave tour, or Esc). */
 	onDone: () => void;
+	/** Open on the contents (from Settings), to start at the beginning or jump to a section. */
+	startOnContents?: boolean;
 }) {
 	const [at, setAt] = useState<{ index: number; dir: 1 | -1 }>({ index: 0, dir: 1 });
+	// Not started: the contents, waiting for a pick. Contents open mid-tour: over the stop it's at.
+	const [started, setStarted] = useState(!startOnContents);
+	const [showContents, setShowContents] = useState(startOnContents);
 	const [box, setBox] = useState<Box | null>(null);
-	// The page of the last stop that lit, and whether this stop is the first on a new page (it pauses, then slides in).
+	// The bubble showing: its part lit, or (the part not there) in the middle of the screen.
+	const [ready, setReady] = useState(false);
+	// The page of the last stop that showed, and whether this stop is the first on a new page (it pauses, then slides in).
 	const litPage = useRef<Page | null>(null);
 	const [switched, setSwitched] = useState(false);
 	// The page's button in the nav bar, lit the whole time the tour is on that page.
@@ -97,56 +142,74 @@ export default function Tour({
 	const [view, setView] = useState({ w: window.innerWidth, h: window.innerHeight });
 	const bubble = useRef<HTMLDivElement>(null);
 	const [bubbleH, setBubbleH] = useState(0);
-	// When the page showing came up, so a part missing from a page that's been open a while is passed over sooner.
+	// When the page showing came up, so a part missing from a page that's been open a while is given up on sooner.
 	const pageSince = useRef({ page, at: performance.now() });
 	if (pageSince.current.page !== page) pageSince.current = { page, at: performance.now() };
 	const stop = stops[at.index];
 	const last = at.index === stops.length - 1;
+	const onContents = showContents || !started;
 
-	// Each stop: go to its page, wait for its part, scroll it into view, then follow it each frame
-	// (the page scrolling, a card loading above it). A part that never shows is passed over.
+	// Each stop: set the page's scene (month view, a recipe open), go to its page, wait for its part,
+	// scroll it into view, then follow it each frame (the page scrolling, a card loading above it). A part
+	// that never shows: the bubble in the middle (or, for a part some devices never have, the next stop).
 	useEffect(() => {
-		if (!stop) return;
+		if (!started || !stop) return;
+		setTourScene(stop.scene ?? {});
 		if (stop.page !== page) {
 			setBox(null);
+			setReady(false);
 			onPage(stop.page);
 			return;
 		}
 		let frame = 0;
 		let scrolled = false;
-		const started = performance.now();
-		const look = Math.max(LOOK_OPEN_MS, LOOK_MS - (started - pageSince.current.at));
+		let gaveUp = false;
+		const t0 = performance.now();
+		const look = Math.max(LOOK_OPEN_MS, LOOK_MS - (t0 - pageSince.current.at));
 		const isSwitch = litPage.current !== null && litPage.current !== page;
 		setSwitched(isSwitch);
 		const tick = () => {
 			const nav = findNav(page);
 			const navLit = nav && onScreen(grow(nav, NAV_PAD));
 			setNavBox((was) => (same(was, navLit) ? was : navLit));
-			const found = find(stop.id);
+			const waited = performance.now() - t0;
+			const found = findFirst(stop.spots);
 			if (found) {
 				if (!scrolled) {
 					scrolled = true;
 					found.el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
 				}
-				if (!isSwitch || performance.now() - started >= SWITCH_MS) {
+				if (!isSwitch || waited >= SWITCH_MS) {
 					litPage.current = page;
 					const b = onScreen(grow(found.box, PAD));
 					setBox((was) => (same(was, b) ? was : b));
+					setReady(true);
 				}
-			} else if (!scrolled && performance.now() - started > look) {
-				const then = passOver(stops.length, at.index, at.dir);
-				if (then) setAt(then);
-				else onDone();
-				return;
+			} else {
+				setBox(null);
+				if (!gaveUp && waited > look) {
+					if (stop.skipIfMissing) {
+						const then = passOver(stops.length, at.index, at.dir);
+						if (then) setAt(then);
+						else onDone();
+						return;
+					}
+					gaveUp = true;
+					litPage.current = page;
+					setReady(true);
+				}
 			}
 			frame = requestAnimationFrame(tick);
 		};
 		setBox(null);
+		setReady(false);
 		frame = requestAnimationFrame(tick);
 		return () => cancelAnimationFrame(frame);
 		// onPage and onDone may be new each render; the stop and the page are what matter.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [stop, page, at]);
+	}, [stop, page, at, started]);
+	// Ended: the pages back as they were.
+	useEffect(() => () => setTourScene({}), []);
 
 	useEffect(() => {
 		const resize = () => setView({ w: window.innerWidth, h: window.innerHeight });
@@ -158,20 +221,27 @@ export default function Tour({
 	const lit = box !== null;
 	useLayoutEffect(() => {
 		if (bubble.current) setBubbleH(bubble.current.offsetHeight);
-	}, [stop, lit, view.w]);
+	}, [stop, lit, ready, onContents, view.w]);
 
 	const back = () => at.index > 0 && setAt({ index: at.index - 1, dir: -1 });
 	const forward = () => (last ? onDone() : setAt({ index: at.index + 1, dir: 1 }));
+	const jump = (index: number) => {
+		setShowContents(false);
+		setStarted(true);
+		setAt({ index, dir: 1 });
+	};
 
-	// Next takes the keyboard's focus at each stop; arrows go back and forward, Esc skips.
+	// Next (or, on the contents, the first choice) takes the keyboard's focus; arrows go back and
+	// forward, Esc leaves.
 	useEffect(() => {
-		if (box) bubble.current?.querySelector<HTMLButtonElement>('[data-next]')?.focus({ preventScroll: true });
-	}, [lit, at.index]); // eslint-disable-line react-hooks/exhaustive-deps
+		if (ready || onContents)
+			bubble.current?.querySelector<HTMLButtonElement>('[data-next]')?.focus({ preventScroll: true });
+	}, [ready, onContents, at.index]);
 	useEffect(() => {
 		const key = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') onDone();
-			else if (e.key === 'ArrowRight') forward();
-			else if (e.key === 'ArrowLeft') back();
+			else if (e.key === 'ArrowRight' && !onContents) forward();
+			else if (e.key === 'ArrowLeft' && !onContents) back();
 			else return;
 			e.preventDefault();
 		};
@@ -181,64 +251,123 @@ export default function Tour({
 
 	if (!stop) return null;
 	const width = Math.min(BUBBLE_MAX, view.w - EDGE * 2);
-	const place = placeBubble(box, { vw: view.w, vh: view.h, bw: width, bh: bubbleH, gap: GAP, edge: EDGE });
+	const shownBox = started ? box : null;
+	const place = placeBubble(shownBox, { vw: view.w, vh: view.h, bw: width, bh: bubbleH, gap: GAP, edge: EDGE });
 	const nib =
-		box && place.side !== 'over' ? Math.min(width - 28, Math.max(14, box.x + box.w / 2 - place.left - 7)) : null;
-	const hole = box ? roundBox(box, RADIUS) : '';
+		shownBox && place.side !== 'over'
+			? Math.min(width - 28, Math.max(14, shownBox.x + shownBox.w / 2 - place.left - 7))
+			: null;
+	const hole = shownBox ? roundBox(shownBox, RADIUS) : '';
 	// The nav button stays lit unless the part itself runs over it (two holes overlapping would dim it again).
-	const nav = navBox && !(box && overlap(box, navBox)) ? navBox : null;
+	const nav = started && navBox && !(shownBox && overlap(shownBox, navBox)) ? navBox : null;
+	const visible = onContents ? s.shown : ready ? (switched ? s.slideIn : s.shown) : s.waiting;
+	const mine = inSection(stops, at.index);
+	const leave = (
+		<Button variant="link" size="sm" onClick={onDone}>
+			Leave tour
+		</Button>
+	);
 
 	return (
 		// Taps anywhere but the bubble do nothing while the tour is on.
-		<div className={s.tour} onPointerDown={(e) => e.target === e.currentTarget && e.preventDefault()}>
+		<div className={s.tour} data-tour-layer onPointerDown={(e) => e.target === e.currentTarget && e.preventDefault()}>
 			<svg className={s.dim} width={view.w} height={view.h} aria-hidden="true">
 				<path
 					d={`M0 0 H${view.w} V${view.h} H0 Z ${hole} ${nav ? roundBox(nav, NAV_RADIUS) : ''}`}
 					fillRule="evenodd"
 				/>
-				{box && <rect className={s.ring} x={box.x} y={box.y} width={box.w} height={box.h} rx={RADIUS} />}
+				{shownBox && (
+					<rect className={s.ring} x={shownBox.x} y={shownBox.y} width={shownBox.w} height={shownBox.h} rx={RADIUS} />
+				)}
 				{nav && <rect className={s.navRing} x={nav.x} y={nav.y} width={nav.w} height={nav.h} rx={NAV_RADIUS} />}
 			</svg>
 			<div
 				ref={bubble}
-				key={stop.id}
-				className={`${s.bubble} ${box ? (switched ? s.slideIn : s.shown) : s.waiting}`}
+				key={onContents ? 'contents' : stop.id}
+				className={`${s.bubble} ${visible}`}
 				style={{ width, left: place.left, top: place.top }}
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="tour-title"
-				aria-describedby="tour-body"
+				aria-describedby={onContents ? undefined : 'tour-body'}
 			>
 				{nib !== null && (
 					<span className={`${s.nib} ${place.side === 'below' ? s.nibUp : s.nibDown}`} style={{ left: nib }} />
 				)}
-				<div className={s.head}>
-					<span className={s.where}>{whereLabel(stops, at.index)}</span>
-					<button className={s.close} onClick={onDone} aria-label="Skip the tour">
-						×
-					</button>
-				</div>
-				<h2 id="tour-title" className={s.title}>
-					{stop.title}
-				</h2>
-				<p id="tour-body" className={s.body} aria-live="polite">
-					{stop.body}
-				</p>
-				<div className={s.foot}>
-					<span className={s.dots} role="img" aria-label={`Step ${at.index + 1} of ${stops.length}`}>
-						{stops.map((st, i) => (
-							<span key={st.id} className={`${s.dot} ${i === at.index ? s.dotOn : ''}`} />
-						))}
-					</span>
-					{at.index > 0 && (
-						<Button variant="quiet" onClick={back}>
-							Back
-						</Button>
-					)}
-					<Button data-next variant="primary" onClick={forward}>
-						{last ? 'Got it' : 'Next'}
-					</Button>
-				</div>
+				{onContents ? (
+					<>
+						<div className={s.head}>
+							<h2 id="tour-title" className={s.title}>
+								The tour
+							</h2>
+							{leave}
+						</div>
+						{!started && (
+							<Button data-next variant="primary" onClick={() => jump(0)}>
+								Start from the beginning
+							</Button>
+						)}
+						<p className={s.body}>{started ? 'Jump to a part:' : 'Or jump to a part:'}</p>
+						<ul className={s.toc}>
+							{contents(stops).map((sec, i) => (
+								<li key={sec.id}>
+									<button
+										type="button"
+										className={`${s.tocItem} ${started && sec.id === stop.section ? s.tocOn : ''}`}
+										aria-current={started && sec.id === stop.section ? 'step' : undefined}
+										data-next={started && i === 0 ? true : undefined}
+										onClick={() => jump(sec.first)}
+									>
+										<span>{sec.name}</span>
+										<span className={s.tocCount}>{sec.count === 1 ? '1 stop' : `${sec.count} stops`}</span>
+									</button>
+								</li>
+							))}
+						</ul>
+						{started && (
+							<div className={s.foot}>
+								<span className={s.dots} />
+								<Button variant="quiet" onClick={() => setShowContents(false)}>
+									Back to the tour
+								</Button>
+							</div>
+						)}
+					</>
+				) : (
+					<>
+						<div className={s.head}>
+							<span className={s.where}>{whereLabel(stops, at.index)}</span>
+							<span className={s.headButtons}>
+								<Button variant="link" size="sm" onClick={() => setShowContents(true)}>
+									Contents
+								</Button>
+								{leave}
+							</span>
+						</div>
+						<h2 id="tour-title" className={s.title}>
+							{stop.title}
+						</h2>
+						<p id="tour-body" className={s.body} aria-live="polite">
+							{stop.body}
+						</p>
+						<div className={s.foot}>
+							<span className={s.dots} role="img" aria-label={`Step ${mine.at + 1} of ${mine.of} here`}>
+								{mine.of > 1 &&
+									Array.from({ length: mine.of }, (_, i) => (
+										<span key={i} className={`${s.dot} ${i === mine.at ? s.dotOn : ''}`} />
+									))}
+							</span>
+							{at.index > 0 && (
+								<Button variant="quiet" onClick={back}>
+									Back
+								</Button>
+							)}
+							<Button data-next variant="primary" onClick={forward}>
+								{last ? 'Got it' : 'Next'}
+							</Button>
+						</div>
+					</>
+				)}
 			</div>
 		</div>
 	);

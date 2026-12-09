@@ -1,29 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { TOUR_STOPS, around, passOver, placeBubble, whereLabel } from './tour';
+import { TOUR_SECTIONS, TOUR_STOPS, around, contents, inSection, passOver, placeBubble, whereLabel } from './tour';
 
 describe('the tour', () => {
 	it('has one stop for each part it lights, each with words', () => {
 		const ids = TOUR_STOPS.map((s) => s.id);
 		expect(new Set(ids).size).toBe(ids.length);
 		for (const s of TOUR_STOPS) {
+			expect(s.spots.length).toBeGreaterThan(0);
 			expect(s.title.length).toBeGreaterThan(0);
 			expect(s.body.length).toBeGreaterThan(0);
 		}
 		// It starts on Today and ends in Settings, where it can be played again.
 		expect(TOUR_STOPS[0].page).toBe('today');
-		expect(TOUR_STOPS.at(-1)!.id).toBe('tour-again');
+		expect(TOUR_STOPS.at(-1)!.page).toBe('settings');
+		expect(TOUR_STOPS.at(-1)!.body).toMatch(/tour again/);
 	});
 
-	it('visits each page once, in one go', () => {
-		const pages = TOUR_STOPS.map((s) => s.page).filter((p, i, all) => p !== all[i - 1]);
-		expect(new Set(pages).size).toBe(pages.length);
+	it('goes through each section once, in one go, in the order of its contents', () => {
+		const sections = TOUR_STOPS.map((s) => s.section).filter((x, i, all) => x !== all[i - 1]);
+		expect(new Set(sections).size).toBe(sections.length);
+		const order = TOUR_SECTIONS.map((x) => x.id);
+		expect(sections).toEqual(order.filter((x) => sections.includes(x)));
+	});
+
+	it('lists each section in its contents, with its first stop and how many it has', () => {
+		const toc = contents(TOUR_STOPS);
+		expect(toc[0]).toMatchObject({ id: 'today', name: 'Today', first: 0 });
+		expect(toc.reduce((n, x) => n + x.count, 0)).toBe(TOUR_STOPS.length);
+		for (const x of toc) expect(TOUR_STOPS[x.first].section).toBe(x.id);
+		expect(inSection(TOUR_STOPS, toc[1].first)).toEqual({ at: 0, of: toc[1].count });
 	});
 
 	it("says which page it's on, and which of its stops", () => {
-		const calendar = TOUR_STOPS.findIndex((s) => s.id === 'calendar-people');
-		expect(whereLabel(TOUR_STOPS, calendar)).toBe('Calendar · 2 of 3');
-		const rewards = TOUR_STOPS.findIndex((s) => s.id === 'rewards-head');
-		expect(whereLabel(TOUR_STOPS, rewards)).toBe('Rewards');
+		const calendar = TOUR_STOPS.findIndex((s) => s.id === 'calendar-week');
+		expect(whereLabel(TOUR_STOPS, calendar)).toBe('Calendar · 2 of 4');
+		// A section of one stop: just its name.
+		expect(whereLabel([{ ...TOUR_STOPS[0], section: 'say' }], 0)).toBe('Say it');
 	});
 
 	it('passes over a missing part the way it was going, and turns round at the start', () => {

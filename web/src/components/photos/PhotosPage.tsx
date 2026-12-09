@@ -264,11 +264,17 @@ export default function PhotosPage({ onPreview, incoming, onTaken, plusInBar }: 
 
 	return (
 		<section className={s.page} aria-label="Photos" {...drag} {...tapArea}>
-			<header className={s.pageHead} data-tour="photos-head">
+			<header className={s.pageHead}>
 				<h1 className={s.pageTitle}>Photos</h1>
 				<div className={s.actions}>
 					{parent && (
-						<Button variant="link" size="sm" type="submit" onClick={() => setSettingsOpen(true)}>
+						<Button
+							variant="link"
+							size="sm"
+							type="submit"
+							onClick={() => setSettingsOpen(true)}
+							data-tour="photos-saver"
+						>
 							Screen saver settings
 						</Button>
 					)}

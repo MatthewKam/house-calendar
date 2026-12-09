@@ -24,7 +24,6 @@ import ListCard, { type CardList } from './ListCard';
 import { tapArea } from '../../lib/haptics';
 import s from './ListView.module.css';
 import { CloseButton } from '../ui/CloseButton';
-import { TourSpot } from '../tour/Tour';
 
 /** The Lists page: Sprig's own lists, and shared iCloud Reminders lists synced through the phones. */
 export default function ListView({
@@ -53,7 +52,7 @@ export default function ListView({
 
 	return (
 		<section className={s.page} aria-label="Lists" {...tapArea}>
-			<header className={`${s.pageHead} pageHeadGlobal`} data-tour="lists-head">
+			<header className={`${s.pageHead} pageHeadGlobal`}>
 				<h1 className={s.pageTitle}>Lists</h1>
 				<span className={s.spacer} />
 				{lists.length > 0 && parent && (
@@ -61,6 +60,7 @@ export default function ListView({
 						variant={choosing ? 'primary' : 'secondary'}
 						aria-pressed={choosing}
 						onClick={() => setChoosing(!choosing)}
+						data-tour="lists-choose"
 					>
 						{choosing ? 'Done' : 'Choose lists'}
 					</Button>
@@ -154,22 +154,20 @@ function Lists({ hidden, onNew }: { hidden: (title: string) => boolean; onNew?: 
 	return (
 		<div className={s.board}>
 			{shown.map((l) => (
-				// The tour lights the first.
-				<TourSpot key={`${l.source}:${l.id}`} id="lists-card">
-					<ListCard
-						list={l}
-						members={members}
-						me={me}
-						onShopping={(on) => shopping.mutate({ id: l.id, on })}
-						// Until one is picked, each list gets the next color in turn.
-						color={listColor(l.title, all.indexOf(l), colors)}
-						onColor={(c) => setSetting.mutate({ key: 'listColors', value: { ...colors, [l.title.toLowerCase()]: c } })}
-						order={orders[l.title.toLowerCase()] ?? []}
-						onReorder={(order) =>
-							setSetting.mutate({ key: 'listOrder', value: { ...orders, [l.title.toLowerCase()]: order } })
-						}
-					/>
-				</TourSpot>
+				<ListCard
+					key={`${l.source}:${l.id}`}
+					list={l}
+					members={members}
+					me={me}
+					onShopping={(on) => shopping.mutate({ id: l.id, on })}
+					// Until one is picked, each list gets the next color in turn.
+					color={listColor(l.title, all.indexOf(l), colors)}
+					onColor={(c) => setSetting.mutate({ key: 'listColors', value: { ...colors, [l.title.toLowerCase()]: c } })}
+					order={orders[l.title.toLowerCase()] ?? []}
+					onReorder={(order) =>
+						setSetting.mutate({ key: 'listOrder', value: { ...orders, [l.title.toLowerCase()]: order } })
+					}
+				/>
 			))}
 		</div>
 	);
