@@ -21,6 +21,8 @@ const BUBBLE_MAX = 380;
 /** How long to look for a part on a page that's just opened (it may still be loading), and on one that's been open a while. */
 const LOOK_MS = 1600;
 const LOOK_OPEN_MS = 250;
+/** On to another page: the pause before its first part lights and the bubble slides down to it. */
+const SWITCH_MS = 450;
 
 /** A part of the app the tour can light: wraps it without changing its layout. */
 export function TourSpot({ id, children }: { id: string; children: ReactNode }) {
@@ -87,6 +89,9 @@ export default function Tour({
 }) {
 	const [at, setAt] = useState<{ index: number; dir: 1 | -1 }>({ index: 0, dir: 1 });
 	const [box, setBox] = useState<Box | null>(null);
+	// The page of the last stop that lit, and whether this stop is the first on a new page (it pauses, then slides in).
+	const litPage = useRef<Page | null>(null);
+	const [switched, setSwitched] = useState(false);
 	// The page's button in the nav bar, lit the whole time the tour is on that page.
 	const [navBox, setNavBox] = useState<Box | null>(null);
 	const [view, setView] = useState({ w: window.innerWidth, h: window.innerHeight });
@@ -111,6 +116,8 @@ export default function Tour({
 		let scrolled = false;
 		const started = performance.now();
 		const look = Math.max(LOOK_OPEN_MS, LOOK_MS - (started - pageSince.current.at));
+		const isSwitch = litPage.current !== null && litPage.current !== page;
+		setSwitched(isSwitch);
 		const tick = () => {
 			const nav = findNav(page);
 			const navLit = nav && onScreen(grow(nav, NAV_PAD));
@@ -121,8 +128,11 @@ export default function Tour({
 					scrolled = true;
 					found.el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
 				}
-				const b = onScreen(grow(found.box, PAD));
-				setBox((was) => (same(was, b) ? was : b));
+				if (!isSwitch || performance.now() - started >= SWITCH_MS) {
+					litPage.current = page;
+					const b = onScreen(grow(found.box, PAD));
+					setBox((was) => (same(was, b) ? was : b));
+				}
 			} else if (!scrolled && performance.now() - started > look) {
 				const then = passOver(stops.length, at.index, at.dir);
 				if (then) setAt(then);
@@ -192,7 +202,7 @@ export default function Tour({
 			<div
 				ref={bubble}
 				key={stop.id}
-				className={`${s.bubble} ${box ? '' : s.waiting}`}
+				className={`${s.bubble} ${box ? (switched ? s.slideIn : s.shown) : s.waiting}`}
 				style={{ width, left: place.left, top: place.top }}
 				role="dialog"
 				aria-modal="true"
