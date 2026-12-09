@@ -141,6 +141,7 @@ export default function QuickAdd({
 				onClick={() => setOpen(!open)}
 				aria-label={open ? 'Close' : 'Add'}
 				aria-expanded={open}
+				data-tour="plus"
 			>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
 					<path d="M12 5v14M5 12h14" />

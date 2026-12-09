@@ -81,6 +81,15 @@
 	font-size: var(--text-sm);
 }
 /* How to reach us, under the groups: a line above it like theirs. */
+.tour {
+	display: flex;
+	padding: var(--space-4) 0;
+	border-top: 1px solid var(--line);
+}
+/* One column: the footer's own line is above it already. */
+.footer .tour {
+	border-top: 0;
+}
 .help {
 	margin: 0;
 	padding: var(--space-4) 0;

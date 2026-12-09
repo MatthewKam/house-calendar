@@ -110,7 +110,7 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 	const ownTasks = (p: Person) => tasks.filter((t) => (p.id === HOUSEHOLD ? t.household : t.memberId === p.id)).length;
 	return (
 		<section className={s.page} aria-label="Tasks" {...tapArea}>
-			<header className={s.pageHead}>
+			<header className={s.pageHead} data-tour="tasks-head">
 				<div>
 					<h1 className={s.pageTitle}>Tasks</h1>
 					<div className={panel.dow}>{longDate(fromDayKey(today))}</div>
@@ -157,6 +157,7 @@ export default function TasksPage({ today, members, onAdd, onEdit, locked }: Pro
 								return (
 									<section
 										key={kid.id}
+										data-tour="tasks-kid"
 										className={s.kid}
 										style={{ '--c': kid.color, '--p': `${percent(progress.get(kid.id))}%` } as CSSProperties}
 									>

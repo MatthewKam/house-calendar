@@ -214,7 +214,7 @@ export default function RecipesPage({
 
 	return (
 		<section className={s.page} aria-label="Recipes" {...tapArea}>
-			<header className={s.pageHead}>
+			<header className={s.pageHead} data-tour="recipes-head">
 				<h1 className={s.pageTitle}>Recipes</h1>
 				<span className={s.headButtons}>
 					{/* Out of ideas: dishes to try (with Claude on the server). */}

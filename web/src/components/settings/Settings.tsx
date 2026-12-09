@@ -40,6 +40,7 @@ import s from './styles/Settings.module.css';
 import { planName } from '../../../../shared/plans.ts';
 import { usedText } from '../../../../shared/uploads.ts';
 import { LEARN_ON } from '../../lib/features';
+import { Button } from '../ui/Button';
 
 interface Props {
 	members: Member[];
@@ -47,6 +48,8 @@ interface Props {
 	onLeave: () => void;
 	/** Starts kid mode on this device (when there are kids, and it isn't a kid's own). */
 	onKidMode?: () => void;
+	/** Plays the app's tour (from Today, page by page). */
+	onTour?: () => void;
 }
 
 /** Under 900px (Settings' own size): one column, each group opening in place. */
@@ -63,7 +66,7 @@ const slug = (title: string) => title.toLowerCase().replace(/\s+/g, '-');
  * its own (#settings/users), so a link or a refresh opens it. Changes save as they're made. Each group's parts are in this folder; parts.tsx
  * has the pieces they're built from (Group, Section, SwitchRow, the ⓘ).
  */
-export default function Settings({ members, onLeave, onKidMode }: Props) {
+export default function Settings({ members, onLeave, onKidMode, onTour }: Props) {
 	const today = dayKey(new Date());
 	const learn = useLearn(today).data ?? [];
 	// For the groups' rows: how each one is set.
@@ -282,6 +285,14 @@ export default function Settings({ members, onLeave, onKidMode }: Props) {
 	);
 
 	// One column: who's signed in, the groups (each opening in place), then Sign out and how to reach us.
+	// The app's tour, again (it ends back here).
+	const tourButton = onTour && (
+		<div className={s.tour}>
+			<Button icon="🧭" onClick={onTour} data-tour="tour-again">
+				Take the tour
+			</Button>
+		</div>
+	);
 	if (oneColumn) {
 		return (
 			<section className={s.page} aria-label="Settings" {...foldArea}>
@@ -295,6 +306,7 @@ export default function Settings({ members, onLeave, onKidMode }: Props) {
 					</SettingsView.Provider>
 				</div>
 				<div className={s.footer}>
+					{tourButton}
 					{auth?.signedIn && auth.kind !== 'device' && (
 						<>
 							<p className={s.help}>
@@ -329,6 +341,7 @@ export default function Settings({ members, onLeave, onKidMode }: Props) {
 			<div className={s.columns}>
 				<div className={s.listSide}>
 					<div className={`${s.scroll} ${s.listColumn}`}>{list}</div>
+					{tourButton}
 					{auth?.signedIn && auth.kind !== 'device' && (
 						<p className={s.help}>
 							Questions, a problem or an idea?{' '}

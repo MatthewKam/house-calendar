@@ -16,6 +16,7 @@ import WeekCarousel from './WeekCarousel';
 import WeekTimeline from './WeekTimeline';
 import { feel, pressArea } from '../../lib/haptics';
 import s from './styles/CalendarPage.module.css';
+import { TourSpot } from '../tour/Tour';
 
 const fmt = (d: Date) => d.toLocaleDateString([], { month: 'short', day: 'numeric' });
 const monthName = (d: Date) => d.toLocaleDateString([], { month: 'long' });
@@ -93,10 +94,12 @@ export default function CalendarPage({
 				</div>
 				{/* Beside the month; below 1040px, just the filter button, after the dates. */}
 				{!compact && (
-					<PeopleFilter members={members} tasks={tasks} progress={progress} focus={focus} onFocus={onFocus} />
+					<TourSpot id="calendar-people">
+						<PeopleFilter members={members} tasks={tasks} progress={progress} focus={focus} onFocus={onFocus} />
+					</TourSpot>
 				)}
 			</div>
-			<header className={s.header} {...ticks}>
+			<header className={s.header} {...ticks} data-tour="calendar-view">
 				<div className={s.group}>
 					{/* Week or Month: one switch, its knob on the side away from the view's name. */}
 					<button
@@ -128,14 +131,16 @@ export default function CalendarPage({
 						<span className={s.dates}>
 							<h1 className={s.title}>{view === 'month' ? cursor.getFullYear() : range}</h1>
 							{compact && (
-								<PeopleFilter
-									members={members}
-									tasks={tasks}
-									progress={progress}
-									focus={focus}
-									onFocus={onFocus}
-									folded
-								/>
+								<TourSpot id="calendar-people">
+									<PeopleFilter
+										members={members}
+										tasks={tasks}
+										progress={progress}
+										focus={focus}
+										onFocus={onFocus}
+										folded
+									/>
+								</TourSpot>
 							)}
 						</span>
 					</div>
@@ -155,7 +160,7 @@ export default function CalendarPage({
 			)}
 			<OutboxNotices />
 
-			<div className={s.body} {...ticks}>
+			<div className={s.body} {...ticks} data-tour="calendar-days">
 				{/* Wait for the saved view so the page doesn't flash Week before Month; until then, and
 				    while the events come in, a grid of grey days. */}
 				{eventsQuery.isError ? (

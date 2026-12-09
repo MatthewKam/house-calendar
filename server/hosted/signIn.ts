@@ -20,7 +20,7 @@ import {
 export function signInRoutes(
 	app: FastifyInstance,
 	accounts: AccountsDB,
-	{ started, sessionOf, startSession, status }: Sessions,
+	{ started, sessionOf, startSession, status, needUser }: Sessions,
 	opts: ServerOptions,
 ) {
 	const HOUR = 60 * 60_000;
@@ -207,6 +207,32 @@ export function signInRoutes(
 		reply.header('set-cookie', `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`);
 		return reply.code(204).send();
 	});
+
+	// The app's tour: seen (finished or skipped), so it doesn't start again on their next device. Settings
+	// plays it again without this.
+	app.put<{ Body: { seen: boolean } }>(
+		'/api/account/tour',
+		{
+			schema: {
+				body: {
+					type: 'object',
+					required: ['seen'],
+					additionalProperties: false,
+					properties: { seen: { type: 'boolean' } },
+				},
+			},
+		},
+		async (req, reply) => {
+			const s = needUser(req, reply);
+			if (!s) return;
+			accounts
+				.prepare(
+					`UPDATE users SET tour_seen_at = ${req.body.seen ? "strftime('%Y-%m-%dT%H:%M:%fZ','now')" : 'NULL'} WHERE id = ?`,
+				)
+				.run(s.user_id);
+			return reply.code(204).send();
+		},
+	);
 
 	return { signInUser };
 }

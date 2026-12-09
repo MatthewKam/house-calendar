@@ -252,6 +252,12 @@ const migrations: string[] = [
   );
   CREATE INDEX subscriptions_household ON subscriptions(household_id);
   `,
+	// The app's tour (web/src/components/tour): when this person saw it (or skipped it). Everyone here before
+	// the tour has seen the app already, so only people who join from now on get it on their first visit.
+	`
+  ALTER TABLE users ADD COLUMN tour_seen_at TEXT;
+  UPDATE users SET tour_seen_at = strftime('%Y-%m-%dT%H:%M:%fZ','now');
+  `,
 ];
 
 export function openAccounts(file: string): AccountsDB {

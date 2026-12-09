@@ -40,6 +40,7 @@ import ThemedHead from '../ui/ThemedHead';
 import { tapArea } from '../../lib/haptics';
 import s from './Today.module.css';
 import { Card } from '../ui/Card';
+import { TourSpot } from '../tour/Tour';
 
 interface Props {
 	today: string;
@@ -295,21 +296,26 @@ export default function TodayPage({
 	// then tomorrow and the rest of the week under it) with the special days under it, the rest down the
 	// left. Otherwise one list.
 	const calendarCard = (
-		<Card aria-label="Calendar">
-			{/* Loading: a few event-shaped rows, so the calendar isn't "nothing today" before it knows. */}
-			{eventsQuery.isError ? (
-				<Problem message={loadProblem('the calendar', eventsQuery.error)} onRetry={() => void eventsQuery.refetch()} />
-			) : eventsQuery.isPending ? (
-				<Loading label="Loading the calendar">
-					<Skeleton width="60%" height="2.4rem" round />
-					<Skeleton height="3.6rem" />
-					<Skeleton height="3.6rem" />
-					<Skeleton height="3.6rem" />
-				</Loading>
-			) : (
-				<DayCalendar days={calendar} styles={s} stacked={twoColumns || threeColumns} three={false} bar />
-			)}
-		</Card>
+		<TourSpot id="today-calendar">
+			<Card aria-label="Calendar">
+				{/* Loading: a few event-shaped rows, so the calendar isn't "nothing today" before it knows. */}
+				{eventsQuery.isError ? (
+					<Problem
+						message={loadProblem('the calendar', eventsQuery.error)}
+						onRetry={() => void eventsQuery.refetch()}
+					/>
+				) : eventsQuery.isPending ? (
+					<Loading label="Loading the calendar">
+						<Skeleton width="60%" height="2.4rem" round />
+						<Skeleton height="3.6rem" />
+						<Skeleton height="3.6rem" />
+						<Skeleton height="3.6rem" />
+					</Loading>
+				) : (
+					<DayCalendar days={calendar} styles={s} stacked={twoColumns || threeColumns} three={false} bar />
+				)}
+			</Card>
+		</TourSpot>
 	);
 	const weatherCard = weatherQuery.isError ? (
 		<Card title="Weather">
@@ -324,10 +330,16 @@ export default function TodayPage({
 		<ForecastLoading />
 	) : null;
 	const specialCard = <SpecialDays today={today} onAdd={onAddSpecial} />;
-	const kidsCard = <KidsToday today={today} members={members} parent={parent} onPage={onPage} />;
+	const kidsCard = (
+		<TourSpot id="today-kids">
+			<KidsToday today={today} members={members} parent={parent} onPage={onPage} />
+		</TourSpot>
+	);
 	// Yours and the household's are for grown-ups: not on a locked screen.
 	const tasksCard = onAddTask ? (
-		<YourTasks today={today} members={members} onTasks={() => onPage('tasks')} onAdd={onAddTask} />
+		<TourSpot id="today-tasks">
+			<YourTasks today={today} members={members} onTasks={() => onPage('tasks')} onAdd={onAddTask} />
+		</TourSpot>
 	) : null;
 	const packCard = <ToPack today={today} now={now} onOpenEvent={onOpenEvent} />;
 	const needsCard = <NeedsYou me={me} onPage={onPage} />;
@@ -367,7 +379,7 @@ export default function TodayPage({
 
 	return (
 		<section className={s.page} aria-label="Today" {...tapArea}>
-			<header className={`${s.head} ${scrolled ? s.scrolled : ''}`}>
+			<header className={`${s.head} ${scrolled ? s.scrolled : ''}`} data-tour="today-head">
 				<div className={s.headText}>
 					<h1 className={s.hello}>
 						{greeting(now)}

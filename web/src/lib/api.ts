@@ -271,6 +271,8 @@ export type AuthStatus =
 			pinLength: number | null;
 			/** The site's demo: a made-up family, deleted at `until`; its grown-ups' PIN. */
 			demo: { until: string; pin: string } | null;
+			/** This person has seen the app's tour (or skipped it). Missing (a home server without accounts): seen. */
+			tourSeen?: boolean;
 	  };
 export type SignedIn = Extract<AuthStatus, { signedIn: true }>;
 interface AccountConfig {
@@ -357,6 +359,8 @@ export const api = {
 	emailCode: (email: string) => call<{ sent: true }>('POST', '/api/account/email/start', { email }),
 	verifyEmail: (email: string, code: string) => call<AuthStatus>('POST', '/api/account/email/verify', { email, code }),
 	signOut: () => call<void>('POST', '/api/account/signout').then(forgetSession),
+	/** The app's tour: seen (finished or skipped), so it doesn't start again on another device. */
+	tourSeen: (seen: boolean) => call<void>('PUT', '/api/account/tour', { seen }),
 	/** What deleting this account does to each household: deleted for everyone (held), or only left. */
 	deletionPlan: () => call<{ household: string; deleted: boolean }[]>('GET', '/api/account/delete'),
 	deleteAccount: () => call<void>('DELETE', '/api/account/delete').then(forgetSession),
