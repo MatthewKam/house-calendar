@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	fromRecipeData,
+	tidyStepHeads,
 	minutesOf,
 	parseIngredient,
 	parseIngredients,
@@ -442,6 +443,11 @@ describe("a page's recipe data", () => {
 			totalMinutes: 20,
 			activeMinutes: null,
 			steps: ['Whisk it all & rest 5 minutes.', 'Fry in butter.'],
+			// Each section's name heads its steps.
+			stepHeads: [
+				{ at: 0, title: 'Batter' },
+				{ at: 1, title: 'Cook' },
+			],
 			types: ['American'],
 			meal: 'breakfast',
 			sourceUrl: 'https://food.example/pancakes',
@@ -474,5 +480,23 @@ describe("a page's recipe data", () => {
 		expect(fromRecipeData(data)!.steps).toEqual(['Rinse.', 'Simmer.']);
 		expect(fromRecipeData({ ...data, recipeInstructions: [] })).toBeNull();
 		expect(fromRecipeData({ name: 'Rice', recipeInstructions: 'Simmer.' })).toBeNull();
+	});
+});
+
+describe('step headings a reader gives back', () => {
+	it('keeps only ones over steps that are there, one to a step, in order', () => {
+		const steps = ['Whisk.', 'Sear.', 'Glaze.'];
+		expect(
+			tidyStepHeads(steps, [
+				{ at: 2, title: 'Finish' },
+				{ at: 0, title: 'Sauce' },
+				{ at: 0, title: 'Again' },
+				{ at: 5, title: 'Nowhere' },
+				{ at: 1, title: ' ' },
+			]),
+		).toEqual([
+			{ at: 0, title: 'Sauce' },
+			{ at: 2, title: 'Finish' },
+		]);
 	});
 });

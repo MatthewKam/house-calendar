@@ -474,6 +474,13 @@ const looksLikeStep = (line: string) => {
 	const words = line.split(/\s+/).length;
 	return (words >= 6 && /[.!]$/.test(line)) || words >= 14;
 };
+/** Step headings as given back by a reader: only over steps that are there, one to a step, in order. */
+export function tidyStepHeads(steps: string[], heads: StepHead[]): StepHead[] {
+	return heads
+		.filter((h, i) => h.at < steps.length && h.title.trim() && heads.findIndex((x) => x.at === h.at) === i)
+		.sort((a, b) => a.at - b.at);
+}
+
 /** Bulleted ("* Stir", "- Stir"), but not markdown's bold ("**Sauce**"). */
 const bulleted = (line: string) => BULLET.test(line) && !/^\*\*/.test(line);
 /** Title Case: its longer words (two at least) all capitalised ("To Prepare the Chicken"; not "Serve hot"). */
@@ -705,20 +712,31 @@ const tidyNotes = (line: string) =>
 		.replace(/\s*\(\s*\)/g, '')
 		.trim();
 
-/** The steps in a page's recipeInstructions: words, a list, HowToStep {text} or HowToSection {itemListElement}. */
-function stepsOf(v: unknown): string[] {
+/**
+ * The steps in a page's recipeInstructions: words, a list, HowToStep {text} or HowToSection {name,
+ * itemListElement}, a section's name heading its steps.
+ */
+function stepsOf(v: unknown, out: { steps: string[]; heads: StepHead[] } = { steps: [], heads: [] }) {
 	if (typeof v === 'string')
-		return pageWords(v)
-			.split('\n')
-			.map((s) => s.replace(NUMBERED, '').trim())
-			.filter(Boolean);
-	if (Array.isArray(v)) return v.flatMap(stepsOf);
-	if (v && typeof v === 'object') {
+		out.steps.push(
+			...pageWords(v)
+				.split('\n')
+				.map((s) => s.replace(NUMBERED, '').trim())
+				.filter(Boolean),
+		);
+	else if (Array.isArray(v)) for (const x of v) stepsOf(x, out);
+	else if (v && typeof v === 'object') {
 		const o = v as Record<string, unknown>;
-		if (o.itemListElement) return stepsOf(o.itemListElement);
-		return stepsOf(o.text ?? o.name);
+		if (o.itemListElement) {
+			const at = out.steps.length;
+			stepsOf(o.itemListElement, out);
+			const name = typeof o.name === 'string' ? pageWords(o.name).trim() : '';
+			// "Instructions" over them all says nothing.
+			if (name && out.steps.length > at && !BARE_STEPS_HEAD.test(name))
+				out.heads.push({ at, title: name.slice(0, 80) });
+		} else stepsOf(o.text ?? o.name, out);
 	}
-	return [];
+	return out;
 }
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
@@ -743,9 +761,9 @@ export function fromRecipeData(data: Record<string, unknown>, sourceUrl: string 
 		.map((i) => parseIngredient(tidyNotes(pageWords(i))))
 		.filter((i): i is Ingredient => !!i)
 		.slice(0, 100);
-	const steps = stepsOf(data.recipeInstructions)
-		.map((s) => s.slice(0, 2000))
-		.slice(0, 60);
+	const found = stepsOf(data.recipeInstructions);
+	const steps = found.steps.map((s) => s.slice(0, 2000)).slice(0, 60);
+	const stepHeads = found.heads.filter((h) => h.at < steps.length).slice(0, 30);
 	if (!ingredients.length || !steps.length) return null;
 	const title = (pageWords(list(data.name)[0]) || 'Recipe').slice(0, 120);
 	const minutes = (v: unknown) => (typeof v === 'string' ? minutesOf(v) : null);
@@ -770,6 +788,7 @@ export function fromRecipeData(data: Record<string, unknown>, sourceUrl: string 
 		activeMinutes: prep !== null && prep <= 10000 ? prep : null,
 		ingredients,
 		steps,
+		...(stepHeads.length ? { stepHeads } : {}),
 		notes: null,
 		prepAhead: prepAheadOf(steps),
 		...tags,

@@ -13,7 +13,7 @@ import type { Billed } from './aiLog.ts';
 import { aiProblem } from './aiProblem.ts';
 import { dnsResolve, fetchPublic, publicFetch, type Resolve } from './publicFetch.ts';
 import { schemaOf } from './schemas.ts';
-import { fromRecipeData } from '../shared/recipeParse.ts';
+import { fromRecipeData, tidyStepHeads } from '../shared/recipeParse.ts';
 import {
 	AddImages,
 	CookNoteText,
@@ -25,6 +25,7 @@ import {
 	RecipeFields,
 	RecipeRating,
 	RecipeTags,
+	StepHead,
 	type Recipe,
 	type RecipeDraft,
 } from '../shared/recipes.ts';
@@ -35,10 +36,12 @@ import {
 
 /** What Claude gives back: the recipe, and where the dish's own photo is in the pictures. */
 const Read = z.object({
-	recipe: RecipeFields,
+	// Step headings asked for always (empty when there are none), so the answer's shape has no maybes.
+	recipe: RecipeFields.extend({ stepHeads: z.array(StepHead).max(30) }),
 	cover: z.object({ image: z.int(), x: z.number(), y: z.number(), width: z.number(), height: z.number() }).nullable(),
 });
-type Read = z.infer<typeof Read>;
+/** What a reader gives back (Claude's answer always has stepHeads; a test's needn't). */
+type Read = Omit<z.infer<typeof Read>, 'recipe'> & { recipe: z.infer<typeof RecipeFields> };
 
 export type RecipeInput =
 	{ images: { mediaType: string; data: string }[] } | { page: { url: string; text: string } } | { text: string };
@@ -54,7 +57,10 @@ or as words pasted from someone's notes, which may be loosely laid out.
 - ingredients: every one, in order. amount is a number (1 1/2 is 1.5, "a pinch" or "to taste" is null); unit is the
   measure as written short (cup, tbsp, tsp, g, oz, lb, clove, can), null for a count; item is the rest ("chicken
   thighs, boneless"). group: the recipe's own heading it's under ("For the marinade"), else null.
-- steps: the method, one step per entry, in the recipe's words, without numbering.
+- steps: the method, one step per entry, in the recipe's words, without numbering. A heading over some of the
+  steps ("To make the sauce", "For the chicken") is not a step: put it in stepHeads.
+- stepHeads: the recipe's own headings over the steps, in order: title as written, and at, the place in steps
+  (0 is the first) of the first step under it. Empty when the steps have no headings.
 - notes: tips, swaps and storing, short; null when there are none.
 - prepAhead: things to start before the day: marinating, thawing from frozen, soaking beans, dough rising, chilling
   overnight. what says it plainly ("Marinate the chicken"); hoursBefore is how long ahead (overnight is 12).
@@ -97,6 +103,7 @@ export function claudeReadRecipe(client = new Anthropic()): ReadRecipeFn {
 			signal,
 			billed,
 		);
+		answer.recipe.stepHeads = tidyStepHeads(answer.recipe.steps, answer.recipe.stepHeads);
 		return answer;
 	};
 }
