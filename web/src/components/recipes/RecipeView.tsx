@@ -23,6 +23,7 @@ import {
 	mealPicture,
 	minutesText,
 	recipeText,
+	stepGroups,
 	tagEmoji,
 	toJpeg,
 } from '../../lib/recipes';
@@ -437,41 +438,51 @@ export default function RecipeView({
 	const steps = r.steps.length > 0 && (
 		<section className={s.part} aria-label="Steps">
 			<h3 className={s.sectionHead}>Steps</h3>
-			<ol className={s.steps}>
-				{r.steps.map((step, n) => (
-					<li key={n}>
-						{/* Tapped: done, greyed out (tap again to bring it back). */}
-						<button
-							type="button"
-							className={s.step}
-							aria-pressed={stepsDone.includes(n)}
-							onClick={() => {
-								feel(stepsDone.includes(n) ? 'select' : 'done');
-								setStepsDone(toggle(stepsDone, n));
-							}}
-						>
-							<span className={s.stepNumber}>{n + 1}</span>
-							{step}
-							{cooking && <DoneBy people={everyone} done={(p) => p.progress.steps.includes(n)} />}
-						</button>
-						{/* Its photos: how it should look by then. */}
-						{(stepPhotos(n).length > 0 || parent) && (
-							<div className={s.stepPhotos}>
-								{stepPhotos(n).map((i) => (
-									<button key={i.id} type="button" onClick={() => setBig(i)} aria-label={`Open step ${n + 1}'s photo`}>
-										<img src={i.thumbUrl} alt="" loading="lazy" />
-									</button>
-								))}
-								{parent && (
-									<Button icon="＋" size="sm" onClick={() => choosePhotos(n)}>
-										Photo
-									</Button>
+			{stepGroups(r.steps, r.stepHeads).map((g) => (
+				<div key={g.from} className={s.group}>
+					{g.title && <h4>{g.title}</h4>}
+					<ol className={s.steps}>
+						{g.steps.map(({ step, n }) => (
+							<li key={n}>
+								{/* Tapped: done, greyed out (tap again to bring it back). */}
+								<button
+									type="button"
+									className={s.step}
+									aria-pressed={stepsDone.includes(n)}
+									onClick={() => {
+										feel(stepsDone.includes(n) ? 'select' : 'done');
+										setStepsDone(toggle(stepsDone, n));
+									}}
+								>
+									<span className={s.stepNumber}>{n + 1}</span>
+									{step}
+									{cooking && <DoneBy people={everyone} done={(p) => p.progress.steps.includes(n)} />}
+								</button>
+								{/* Its photos: how it should look by then. */}
+								{(stepPhotos(n).length > 0 || parent) && (
+									<div className={s.stepPhotos}>
+										{stepPhotos(n).map((i) => (
+											<button
+												key={i.id}
+												type="button"
+												onClick={() => setBig(i)}
+												aria-label={`Open step ${n + 1}'s photo`}
+											>
+												<img src={i.thumbUrl} alt="" loading="lazy" />
+											</button>
+										))}
+										{parent && (
+											<Button icon="＋" size="sm" onClick={() => choosePhotos(n)}>
+												Photo
+											</Button>
+										)}
+									</div>
 								)}
-							</div>
-						)}
-					</li>
-				))}
-			</ol>
+							</li>
+						))}
+					</ol>
+				</div>
+			))}
 		</section>
 	);
 

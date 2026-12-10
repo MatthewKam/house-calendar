@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { CookProgress, CookTimer } from '../../../../shared/cook.ts';
 import { cookBase, cookId, keepName, keptName, untilWords } from '../../lib/cook';
 import { SERVER } from '../../lib/native';
-import { ingredientLine, mealPicture, minutesText } from '../../lib/recipes';
+import { ingredientLine, mealPicture, minutesText, stepGroups } from '../../lib/recipes';
 import { PHONE, PHONE_SIDEWAYS, useMediaQuery } from '../../lib/useMediaQuery';
 import { useCookTogether } from '../../lib/queries';
 import { useWakeLock } from '../../lib/useWakeLock';
@@ -155,34 +155,39 @@ export default function CookAlong({ household, secret }: { household: string; se
 	const steps = recipe.steps.length > 0 && (
 		<section className={s.part} aria-label="Steps">
 			<h2 className={s.sectionHead}>Steps</h2>
-			<ol className={s.steps}>
-				{recipe.steps.map((step, n) => (
-					<li key={n}>
-						<button
-							type="button"
-							className={s.step}
-							aria-pressed={progress.steps.includes(n)}
-							onClick={() => {
-								feel(progress.steps.includes(n) ? 'select' : 'done');
-								set({ steps: toggle(progress.steps, n) });
-							}}
-						>
-							<span className={s.stepNumber}>{n + 1}</span>
-							{step}
-							<DoneBy people={everyone} done={(p) => p.progress.steps.includes(n)} />
-						</button>
-						{recipe.images.some((i) => i.step === n) && (
-							<div className={s.stepPhotos}>
-								{recipe.images
-									.filter((i) => i.step === n)
-									.map((i) => (
-										<img key={i.url} src={picture(i.url)} alt="" loading="lazy" />
-									))}
-							</div>
-						)}
-					</li>
-				))}
-			</ol>
+			{stepGroups(recipe.steps, recipe.stepHeads).map((g) => (
+				<div key={g.from} className={s.group}>
+					{g.title && <h4>{g.title}</h4>}
+					<ol className={s.steps}>
+						{g.steps.map(({ step, n }) => (
+							<li key={n}>
+								<button
+									type="button"
+									className={s.step}
+									aria-pressed={progress.steps.includes(n)}
+									onClick={() => {
+										feel(progress.steps.includes(n) ? 'select' : 'done');
+										set({ steps: toggle(progress.steps, n) });
+									}}
+								>
+									<span className={s.stepNumber}>{n + 1}</span>
+									{step}
+									<DoneBy people={everyone} done={(p) => p.progress.steps.includes(n)} />
+								</button>
+								{recipe.images.some((i) => i.step === n) && (
+									<div className={s.stepPhotos}>
+										{recipe.images
+											.filter((i) => i.step === n)
+											.map((i) => (
+												<img key={i.url} src={picture(i.url)} alt="" loading="lazy" />
+											))}
+									</div>
+								)}
+							</li>
+						))}
+					</ol>
+				</div>
+			))}
 		</section>
 	);
 	return (

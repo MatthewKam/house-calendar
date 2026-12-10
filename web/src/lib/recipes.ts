@@ -53,7 +53,11 @@ export function recipeText(r: RecipeFields) {
 		group = i.group;
 		lines.push(`- ${ingredientLine(i)}`);
 	}
-	lines.push('', 'Steps', ...r.steps.map((step, n) => `${n + 1}. ${step}`));
+	lines.push('', 'Steps');
+	for (const g of stepGroups(r.steps, r.stepHeads)) {
+		if (g.title) lines.push(`${g.title}:`);
+		lines.push(...g.steps.map(({ step, n }) => `${n + 1}. ${step}`));
+	}
 	if (r.notes) lines.push('', r.notes);
 	if (r.sourceUrl) lines.push('', r.sourceUrl);
 	return lines.join('\n');
@@ -88,6 +92,20 @@ export function ingredientsText(list: Ingredient[]) {
 		lines.push(ingredientLine(i));
 	}
 	return lines.join('\n');
+}
+
+/**
+ * The steps in their groups, as the recipe heads them: each group's heading (null for steps before any)
+ * and its steps, each with its place among them all (numbers carry on from group to group).
+ */
+export function stepGroups(steps: string[], heads: StepHead[] = []) {
+	const groups: { title: string | null; from: number; steps: { step: string; n: number }[] }[] = [];
+	steps.forEach((step, n) => {
+		const head = heads.find((h) => h.at === n);
+		if (head || !groups.length) groups.push({ title: head?.title ?? null, from: n, steps: [] });
+		groups[groups.length - 1].steps.push({ step, n });
+	});
+	return groups;
 }
 
 /** The steps as lines to edit, one a line, each heading over its steps ending in ":" ("To make the sauce:"). */
