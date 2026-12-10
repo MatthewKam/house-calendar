@@ -690,7 +690,7 @@ export function pageWords(v: unknown): string {
 			}
 			return ENTITIES[e.toLowerCase()] ?? all;
 		})
-		.replace(/[ \t ]+/g, ' ')
+		.replace(/[ \t\u00a0]+/g, ' ')
 		.replace(/\s*\n\s*/g, '\n')
 		.trim();
 }
