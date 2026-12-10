@@ -19,6 +19,13 @@ export const Ingredient = z.strictObject({
 	item: z.string().min(1).max(200),
 });
 
+/** A heading over some of a recipe's steps, before the step at `at`. */
+export const StepHead = z.strictObject({
+	at: z.int().min(0).max(59),
+	title: z.string().min(1).max(80),
+});
+export type StepHead = z.infer<typeof StepHead>;
+
 /** Something to do ahead: marinate overnight, thaw, soak, let the dough rise. */
 export const PrepAhead = z.strictObject({
 	what: z.string().min(1).max(200),
@@ -35,6 +42,11 @@ export const RecipeFields = z.strictObject({
 	activeMinutes: z.int().min(0).max(10000).nullable(),
 	ingredients: z.array(Ingredient).max(100),
 	steps: z.array(z.string().min(1).max(2000)).max(60),
+	/**
+	 * The recipe's own headings over some of the steps ("To make the sauce"): each before the step at
+	 * `at` (from 0). The steps keep their places, so their numbers, photos and cooking progress don't move.
+	 */
+	stepHeads: z.array(StepHead).max(30).optional(),
 	notes: z.string().max(4000).nullable(),
 	prepAhead: z.array(PrepAhead).max(10),
 	/** For browsing: chicken, beef, pork, fish, shrimp, tofu, eggs, beans... */

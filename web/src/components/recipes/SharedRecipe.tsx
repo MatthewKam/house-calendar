@@ -4,7 +4,7 @@ import { api, problemText } from '../../lib/api';
 import { SERVER } from '../../lib/native';
 import { codeInLink, shareBase } from '../../lib/share';
 import { cookBase, untilWords } from '../../lib/cook';
-import { ingredientLine, mealPicture, minutesText, recipeText } from '../../lib/recipes';
+import { ingredientLine, mealPicture, minutesText, recipeText, stepGroups } from '../../lib/recipes';
 import Problem from '../ui/Problem';
 import { Loading, Skeleton, SkeletonLines } from '../ui/Skeleton';
 import { Button } from '../ui/Button';
@@ -224,25 +224,30 @@ export default function SharedRecipe({ household, secret }: { household: string;
 				{recipe.steps.length > 0 && (
 					<section className={s.part} aria-label="Steps">
 						<h2 className={s.sectionHead}>Steps</h2>
-						<ol className={s.steps}>
-							{recipe.steps.map((step, n) => (
-								<li key={n}>
-									<p className={s.step}>
-										<span className={s.stepNumber}>{n + 1}</span>
-										{step}
-									</p>
-									{recipe.images.some((i) => i.step === n) && (
-										<div className={s.stepPhotos}>
-											{recipe.images
-												.filter((i) => i.step === n)
-												.map((i) => (
-													<img key={i.url} src={picture(i.url)} alt="" loading="lazy" />
-												))}
-										</div>
-									)}
-								</li>
-							))}
-						</ol>
+						{stepGroups(recipe.steps, recipe.stepHeads).map((g) => (
+							<div key={g.from} className={s.group}>
+								{g.title && <h4>{g.title}</h4>}
+								<ol className={s.steps}>
+									{g.steps.map(({ step, n }) => (
+										<li key={n}>
+											<p className={s.step}>
+												<span className={s.stepNumber}>{n + 1}</span>
+												{step}
+											</p>
+											{recipe.images.some((i) => i.step === n) && (
+												<div className={s.stepPhotos}>
+													{recipe.images
+														.filter((i) => i.step === n)
+														.map((i) => (
+															<img key={i.url} src={picture(i.url)} alt="" loading="lazy" />
+														))}
+												</div>
+											)}
+										</li>
+									))}
+								</ol>
+							</div>
+						))}
 					</section>
 				)}
 			</div>

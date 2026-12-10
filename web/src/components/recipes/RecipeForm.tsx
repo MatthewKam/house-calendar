@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ingredientsText, parseIngredients } from '../../lib/recipes';
+import { ingredientsText, parseIngredients, parseSteps, stepsText } from '../../lib/recipes';
 import type { Meal, RecipeFields } from '../../lib/types';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from './Recipes.module.css';
@@ -44,7 +44,7 @@ export default function RecipeForm({
 	const [total, setTotal] = useState(initial.totalMinutes?.toString() ?? '');
 	const [active, setActive] = useState(initial.activeMinutes?.toString() ?? '');
 	const [ingredients, setIngredients] = useState(ingredientsText(initial.ingredients));
-	const [steps, setSteps] = useState(initial.steps.join('\n'));
+	const [steps, setSteps] = useState(stepsText(initial.steps, initial.stepHeads));
 	const [notes, setNotes] = useState(initial.notes ?? '');
 	const [ahead, setAhead] = useState(initial.prepAhead);
 	const [proteins, setProteins] = useState(initial.proteins.join(', '));
@@ -60,10 +60,7 @@ export default function RecipeForm({
 			totalMinutes: numberOrNull(total),
 			activeMinutes: numberOrNull(active),
 			ingredients: parseIngredients(ingredients),
-			steps: steps
-				.split('\n')
-				.map((l) => l.trim())
-				.filter(Boolean),
+			...parseSteps(steps),
 			notes: notes.trim() || null,
 			prepAhead: ahead.filter((a) => a.what.trim()).map((a) => ({ ...a, what: a.what.trim() })),
 			proteins: words(proteins),

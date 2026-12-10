@@ -6,7 +6,11 @@ import {
 	matchesSearch,
 	minutesText,
 	parseIngredients,
+	parseSteps,
 	pasted,
+	recipeText,
+	stepGroups,
+	stepsText,
 } from './recipes';
 
 describe('recipe amounts', () => {
@@ -70,5 +74,57 @@ describe('searching recipes', () => {
 		for (const found of ['', '  ', 'kim', 'STEW kimchi', 'jalapeno', 'Korean pork', ' kid ', 'cabbage'])
 			expect(matchesSearch(stew, found), found).toBe(true);
 		for (const not of ['beef', 'kimchi beef']) expect(matchesSearch(stew, not), not).toBe(false);
+	});
+});
+
+describe('step headings, as typed', () => {
+	it('show as lines ending in ":" over their steps, and read back the same', () => {
+		const steps = ['Whisk the sauce.', 'Sear the chicken.', 'Glaze it.'];
+		const stepHeads = [
+			{ at: 0, title: 'For the sauce' },
+			{ at: 1, title: 'To Cook the Chicken' },
+		];
+		const text = stepsText(steps, stepHeads);
+		expect(text).toBe('For the sauce:\nWhisk the sauce.\nTo Cook the Chicken:\nSear the chicken.\nGlaze it.');
+		expect(parseSteps(text)).toEqual({ steps, stepHeads });
+	});
+
+	it('group the steps under their headings, numbered all the way through', () => {
+		const steps = ['Gather everything.', 'Whisk the sauce.', 'Sear the chicken.'];
+		const heads = [{ at: 1, title: 'For the sauce' }];
+		expect(stepGroups(steps, heads)).toEqual([
+			{ title: null, from: 0, steps: [{ step: 'Gather everything.', n: 0 }] },
+			{
+				title: 'For the sauce',
+				from: 1,
+				steps: [
+					{ step: 'Whisk the sauce.', n: 1 },
+					{ step: 'Sear the chicken.', n: 2 },
+				],
+			},
+		]);
+		expect(stepGroups(steps)).toHaveLength(1);
+		const shared = recipeText({
+			title: 'Teriyaki',
+			servings: null,
+			totalMinutes: null,
+			activeMinutes: null,
+			ingredients: [],
+			steps,
+			stepHeads: heads,
+			notes: null,
+			prepAhead: [],
+			proteins: [],
+			vegetables: [],
+			types: [],
+			meal: 'dinner',
+			sourceUrl: null,
+		});
+		expect(shared).toContain('Steps\n1. Gather everything.\nFor the sauce:\n2. Whisk the sauce.\n3. Sear the chicken.');
+	});
+
+	it('keep a long line ending in ":" as a step, and drop a heading with no step after it', () => {
+		const long = 'Make the dressing by whisking together everything in the list below, which you will need:';
+		expect(parseSteps(`${long}\n\nServe it.\nLeftovers:`)).toEqual({ steps: [long, 'Serve it.'], stepHeads: [] });
 	});
 });

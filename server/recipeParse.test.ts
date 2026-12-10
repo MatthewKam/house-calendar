@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	fromRecipeData,
+	tidyStepHeads,
 	minutesOf,
 	parseIngredient,
 	parseIngredients,
@@ -314,6 +315,96 @@ Add 1 teaspoon dark soy sauce for a dark brown color.`;
 		});
 	});
 
+	it('puts headings over the steps they head, dropping the pictures a copied page leaves behind', () => {
+		const copied = `Recipe - Chicken Teriyaki
+
+\ufffc
+
+Ingredients
+* 1 tsp ginger (grated, with juice)
+For the Teriyaki Sauce
+* 2 Tbsp sake
+* 4 Tbsp soy sauce
+For the Chicken
+* 2 lb boneless, skin-on chicken thighs
+Instructions
+* Gather all the ingredients.
+* \ufffc
+To Make the Teriyaki Marinade
+* Grate the ginger and add it to a large bowl. Next, grate the onion into the bowl.
+* \ufffc
+* To the same bowl, add the teriyaki sauce ingredients. Mix together well.
+* \ufffc
+To Prepare the Chicken
+* Prick both sides of the chicken thighs with a fork so it absorbs more flavor.
+* \ufffc
+To Cook the Teriyaki Chicken
+* Heat a large frying pan over medium heat. When the pan is hot, add the oil.
+* \ufffc
+* Serve on a plate and drizzle the remaining pan sauce on top.
+* \ufffc
+To Store
+* You can keep the leftovers in an airtight container for 3 days.`;
+		const r = parseRecipeText(copied)!;
+		expect(r.title).toBe('Chicken Teriyaki');
+		expect(r.ingredients.map((i) => i.group)).toEqual([
+			null,
+			'For the Teriyaki Sauce',
+			'For the Teriyaki Sauce',
+			'For the Chicken',
+		]);
+		expect(r.steps).toEqual([
+			'Gather all the ingredients.',
+			'Grate the ginger and add it to a large bowl. Next, grate the onion into the bowl.',
+			'To the same bowl, add the teriyaki sauce ingredients. Mix together well.',
+			'Prick both sides of the chicken thighs with a fork so it absorbs more flavor.',
+			'Heat a large frying pan over medium heat. When the pan is hot, add the oil.',
+			'Serve on a plate and drizzle the remaining pan sauce on top.',
+		]);
+		expect(r.stepHeads).toEqual([
+			{ at: 1, title: 'To Make the Teriyaki Marinade' },
+			{ at: 3, title: 'To Prepare the Chicken' },
+			{ at: 4, title: 'To Cook the Teriyaki Chicken' },
+		]);
+		expect(r.notes).toBe('You can keep the leftovers in an airtight container for 3 days.');
+	});
+
+	it('finds step headings among numbered steps, and leaves a plain recipe’s steps alone', () => {
+		const numbered = parseRecipeText(`Fried rice
+Ingredients
+2 cups cooked rice
+2 eggs
+Method
+For the eggs:
+1. Beat the eggs with a pinch of salt.
+2. Scramble them in a hot pan and set aside.
+FOR THE RICE
+3. Fry the rice in the same pan until it crackles.
+Keep it moving.
+4. Stir the eggs back in and serve.`)!;
+		expect(numbered.steps).toEqual([
+			'Beat the eggs with a pinch of salt.',
+			'Scramble them in a hot pan and set aside.',
+			'Fry the rice in the same pan until it crackles. Keep it moving.',
+			'Stir the eggs back in and serve.',
+		]);
+		expect(numbered.stepHeads).toEqual([
+			{ at: 0, title: 'For the eggs' },
+			{ at: 2, title: 'FOR THE RICE' },
+		]);
+		// Unbulleted, unnumbered steps: a short plain line is a step, not a heading.
+		const plain = parseRecipeText(`Toast
+Ingredients
+2 slices bread
+1 tbsp butter
+Instructions
+Toast the bread until it is golden on both sides.
+Serve hot
+Spread the butter on while the toast is still warm.`)!;
+		expect(plain.steps).toHaveLength(3);
+		expect(plain.stepHeads).toBeUndefined();
+	});
+
 	it('gives up when there are no ingredients or no steps to find', () => {
 		expect(parseRecipeText('Dinner idea: tacos on Tuesday')).toBeNull();
 		expect(parseRecipeText('Ingredients\n1 cup rice\n2 cups water')).toBeNull();
@@ -352,6 +443,11 @@ describe("a page's recipe data", () => {
 			totalMinutes: 20,
 			activeMinutes: null,
 			steps: ['Whisk it all & rest 5 minutes.', 'Fry in butter.'],
+			// Each section's name heads its steps.
+			stepHeads: [
+				{ at: 0, title: 'Batter' },
+				{ at: 1, title: 'Cook' },
+			],
 			types: ['American'],
 			meal: 'breakfast',
 			sourceUrl: 'https://food.example/pancakes',
@@ -384,5 +480,23 @@ describe("a page's recipe data", () => {
 		expect(fromRecipeData(data)!.steps).toEqual(['Rinse.', 'Simmer.']);
 		expect(fromRecipeData({ ...data, recipeInstructions: [] })).toBeNull();
 		expect(fromRecipeData({ name: 'Rice', recipeInstructions: 'Simmer.' })).toBeNull();
+	});
+});
+
+describe('step headings a reader gives back', () => {
+	it('keeps only ones over steps that are there, one to a step, in order', () => {
+		const steps = ['Whisk.', 'Sear.', 'Glaze.'];
+		expect(
+			tidyStepHeads(steps, [
+				{ at: 2, title: 'Finish' },
+				{ at: 0, title: 'Sauce' },
+				{ at: 0, title: 'Again' },
+				{ at: 5, title: 'Nowhere' },
+				{ at: 1, title: ' ' },
+			]),
+		).toEqual([
+			{ at: 0, title: 'Sauce' },
+			{ at: 2, title: 'Finish' },
+		]);
 	});
 });
