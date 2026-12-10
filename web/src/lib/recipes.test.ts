@@ -6,7 +6,9 @@ import {
 	matchesSearch,
 	minutesText,
 	parseIngredients,
+	parseSteps,
 	pasted,
+	stepsText,
 } from './recipes';
 
 describe('recipe amounts', () => {
@@ -70,5 +72,23 @@ describe('searching recipes', () => {
 		for (const found of ['', '  ', 'kim', 'STEW kimchi', 'jalapeno', 'Korean pork', ' kid ', 'cabbage'])
 			expect(matchesSearch(stew, found), found).toBe(true);
 		for (const not of ['beef', 'kimchi beef']) expect(matchesSearch(stew, not), not).toBe(false);
+	});
+});
+
+describe('step headings, as typed', () => {
+	it('show as lines ending in ":" over their steps, and read back the same', () => {
+		const steps = ['Whisk the sauce.', 'Sear the chicken.', 'Glaze it.'];
+		const stepHeads = [
+			{ at: 0, title: 'For the sauce' },
+			{ at: 1, title: 'To Cook the Chicken' },
+		];
+		const text = stepsText(steps, stepHeads);
+		expect(text).toBe('For the sauce:\nWhisk the sauce.\nTo Cook the Chicken:\nSear the chicken.\nGlaze it.');
+		expect(parseSteps(text)).toEqual({ steps, stepHeads });
+	});
+
+	it('keep a long line ending in ":" as a step, and drop a heading with no step after it', () => {
+		const long = 'Make the dressing by whisking together everything in the list below, which you will need:';
+		expect(parseSteps(`${long}\n\nServe it.\nLeftovers:`)).toEqual({ steps: [long, 'Serve it.'], stepHeads: [] });
 	});
 });

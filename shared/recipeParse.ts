@@ -1,4 +1,4 @@
-import type { Ingredient, Meal, PrepAhead, RecipeFields } from './recipes.ts';
+import type { Ingredient, Meal, PrepAhead, RecipeFields, StepHead } from './recipes.ts';
 
 // Recipes read by code, without asking Claude (docs/recipes.md): ingredient lines ("1 ½ cups flour"), a whole
 // recipe pasted as words (a note), and what's found in them: servings, times, prep ahead, proteins, vegetables,
@@ -458,6 +458,8 @@ const NOTES_HEAD = /^(?:notes?|tips?|cook(?:'|’)?s notes?|storage|to store|mak
 /** Sections a copied web page has that aren't the recipe: skipped. */
 const SKIP_HEAD =
 	/^(?:nutrition(?: facts| information| info)?|equipment|video|did you make|rate this|reviews?|comments?|keywords?)\b/i;
+/** Just the word for the steps section, nothing after it ("Instructions", not "To make the sauce"). */
+const BARE_STEPS_HEAD = /^(?:instructions?|directions?|method|steps|preparation|how to make(?: it)?|to make(?: it)?)$/i;
 /** A heading line: short, and only the heading's words (perhaps with a colon or a count). */
 const isHead = (line: string, re: RegExp) => {
 	const words = HEADING.exec(line)?.[1] ?? line;
@@ -472,6 +474,33 @@ const looksLikeStep = (line: string) => {
 	const words = line.split(/\s+/).length;
 	return (words >= 6 && /[.!]$/.test(line)) || words >= 14;
 };
+/** Bulleted ("* Stir", "- Stir"), but not markdown's bold ("**Sauce**"). */
+const bulleted = (line: string) => BULLET.test(line) && !/^\*\*/.test(line);
+/** Title Case: its longer words (two at least) all capitalised ("To Prepare the Chicken"; not "Serve hot"). */
+const titleCase = (words: string) => {
+	const long = words.split(/\s+/).filter((w) => w.length > 3);
+	return long.length >= 2 && long.every((w) => /^[A-Z]/.test(w));
+};
+/**
+ * A heading over some of the steps ("To Prepare the Chicken", "For the sauce:", "SAUCE"), with the step it's
+ * over next: short, no full stop, and set out as a heading (a colon, capitals, Title Case, To… or For…),
+ * or plain among bulleted or numbered steps.
+ */
+const stepHead = (line: string, next: string, numbered: boolean) => {
+	if (!next || NUMBERED.test(line) || bulleted(line)) return null;
+	const words = (HEADING.exec(line)?.[1] ?? line).trim();
+	const count = words.split(/\s+/).length;
+	if (!words || words.length > 60 || count > 8 || /[.!?,;]$/.test(words)) return null;
+	const marked = NUMBERED.test(next) || bulleted(next);
+	if (!marked && next.split(/\s+/).length < 4) return null;
+	const titled =
+		/:\s*$/.test(line) ||
+		/^(?:to|for)\s/i.test(words) ||
+		(/[A-Z]/.test(words) && words === words.toUpperCase()) ||
+		titleCase(words);
+	return titled || (marked && !numbered && count <= 5) ? words : null;
+};
+
 /** A heading over some of the ingredients: "For the sauce:", "SAUCE", "Marinade:". */
 /** What a recipe lists without an amount: an ingredient, never a heading ("Salt", "Olive oil", "Cilantro, to serve"). */
 const NO_AMOUNT_ITEM =
@@ -506,7 +535,14 @@ export function parseRecipeText(text: string): RecipeFields | null {
 	const lines = text
 		.replace(/\r\n?|\u2028/g, '\n')
 		.split('\n')
-		.map((l) => l.replace(/\u00a0/g, ' ').trim());
+		// A copied page's pictures come as "￼" (alone, or after a bullet): nothing to keep.
+		.map((l) =>
+			l
+				.replace(/\u00a0/g, ' ')
+				.replace(/\ufffc/g, '')
+				.trim(),
+		)
+		.map((l) => (l.replace(BULLET, '').trim() ? l : ''));
 	const hasIngredientsHead = lines.some((l) => isHead(l, INGREDIENTS_HEAD));
 	let mode: 'head' | 'ingredients' | 'steps' | 'notes' | 'skip' = 'head';
 	let title = '';
@@ -514,6 +550,9 @@ export function parseRecipeText(text: string): RecipeFields | null {
 	const meta: Meta = {};
 	const ingredients: Ingredient[] = [];
 	const steps: string[] = [];
+	const stepHeads: StepHead[] = [];
+	// A heading over the steps, waiting for the step it goes before.
+	let stepHeadNext: string | null = null;
 	const notes: string[] = [];
 	let numbered = false;
 	for (let n = 0; n < lines.length; n++) {
@@ -526,6 +565,9 @@ export function parseRecipeText(text: string): RecipeFields | null {
 		}
 		if (isHead(line, STEPS_HEAD)) {
 			mode = 'steps';
+			// "To make the sauce" heads some steps; "Instructions" just starts them.
+			const words = (HEADING.exec(line)?.[1] ?? line).trim();
+			if (!BARE_STEPS_HEAD.test(words)) stepHeadNext = words.slice(0, 80);
 			continue;
 		}
 		if (isHead(line, NOTES_HEAD) && (ingredients.length || steps.length)) {
@@ -550,7 +592,8 @@ export function parseRecipeText(text: string): RecipeFields | null {
 			) {
 				mode = 'ingredients';
 			} else {
-				if (!title) title = (HEADING.exec(line)?.[1] ?? line).trim();
+				// "Recipe - Chicken Teriyaki", as a notes app titles a copied page: just the name.
+				if (!title) title = (HEADING.exec(line)?.[1] ?? line).replace(/^recipe\s*[-–—:]\s*/i, '').trim();
 				continue;
 			}
 		}
@@ -568,13 +611,22 @@ export function parseRecipeText(text: string): RecipeFields | null {
 			}
 		}
 		if (mode === 'steps') {
+			const head = stepHead(line, lines.slice(n + 1).find(Boolean) ?? '', numbered);
+			if (head) {
+				stepHeadNext = head.slice(0, 80);
+				continue;
+			}
 			const isNumbered = NUMBERED.test(line);
 			const words = line.replace(NUMBERED, '').replace(BULLET, '').trim();
 			if (!words) continue; // "Step 1" on its own line
 			numbered ||= isNumbered;
 			// In numbered steps, an unnumbered line carries on the step before it.
-			if (numbered && !isNumbered && steps.length) steps[steps.length - 1] += ` ${words}`;
-			else if (steps.length < 60) steps.push(words);
+			if (numbered && !isNumbered && steps.length && !stepHeadNext) steps[steps.length - 1] += ` ${words}`;
+			else if (steps.length < 60) {
+				if (stepHeadNext && stepHeads.length < 30) stepHeads.push({ at: steps.length, title: stepHeadNext });
+				stepHeadNext = null;
+				steps.push(words);
+			}
 			continue;
 		}
 		notes.push(line.replace(BULLET, ''));
@@ -585,6 +637,7 @@ export function parseRecipeText(text: string): RecipeFields | null {
 		title: (title || 'Recipe').slice(0, 120),
 		ingredients,
 		steps: trimmed,
+		...(stepHeads.length ? { stepHeads } : {}),
 	};
 	const total = meta.total ?? (meta.prep || meta.cook ? (meta.prep ?? 0) + (meta.cook ?? 0) : null);
 	return {

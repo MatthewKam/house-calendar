@@ -1,5 +1,5 @@
 import type { Ingredient, Meal, Recipe } from './types';
-import type { RecipeFields } from '../../../shared/recipes.ts';
+import type { RecipeFields, StepHead } from '../../../shared/recipes.ts';
 
 // Recipes: amounts as a cook writes them (1 ½ cups, scaled ×½ or ×2), ingredient lines typed back
 // into amounts, minutes in words, and pictures made ready to keep (JPEG, the dish cut out for the cover).
@@ -88,6 +88,35 @@ export function ingredientsText(list: Ingredient[]) {
 		lines.push(ingredientLine(i));
 	}
 	return lines.join('\n');
+}
+
+/** The steps as lines to edit, one a line, each heading over its steps ending in ":" ("To make the sauce:"). */
+export function stepsText(steps: string[], heads: StepHead[] = []) {
+	return steps.flatMap((step, at) => [...heads.filter((h) => h.at === at).map((h) => `${h.title}:`), step]).join('\n');
+}
+
+/**
+ * Step lines as typed back: a short line ending in ":" is a heading over the steps after it (one left at
+ * the end, with no step to head, is dropped).
+ */
+export function parseSteps(text: string): { steps: string[]; stepHeads: StepHead[] } {
+	const steps: string[] = [];
+	const stepHeads: StepHead[] = [];
+	let head: string | null = null;
+	for (const raw of text.split('\n')) {
+		const line = raw.trim();
+		if (!line) continue;
+		const title = line.replace(/:+$/, '').trim();
+		if (line.endsWith(':') && title && title.length <= 80 && title.split(/\s+/).length <= 10) {
+			head = title;
+			continue;
+		}
+		if (steps.length >= 60) break;
+		if (head && stepHeads.length < 30) stepHeads.push({ at: steps.length, title: head });
+		head = null;
+		steps.push(line.slice(0, 2000));
+	}
+	return { steps, stepHeads };
 }
 
 /** 25 → "25 min", 90 → "1 hr 30 min", 120 → "2 hr". */
