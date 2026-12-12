@@ -8,7 +8,7 @@ import ZonePick from '../calendar/ZonePick';
 import { instantIn } from '../../lib/timeZones';
 import { addDays, dayKey, deviceZone, fromDayKey, hhmm, toInstant } from '../../lib/dates';
 import { isDay } from '../../lib/lists';
-import { flyerTask, flyerType, switchFlyer, type FlyerType } from '../../lib/flyerType';
+import { flyerTask, flyerType, namePrefix, switchFlyer, withPrefix, type FlyerType } from '../../lib/flyerType';
 import { flyerImage, uploadFlyer } from '../../lib/photos';
 import { SAY_AGAIN } from '../../lib/useHotAction';
 import { alreadyRead, keepRead } from '../../lib/readOnce';
@@ -300,6 +300,11 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 	usedUpNow.current = usedUp;
 	const online = useOnline();
 	const [cards, setCards] = useState<Card[] | null>(null);
+	// A flyer's events, all at once: who they're for, and what their names start with.
+	const [allWho, setAllWho] = useState<string[]>([]);
+	const [prefix, setPrefix] = useState('');
+	// Typed (or cleared) by hand: picking people no longer fills it in.
+	const [prefixTyped, setPrefixTyped] = useState(false);
 	const [adding, setAdding] = useState(false);
 	// Some were added (and some couldn't be): going back would add those again.
 	const [someAdded, setSomeAdded] = useState(false);
@@ -420,6 +425,15 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 	const homeZone = useHomeZone(!!cards?.some((c) => c.kind === 'event'));
 	const away = !!homeZone && homeZone !== deviceZone();
 	const ready = (cards ?? []).filter((c) => !needs(c));
+	const events = (cards ?? []).filter((c) => c.kind === 'event');
+	// Only for a flyer with a few events (a season of games), where picking each card's people is a chore.
+	const forAll = !!photo && events.length >= 2;
+	const startWith = forAll ? prefix : '';
+	function pickAll(who: string[]) {
+		setAllWho(who);
+		setCards((cs) => cs?.map((c) => (c.kind === 'event' ? { ...c, who } : c)) ?? null);
+		if (!prefixTyped) setPrefix(namePrefix(members.filter((m) => who.includes(m.id)).map((m) => firstName(m.name))));
+	}
 
 	async function addAll() {
 		if (!cards) return;
@@ -430,7 +444,8 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 		const calendar = ready.some((c) => c.kind === 'event') ? target.forSave() : {};
 		for (const c of ready) {
 			try {
-				await addCard(c, lists, photo ? flyer : undefined, calendar);
+				const named = c.kind === 'event' ? { ...c, title: withPrefix(c.title.trim(), startWith) } : c;
+				await addCard(named, lists, photo ? flyer : undefined, calendar);
 				added++;
 			} catch (e) {
 				left.push(c);
@@ -576,6 +591,24 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 						The photo is saved with the events, in their notes.
 					</p>
 				)}
+				{forAll && (
+					<section className={s.forAll} aria-label="All the events">
+						<span className={s.kind}>All {events.length} events</span>
+						{whoPick({ ...events[0], who: allWho }, members, false, pickAll)}
+						<label className={s.field}>
+							<span>Start each name with</span>
+							<Input
+								value={prefix}
+								onChange={(e) => {
+									setPrefix(e.target.value);
+									setPrefixTyped(true);
+								}}
+								maxLength={60}
+								placeholder="Tayen - "
+							/>
+						</label>
+					</section>
+				)}
 				{cards && cards.length > 0 && (
 					<ul className={s.cards}>
 						{cards.map((c) => (
@@ -627,6 +660,9 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 											{ id: 'item', label: 'List' },
 										]}
 									/>
+								)}
+								{c.kind === 'event' && withPrefix(c.title.trim(), startWith) !== c.title.trim() && (
+									<span className={s.prefix}>{startWith}</span>
 								)}
 								<Input
 									className={s.title}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flyerTask, flyerType, switchFlyer, type FlyerType } from './flyerType';
+import { flyerTask, flyerType, namePrefix, switchFlyer, withPrefix, type FlyerType } from './flyerType';
 
 const people = { kids: ['mia', 'leo'], owners: ['alex', 'sam', 'home'], household: 'home', me: 'sam' };
 const event = { kind: 'event' as const, type: 'task' as const, list: '', who: ['alex', 'mia'] };
@@ -43,4 +43,21 @@ it('a task follows who it is for', () => {
 	expect(flyerTask(['leo'], people.kids).kind).toBe('task');
 	expect(flyerTask(['home'], people.kids).kind).toBe('todo');
 	expect(flyerTask([], people.kids).kind).toBe('todo');
+});
+
+describe('namePrefix', () => {
+	it('names the people picked, then a dash', () => {
+		expect(namePrefix([])).toBe('');
+		expect(namePrefix(['Tayen'])).toBe('Tayen - ');
+		expect(namePrefix(['Tayen', 'Kai'])).toBe('Tayen & Kai - ');
+		expect(namePrefix(['Tayen', 'Kai', 'Mia'])).toBe('Tayen, Kai & Mia - ');
+	});
+});
+
+describe('withPrefix', () => {
+	it('puts it in front once', () => {
+		expect(withPrefix('Soccer practice', 'Tayen - ')).toBe('Tayen - Soccer practice');
+		expect(withPrefix('Tayen - Soccer practice', 'Tayen - ')).toBe('Tayen - Soccer practice');
+		expect(withPrefix('Soccer practice', '  ')).toBe('Soccer practice');
+	});
 });
