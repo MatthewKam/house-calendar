@@ -465,6 +465,7 @@ export default function RecipeView({
 											<button
 												key={i.id}
 												type="button"
+												className={s.stepThumb}
 												onClick={() => setBig(i)}
 												aria-label={`Open step ${n + 1}'s photo`}
 											>
