@@ -315,7 +315,7 @@
 	text-align: center;
 }
 .alarmBell {
-	font-size: 4.5rem;
+	font-size: var(--text-4xl);
 	line-height: 1;
 	animation: ring 1.2s ease-in-out infinite;
 }
