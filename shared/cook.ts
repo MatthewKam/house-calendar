@@ -5,12 +5,16 @@
 import { z } from 'zod';
 import { RecipeFields } from './recipes.ts';
 
-/** One person's timer: how long, when it rings, and what it's for ("Soup"), if they said. */
+/**
+ * One person's timer: how long (minutes, a part for seconds), when it rings, and what it's for
+ * ("Soup"), if they said. Paused: how long it had left (ms), and endsAt means nothing until it goes on.
+ */
 export const CookTimer = z.strictObject({
 	id: z.number(),
 	minutes: z.number().positive().max(10_000),
 	endsAt: z.number(),
 	name: z.string().max(40).nullable(),
+	pausedLeft: z.number().min(0).nullable().optional(),
 });
 
 /** One person's progress: when they started, what's prepped and which steps are done (by place), their timers, and whether they're done. */

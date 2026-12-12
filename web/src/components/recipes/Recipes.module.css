@@ -249,6 +249,12 @@
 .timerInput {
 	width: 4.5rem;
 }
+/* Your own length: minutes, seconds and Start kept together. */
+.timerOwn {
+	display: flex;
+	gap: var(--space-2);
+	align-items: center;
+}
 /* What a timer is for ("Soup"): the whole row above the quick picks. */
 .timerName {
 	flex: 1 1 100%;
@@ -261,15 +267,40 @@
 	flex-direction: column;
 	gap: var(--space-2);
 }
+/* A timer: what it's for, the time left (big) and its ×; then pause, a minute more and restart. */
 .timer {
 	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-3);
-	padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+	flex-direction: column;
+	gap: var(--space-2);
+	padding: var(--space-2) var(--space-2) var(--space-3) var(--space-4);
 	border-radius: var(--radius-sm);
 	background: var(--surface);
 	font-variant-numeric: tabular-nums;
+}
+.timerTop {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto auto;
+	align-items: center;
+	gap: var(--space-3);
+}
+.timerWhat {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.timerLeft {
+	font-size: var(--text-xl);
+	font-weight: var(--weight-heavy);
+}
+.timerPaused {
+	color: var(--muted);
+	font-size: var(--text-sm);
+	font-weight: var(--weight-semibold);
+}
+.timerActs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
 }
 /* Done: it stands out until it's put away. */
 .timerRang {

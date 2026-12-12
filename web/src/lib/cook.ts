@@ -1,7 +1,7 @@
 // Cooking together (server/cook.ts): this device's own id among the cooks, the name it last cooked
 // under, the link to send, and each person's progress in words.
 
-import type { CookPerson } from '../../../shared/cook.ts';
+import type { CookPerson, CookTimer } from '../../../shared/cook.ts';
 import { SERVER } from './native';
 
 const NAME_KEY = 'sprig-cook-name';
@@ -69,7 +69,9 @@ export function progressWords(p: CookPerson, steps: number, ingredients: number,
 	const toPrep = ingredients - progress.prepped.filter((n) => n < ingredients).length;
 	if (ingredients) parts.push(toPrep ? `${toPrep} left to prep` : 'All prepped');
 	for (const t of progress.timers)
-		parts.push(`⏲ ${t.name ?? `${t.minutes} min`} ${t.endsAt <= now ? 'done!' : clock(t.endsAt - now)}`);
+		parts.push(
+			`⏲ ${t.name ?? lengthWords(t.minutes)} ${timerDone(t, now) ? 'done!' : clock(timerLeft(t, now))}${t.pausedLeft != null ? ' (paused)' : ''}`,
+		);
 	return parts.join(' · ');
 }
 
@@ -82,3 +84,43 @@ export function untilWords(until: number) {
 		sameDay ? { hour: 'numeric', minute: '2-digit' } : { weekday: 'short', hour: 'numeric', minute: '2-digit' },
 	);
 }
+
+/** A timer's length: "30 sec", "5 min", "1 min 30 sec". */
+export function lengthWords(minutes: number) {
+	const total = Math.round(minutes * 60);
+	const m = Math.floor(total / 60);
+	const sec = total % 60;
+	return [m ? `${m} min` : '', sec ? `${sec} sec` : ''].filter(Boolean).join(' ') || '0 sec';
+}
+
+/** How long a timer has left (ms): paused, what it had when paused. */
+export const timerLeft = (t: CookTimer, now: number) => Math.max(0, t.pausedLeft ?? t.endsAt - now);
+
+/** It's rung (a paused one never has). */
+export const timerDone = (t: CookTimer, now: number) => t.pausedLeft == null && t.endsAt <= now;
+
+/** Paused where it is. */
+export const pauseTimer = (t: CookTimer, now: number): CookTimer => ({ ...t, pausedLeft: timerLeft(t, now) });
+
+/** Going again from where it was paused. */
+export const resumeTimer = (t: CookTimer, now: number): CookTimer => ({
+	...t,
+	endsAt: now + (t.pausedLeft ?? 0),
+	pausedLeft: null,
+});
+
+/** From the start of its length again, running. */
+export const restartTimer = (t: CookTimer, now: number): CookTimer => ({
+	...t,
+	endsAt: now + t.minutes * 60_000,
+	pausedLeft: null,
+});
+
+/** A minute more: paused, it stays paused; done, it runs a minute from now. */
+export function addMinute(t: CookTimer, now: number): CookTimer {
+	if (t.pausedLeft != null) return { ...t, pausedLeft: t.pausedLeft + 60_000 };
+	return { ...t, endsAt: Math.max(t.endsAt, now) + 60_000 };
+}
+
+/** What each ring is known by: a timer that's moved (restarted, a minute more) rings again. */
+export const ringKey = (t: CookTimer) => `${t.id}:${t.endsAt}`;
