@@ -40,3 +40,17 @@ export function switchFlyer(c: Switchable, to: FlyerType, p: People): Partial<Sw
 	const first = c.who.find((w) => p.kids.includes(w) || p.owners.includes(w)) ?? p.me;
 	return { ...flyerTask(first ? [first] : [], p.kids), eventWho };
 }
+
+/** What a flyer's events start with for these people: "Tayen - ", "Tayen & Kai - ", "Tayen, Kai & Mia - ". */
+export function namePrefix(names: string[]) {
+	if (!names.length) return '';
+	const joined = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`;
+	return `${joined} - `;
+}
+
+/** A title with the prefix in front, unless it starts with it already. */
+export function withPrefix(title: string, prefix: string) {
+	const p = prefix.trim();
+	if (!p) return title;
+	return title.toLowerCase().startsWith(p.toLowerCase()) ? title : `${prefix.trimStart()}${title}`;
+}

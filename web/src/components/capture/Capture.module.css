@@ -194,3 +194,19 @@
 	font-size: var(--text-sm);
 	color: var(--muted);
 }
+
+/* A flyer's events all at once: who they're for, and what each name starts with. */
+.forAll {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	padding: var(--space-3) var(--space-4) var(--space-4);
+	border-radius: var(--radius);
+	background: var(--bg);
+}
+/* What the event's name will start with, over its title. */
+.prefix {
+	color: var(--muted);
+	font-size: var(--text-sm);
+	font-weight: var(--weight-semibold);
+}
