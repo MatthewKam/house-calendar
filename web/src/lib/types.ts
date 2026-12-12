@@ -92,7 +92,7 @@ export type { ReminderLink } from '../../../shared/reminderLinks.ts';
 export type { ListItemPatch, ListPatch, LiveLists, NewListItem, SprigItem, SprigList } from '../../../shared/lists.ts';
 
 // Alerts on grown-ups' phones: written once in shared/push.ts.
-export type { AppleDevice, PushKey } from '../../../shared/push.ts';
+export type { AppleDevice, PushKey, TimerAlerts } from '../../../shared/push.ts';
 
 // Reminders from the family's iPhones: written once in shared/reminders.ts, for the server and here.
 export type { ReminderList, ReminderPatch, Reminders } from '../../../shared/reminders.ts';

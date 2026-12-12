@@ -34,6 +34,7 @@ import type {
 	Reminders,
 	AppleDevice,
 	PushKey,
+	TimerAlerts,
 	SyncedCalendar,
 	CalendarPatch,
 	Connections,
@@ -736,6 +737,7 @@ export const api = {
 	pushOff: (endpoint: string) => call<void>('DELETE', '/api/push', { endpoint }),
 	/** A test alert to this device right away: a browser's endpoint, or appleEndpoint(token). */
 	pushTest: (endpoint: string) => call<void>('POST', '/api/push/test', { endpoint }),
+	pushTimers: (body: TimerAlerts) => call<void>('PUT', '/api/push/timers', body),
 
 	/** Your alerts on events (server/eventAlerts.ts). */
 	eventAlerts: () => call<EventAlert[]>('GET', '/api/event-alerts'),

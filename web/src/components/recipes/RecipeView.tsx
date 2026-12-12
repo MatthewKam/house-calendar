@@ -59,6 +59,7 @@ import { Button, IconButton } from '../ui/Button';
 import { Segmented } from '../ui/Segmented';
 import { Select, TextArea } from '../ui/Field';
 import { CloseButton } from '../ui/CloseButton';
+import { useTimerAlerts } from '../../lib/useTimerAlerts';
 
 /** How many times the recipe: for a smaller meal, or a crowd. */
 const SCALES = [0.5, 1, 2, 4, 6, 8];
@@ -203,6 +204,8 @@ export default function RecipeView({
 	// Cooking together (server/cook.ts): the recipe's link while there is one, and this device cooking
 	// along with it (joined). Each cook keeps their own ticks and timers; the others' show beside them.
 	const [timers, setTimers] = useState<CookTimer[]>(left?.timers ?? []);
+	// Each also rings as an alert when it ends, for when the screen's off or Sprig is closed.
+	useTimerAlerts(r.id, r.title, timers);
 	// Each change kept, so it opens where it was (and shows under Currently viewing). Only a change:
 	// opening it doesn't start its day again.
 	const kept = useRef(JSON.stringify([have, prepped, stepsDone, scale, cookingSince, timers]));

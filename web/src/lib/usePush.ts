@@ -86,6 +86,23 @@ async function current(): Promise<PushState> {
 	return 'on';
 }
 
+/**
+ * This device's name on the server when its alerts are on, else null: never asks for permission (a
+ * cooking timer sends it, so its alert reaches this device too).
+ */
+export async function alertsHere(): Promise<string | null> {
+	try {
+		if (isApp) {
+			if (appOff.get() || (await appAlertsAllowed()) !== 'granted') return null;
+			return appleEndpoint((await appleDevice()).token);
+		}
+		if (!('Notification' in window) || Notification.permission !== 'granted') return null;
+		return (await (await registration())?.pushManager.getSubscription())?.endpoint ?? null;
+	} catch {
+		return null;
+	}
+}
+
 /** This device's name on the server: the browser's endpoint, or the app's Apple token. */
 async function endpoint() {
 	if (isApp) return appleEndpoint((await appleDevice()).token);
