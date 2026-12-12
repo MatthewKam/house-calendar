@@ -368,7 +368,15 @@ export default function RecipeView({
 					))}
 				</Select>
 			</div>
-			<p className={s.hint}>{cooking ? 'Tick each one once it’s prepped or out.' : 'Tick what you have.'}</p>
+			{/* Ticks are kept between visits: Clear starts the list again. */}
+			<div className={s.hintRow}>
+				<p className={s.hint}>{cooking ? 'Tick each one once it’s prepped or out.' : 'Tick what you have.'}</p>
+				{ticked.length > 0 && (
+					<Button variant="link" size="sm" onClick={() => setTicked([])}>
+						Clear
+					</Button>
+				)}
+			</div>
 			{groups.map((g) => (
 				<div key={g ?? ''} className={s.group}>
 					{g && <h4>{g}</h4>}
@@ -465,6 +473,7 @@ export default function RecipeView({
 											<button
 												key={i.id}
 												type="button"
+												className={s.stepThumb}
 												onClick={() => setBig(i)}
 												aria-label={`Open step ${n + 1}'s photo`}
 											>
