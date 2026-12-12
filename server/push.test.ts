@@ -241,3 +241,75 @@ describe('push', () => {
 		expect(sent).toEqual([]);
 	});
 });
+
+describe('cooking timer alerts', () => {
+	const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+	const timers = (endpoint: string | null, list: { id: number; endsAt: number; name: string }[], recipeId = 'r1') => ({
+		endpoint,
+		recipeId,
+		recipe: 'Bulgogi',
+		now: Date.now(),
+		timers: list,
+	});
+
+	it('rings each timer on this device when it ends, once; sent again, the new times replace the old', async () => {
+		const { call, sent } = setup();
+		await call('POST', '/api/push', sub('a'));
+		await call('POST', '/api/push', sub('b'));
+		const at = Date.now();
+		expect(
+			(
+				await call(
+					'PUT',
+					'/api/push/timers',
+					timers('https://push.test/a', [
+						{ id: 1, endsAt: at + 60, name: 'Rice' },
+						{ id: 2, endsAt: at + 80, name: 'Pasta' },
+					]),
+				)
+			).status,
+		).toBe(204);
+		// Pasta stopped before it ends; Rice goes on.
+		await call('PUT', '/api/push/timers', timers('https://push.test/a', [{ id: 1, endsAt: at + 60, name: 'Rice' }]));
+		await wait(200);
+		expect(sent).toEqual([
+			{
+				endpoint: 'https://push.test/a',
+				alert: { title: '⏰ Rice is done', body: 'Bulgogi', url: '/#recipes', tag: 'timer:1' },
+			},
+		]);
+	});
+
+	it('stops with none left, and a recipe of its own keeps its own', async () => {
+		const { call, sent } = setup();
+		await call('POST', '/api/push', sub('a'));
+		const at = Date.now();
+		await call('PUT', '/api/push/timers', timers('https://push.test/a', [{ id: 1, endsAt: at + 60, name: 'Rice' }]));
+		await call(
+			'PUT',
+			'/api/push/timers',
+			timers('https://push.test/a', [{ id: 2, endsAt: at + 60, name: 'Soup' }], 'r2'),
+		);
+		await call('PUT', '/api/push/timers', timers('https://push.test/a', []));
+		await wait(200);
+		expect(sent.map((s) => s.alert.title)).toEqual(['⏰ Soup is done']);
+	});
+
+	it("rings by the device's clock, not the server's", async () => {
+		const { call, sent } = setup();
+		await call('POST', '/api/push', sub('a'));
+		// The phone's clock is an hour ahead: its timer ends 60 ms from its now.
+		const ahead = Date.now() + 3_600_000;
+		await call('PUT', '/api/push/timers', {
+			...timers('https://push.test/a', [{ id: 1, endsAt: ahead + 60, name: 'Rice' }]),
+			now: ahead,
+		});
+		await wait(200);
+		expect(sent.map((s) => s.alert.title)).toEqual(['⏰ Rice is done']);
+	});
+
+	it('is off without push keys', async () => {
+		const { call } = setup(false);
+		expect((await call('PUT', '/api/push/timers', timers(null, []))).status).toBe(404);
+	});
+});

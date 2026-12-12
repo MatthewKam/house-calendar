@@ -43,3 +43,18 @@ export type Subscription = z.infer<typeof Subscription>;
 export type AppleDevice = z.infer<typeof AppleDevice>;
 export type PushOn = z.infer<typeof PushOn>;
 export type PushKey = z.infer<typeof PushKey>;
+
+/**
+ * A recipe's cooking timers still running on this device (PUT /api/push/timers): each rings as an alert
+ * when it ends, in case the screen's off or Sprig is closed. Sent again whenever they change; none: none.
+ */
+export const TimerAlerts = z.strictObject({
+	/** This device's alerts name (its endpoint), if alerts are on here. */
+	endpoint: z.string().max(1000).nullable(),
+	recipeId: z.string().min(1).max(100),
+	recipe: z.string().max(300),
+	/** The device's clock as it sent this: each timer's endsAt is by it, which may not be the server's. */
+	now: z.number(),
+	timers: z.array(z.strictObject({ id: z.number(), endsAt: z.number(), name: z.string().min(1).max(60) })).max(20),
+});
+export type TimerAlerts = z.infer<typeof TimerAlerts>;
