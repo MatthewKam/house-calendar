@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { CookTimer } from '../../../../shared/cook.ts';
 import {
 	addMinute,
@@ -15,6 +16,12 @@ import s from './Recipes.module.css';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Input } from '../ui/Field';
+import Sheet from '../ui/Sheet';
+import sheet from '../ui/styles/Sheet.module.css';
+
+/** How often a done timer rings again until it's stopped, and when it gives up (its card stays). */
+const RING_EVERY = 2_500;
+const RING_FOR = 5 * 60_000;
 
 /** Quick picks for a timer, in minutes. */
 const QUICK = [0.5, 1, 3, 5, 10, 15, 20, 30];
@@ -44,8 +51,8 @@ function chime() {
 /**
  * Cooking: how long it's been since Start cooking, counting up, and timers set along the way ("cook 5
  * min"): quick picks or any minutes and seconds, several at once, each ringing when it's done, each
- * with what it's for if that's said ("Soup"). A timer can be paused and gone on with, given a minute
- * more, or started again. The timers are the cook's (kept by whoever shows this), so cooking together
+ * with what it's for if that's said ("Soup"), ringing over and over with a big card until it's
+ * stopped. A timer can be paused and gone on with, given a minute more, or started again. The timers are the cook's (kept by whoever shows this), so cooking together
  * can show them to the others.
  */
 export default function CookingBar({
@@ -76,13 +83,29 @@ export default function CookingBar({
 		const tick = setInterval(() => setNow(Date.now()), 1000);
 		return () => clearInterval(tick);
 	}, []);
-	// A timer reaching zero rings once.
+	// Ringing now, until Stop (by ring, so one given a minute more or restarted stops by itself).
+	const [ringing, setRinging] = useState<string[]>([]);
+	// A timer reaching zero starts ringing, once.
 	useEffect(() => {
 		const due = timers.filter((t) => !rang.current.has(ringKey(t)) && timerDone(t, now));
 		if (!due.length) return;
-		chime();
 		due.forEach((t) => rang.current.add(ringKey(t)));
+		setRinging((r) => [...r, ...due.map(ringKey)]);
 	}, [now, timers]);
+	const done = timers.filter((t) => ringing.includes(ringKey(t)) && timerDone(t, now));
+	const sounding = done.length > 0;
+	// The chime again and again while any is ringing: across the kitchen, three beeps are easy to miss.
+	useEffect(() => {
+		if (!sounding) return;
+		chime();
+		const again = setInterval(chime, RING_EVERY);
+		const quiet = setTimeout(() => clearInterval(again), RING_FOR);
+		return () => {
+			clearInterval(again);
+			clearTimeout(quiet);
+		};
+	}, [sounding]);
+	const hush = () => setRinging([]);
 
 	const start = (minutes: number) => {
 		if (!(minutes > 0)) return;
@@ -162,27 +185,27 @@ export default function CookingBar({
 			{timers.length > 0 && (
 				<ul className={s.timers}>
 					{timers.map((t) => {
-						const done = timerDone(t, now);
+						const over = timerDone(t, now);
 						const paused = t.pausedLeft != null;
 						return (
-							<li key={t.id} className={`${s.timer} ${done ? s.timerRang : ''}`}>
+							<li key={t.id} className={`${s.timer} ${over ? s.timerRang : ''}`}>
 								<div className={s.timerTop}>
 									<span className={s.timerWhat}>{t.name ?? `${lengthWords(t.minutes)} timer`}</span>
 									<b className={s.timerLeft}>
-										{done ? 'Done!' : clock(timerLeft(t, now))}
+										{over ? 'Done!' : clock(timerLeft(t, now))}
 										{paused && <span className={s.timerPaused}> paused</span>}
 									</b>
 									<button
 										type="button"
 										className={s.timerClose}
-										aria-label={done ? 'Put the timer away' : 'Stop the timer'}
+										aria-label={over ? 'Put the timer away' : 'Stop the timer'}
 										onClick={() => onTimers(timers.filter((x) => x.id !== t.id))}
 									>
 										×
 									</button>
 								</div>
 								<div className={s.timerActs}>
-									{!done && (
+									{!over && (
 										<Button
 											size="sm"
 											icon={paused ? '▶' : '⏸'}
@@ -203,6 +226,34 @@ export default function CookingBar({
 					})}
 				</ul>
 			)}
+			{/* On the page itself, over everything: inside the recipe's sheet it would be cut to its size. */}
+			{sounding &&
+				createPortal(
+					<Sheet label="Timer done" role="alertdialog" onClose={hush} className={`${sheet.confirm} ${s.alarm}`}>
+						<span className={s.alarmBell} aria-hidden="true">
+							⏰
+						</span>
+						<h2 className={s.alarmTitle}>
+							{done.length === 1
+								? `${done[0].name ?? `The ${lengthWords(done[0].minutes)} timer`} is done!`
+								: `${done.length} timers are done!`}
+						</h2>
+						{done.length > 1 && (
+							<p className={s.alarmNames}>{done.map((t) => t.name ?? `${lengthWords(t.minutes)} timer`).join(', ')}</p>
+						)}
+						<div className={s.alarmActs}>
+							{done.length === 1 && (
+								<Button size="lg" icon="＋" onClick={() => change(done[0], addMinute)}>
+									1 min
+								</Button>
+							)}
+							<Button size="lg" variant="primary" onClick={hush} autoFocus>
+								Stop
+							</Button>
+						</div>
+					</Sheet>,
+					document.body,
+				)}
 		</div>
 	);
 }

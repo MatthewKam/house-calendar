@@ -308,6 +308,53 @@
 	border: 1px solid var(--warn-line);
 	font-weight: var(--weight-bold);
 }
+/* A timer done: a big card over everything, ringing until Stop. */
+.alarm {
+	width: min(24rem, 92vw);
+	align-items: center;
+	text-align: center;
+}
+.alarmBell {
+	font-size: 4.5rem;
+	line-height: 1;
+	animation: ring 1.2s ease-in-out infinite;
+}
+@keyframes ring {
+	0%,
+	60%,
+	100% {
+		transform: rotate(0);
+	}
+	10%,
+	30%,
+	50% {
+		transform: rotate(-14deg);
+	}
+	20%,
+	40% {
+		transform: rotate(14deg);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.alarmBell {
+		animation: none;
+	}
+}
+.alarmTitle {
+	margin: 0;
+	font-size: var(--text-2xl);
+	font-weight: var(--weight-heavy);
+}
+.alarmNames {
+	margin: 0;
+	color: var(--muted);
+}
+.alarmActs {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: var(--space-3);
+}
 .timerClose {
 	width: 2.75rem;
 	min-height: 2.75rem;
