@@ -629,6 +629,14 @@
 }
 
 /* A step's photos, under it; grown-ups add one. */
+/* A hint and what clears it, on one line. */
+.hintRow {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--space-3);
+}
+
 .stepPhotos {
 	display: flex;
 	flex-wrap: wrap;
