@@ -68,16 +68,18 @@ describe('cooking together', () => {
 		expect((await app.inject({ url: `/api/cook/${secret}/${opened.recipe.coverUrl}` })).statusCode).toBe(200);
 		expect((await app.inject({ url: `/api/cook/${secret}/images/someone-elses` })).statusCode).toBe(404);
 		const timer = { id: 1, minutes: 20, endsAt: Date.now() + 1_200_000, name: 'Soup' };
+		// Paused, with 90 seconds left: kept as it is, for the others to see.
+		const paused = { id: 2, minutes: 1.5, endsAt: 0, name: null, pausedLeft: 90_000 };
 		const both = (
 			await call('PUT', `/api/cook/${secret}/me`, {
 				cookId: 'grandma-ipad',
 				name: ' Grandma ',
-				progress: started({ prepped: [0, 1], timers: [timer] }),
+				progress: started({ prepped: [0, 1], timers: [timer, paused] }),
 			})
 		).body.people;
 		expect(both).toMatchObject([
 			{ name: 'Mom', color: '#ff0000', memberId: 'mom', progress: { steps: [0], prepped: [] } },
-			{ name: 'Grandma', memberId: null, progress: { steps: [], prepped: [0, 1], timers: [timer] } },
+			{ name: 'Grandma', memberId: null, progress: { steps: [], prepped: [0, 1], timers: [timer, paused] } },
 		]);
 		expect((await call('PUT', `/api/cook/${secret}/me`, { cookId: 'x', name: '', progress: started() })).status).toBe(
 			400,

@@ -1,13 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CookTimer } from '../../../../shared/cook.ts';
-import { clock } from '../../lib/cook';
+import {
+	addMinute,
+	clock,
+	lengthWords,
+	pauseTimer,
+	restartTimer,
+	resumeTimer,
+	ringKey,
+	timerDone,
+	timerLeft,
+} from '../../lib/cook';
 import s from './Recipes.module.css';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Input } from '../ui/Field';
 
 /** Quick picks for a timer, in minutes. */
-const QUICK = [1, 3, 5, 10, 15, 20, 30];
+const QUICK = [0.5, 1, 3, 5, 10, 15, 20, 30];
 
 /** Three soft beeps, and a buzz on a phone: a timer's done. */
 function chime() {
@@ -33,9 +43,10 @@ function chime() {
 
 /**
  * Cooking: how long it's been since Start cooking, counting up, and timers set along the way ("cook 5
- * min"): quick picks or any number of minutes, several at once, each ringing when it's done, each
- * with what it's for if that's said ("Soup"). The timers are the cook's (kept by whoever shows this),
- * so cooking together can show them to the others.
+ * min"): quick picks or any minutes and seconds, several at once, each ringing when it's done, each
+ * with what it's for if that's said ("Soup"). A timer can be paused and gone on with, given a minute
+ * more, or started again. The timers are the cook's (kept by whoever shows this), so cooking together
+ * can show them to the others.
  */
 export default function CookingBar({
 	startedAt,
@@ -52,11 +63,14 @@ export default function CookingBar({
 }) {
 	const [now, setNow] = useState(Date.now());
 	const [picking, setPicking] = useState(false);
-	const [typed, setTyped] = useState('');
+	const [typedMin, setTypedMin] = useState('');
+	const [typedSec, setTypedSec] = useState('');
+	const typed = Number(typedMin || 0) + Math.min(59, Number(typedSec || 0)) / 60;
 	const [name, setName] = useState('');
-	// Timers that have rung here (by id), so each rings once. Ones already done when they arrive (a
-	// day-long recipe opened again) don't ring.
-	const rang = useRef(new Set(timers.filter((t) => t.endsAt <= Date.now()).map((t) => t.id)));
+	// Rings that have sounded here (a timer's id and when it ends), so each rings once, and one moved
+	// (a minute more, restarted) rings again. Ones already done when they arrive (a day-long recipe
+	// opened again) don't ring.
+	const rang = useRef(new Set(timers.filter((t) => timerDone(t, Date.now())).map(ringKey)));
 
 	useEffect(() => {
 		const tick = setInterval(() => setNow(Date.now()), 1000);
@@ -64,19 +78,28 @@ export default function CookingBar({
 	}, []);
 	// A timer reaching zero rings once.
 	useEffect(() => {
-		const due = timers.filter((t) => !rang.current.has(t.id) && t.endsAt <= now);
+		const due = timers.filter((t) => !rang.current.has(ringKey(t)) && timerDone(t, now));
 		if (!due.length) return;
 		chime();
-		due.forEach((t) => rang.current.add(t.id));
+		due.forEach((t) => rang.current.add(ringKey(t)));
 	}, [now, timers]);
 
 	const start = (minutes: number) => {
 		if (!(minutes > 0)) return;
 		const label = name.trim().replace(/\s+/g, ' ').slice(0, 40);
-		onTimers([...timers, { id: Date.now(), minutes, endsAt: Date.now() + minutes * 60_000, name: label || null }]);
+		const at = Date.now();
+		setNow(at);
+		onTimers([...timers, { id: at, minutes, endsAt: at + minutes * 60_000, name: label || null }]);
 		setPicking(false);
-		setTyped('');
+		setTypedMin('');
+		setTypedSec('');
 		setName('');
+	};
+	/** One timer changed, from the time it is now. */
+	const change = (t: CookTimer, how: (t: CookTimer, now: number) => CookTimer) => {
+		const at = Date.now();
+		setNow(at);
+		onTimers(timers.map((x) => (x.id === t.id ? how(x, at) : x)));
 	};
 
 	return (
@@ -97,7 +120,7 @@ export default function CookingBar({
 					className={s.timerPick}
 					onSubmit={(e) => {
 						e.preventDefault();
-						start(Number(typed));
+						start(typed);
 					}}
 				>
 					<Input
@@ -110,39 +133,74 @@ export default function CookingBar({
 					/>
 					{QUICK.map((m) => (
 						<Chip key={m} onClick={() => start(m)}>
-							{m} min
+							{lengthWords(m)}
 						</Chip>
 					))}
-					<Input
-						className={s.timerInput}
-						inputMode="numeric"
-						placeholder="Min"
-						aria-label="Minutes"
-						value={typed}
-						onChange={(e) => setTyped(e.target.value.replace(/\D/g, ''))}
-					/>
-					<Button size="sm" type="submit" disabled={!Number(typed)}>
-						Start
-					</Button>
+					<span className={s.timerOwn}>
+						<Input
+							className={s.timerInput}
+							inputMode="numeric"
+							placeholder="Min"
+							aria-label="Minutes"
+							value={typedMin}
+							onChange={(e) => setTypedMin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+						/>
+						<Input
+							className={s.timerInput}
+							inputMode="numeric"
+							placeholder="Sec"
+							aria-label="Seconds"
+							value={typedSec}
+							onChange={(e) => setTypedSec(e.target.value.replace(/\D/g, '').slice(0, 2))}
+						/>
+						<Button size="sm" type="submit" disabled={!(typed > 0)}>
+							Start
+						</Button>
+					</span>
 				</form>
 			)}
 			{timers.length > 0 && (
 				<ul className={s.timers}>
-					{timers.map((t) => (
-						<li key={t.id} className={`${s.timer} ${t.endsAt <= now ? s.timerRang : ''}`}>
-							<span>
-								{t.name ?? `${t.minutes} min timer`}: <b>{t.endsAt <= now ? 'Done!' : clock(t.endsAt - now)}</b>
-							</span>
-							<button
-								type="button"
-								className={s.timerClose}
-								aria-label={t.endsAt <= now ? 'Put the timer away' : 'Stop the timer'}
-								onClick={() => onTimers(timers.filter((x) => x.id !== t.id))}
-							>
-								×
-							</button>
-						</li>
-					))}
+					{timers.map((t) => {
+						const done = timerDone(t, now);
+						const paused = t.pausedLeft != null;
+						return (
+							<li key={t.id} className={`${s.timer} ${done ? s.timerRang : ''}`}>
+								<div className={s.timerTop}>
+									<span className={s.timerWhat}>{t.name ?? `${lengthWords(t.minutes)} timer`}</span>
+									<b className={s.timerLeft}>
+										{done ? 'Done!' : clock(timerLeft(t, now))}
+										{paused && <span className={s.timerPaused}> paused</span>}
+									</b>
+									<button
+										type="button"
+										className={s.timerClose}
+										aria-label={done ? 'Put the timer away' : 'Stop the timer'}
+										onClick={() => onTimers(timers.filter((x) => x.id !== t.id))}
+									>
+										×
+									</button>
+								</div>
+								<div className={s.timerActs}>
+									{!done && (
+										<Button
+											size="sm"
+											icon={paused ? '▶' : '⏸'}
+											onClick={() => change(t, paused ? resumeTimer : pauseTimer)}
+										>
+											{paused ? 'Go on' : 'Pause'}
+										</Button>
+									)}
+									<Button size="sm" icon="＋" onClick={() => change(t, addMinute)}>
+										1 min
+									</Button>
+									<Button size="sm" icon="↺" onClick={() => change(t, restartTimer)}>
+										Restart
+									</Button>
+								</div>
+							</li>
+						);
+					})}
 				</ul>
 			)}
 		</div>
