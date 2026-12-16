@@ -474,7 +474,7 @@ export default function RecipeView({
 									{step}
 									{cooking && <DoneBy people={everyone} done={(p) => p.progress.steps.includes(n)} />}
 								</button>
-								{/* A photo for it: under its number (over the step's own button, not in it). */}
+								{/* A photo for it: at its right (over the step's own button, not in it). */}
 								{parent && (
 									<button
 										type="button"
