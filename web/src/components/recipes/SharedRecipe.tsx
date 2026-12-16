@@ -161,7 +161,9 @@ export default function SharedRecipe({ household, secret }: { household: string;
 		<Page>
 			<header className={s.alongHead}>
 				<img src="/wordmark.svg" alt="Sprig" className={s.alongMark} />
-				<span className={`${s.hint} ${s.noPrint}`}>Shared with you · until {untilWords(until)}</span>
+				<span className={`${s.hint} ${s.noPrint}`}>
+					{theirs ? 'Your link' : 'Shared with you'} · until {untilWords(until)}
+				</span>
 			</header>
 			<h1 className={s.alongTitle}>{recipe.title}</h1>
 
@@ -203,6 +205,12 @@ export default function SharedRecipe({ household, secret }: { household: string;
 						</p>
 					)}
 					{addProblem && <Problem message={addProblem} />}
+					{/* Your own link: nothing to add, so it says why, and what it does for whoever gets it. */}
+					{theirs && (
+						<p className={`${s.hint} ${s.noPrint}`}>
+							This is your family’s recipe. Anyone you send this link to can add it to their own Sprig.
+						</p>
+					)}
 					{me.isSuccess && !viewer && !howTo && (
 						<Button variant="link" className={`${s.textLink} ${s.noPrint}`} onClick={() => setHowTo(true)}>
 							Have Sprig? Add it to your recipes
