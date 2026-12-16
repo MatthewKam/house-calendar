@@ -9,6 +9,7 @@ import { fromLink } from '../../lib/sameLink';
 import { alreadyRead, keepRead } from '../../lib/readOnce';
 import { useStop } from '../../lib/useStop';
 import { NEEDS_INTERNET, useOnline } from '../../lib/useOnline';
+import { PHONE, PHONE_SIDEWAYS, useMediaQuery } from '../../lib/useMediaQuery';
 import type { Recipe, RecipeDraft, RecipeFields } from '../../lib/types';
 import Sheet from '../ui/Sheet';
 import { Loading, Skeleton, SkeletonLines } from '../ui/Skeleton';
@@ -101,6 +102,10 @@ export default function AddRecipe({
 	// Pasted words are read here, by code (offline too); a link needs the internet.
 	const isLink = 'url' in pasted(paste);
 	const pick = useRef<HTMLInputElement>(null);
+	// Phones, upright or on their side: both steps fill the screen (like an open recipe), × pinned at the top.
+	const upright = useMediaQuery(PHONE);
+	const sideways = useMediaQuery(PHONE_SIDEWAYS);
+	const full = upright || sideways ? sheet.full : undefined;
 
 	/** Pictures (shrunk to JPEG first, so they're quick to send) into a draft. */
 	async function readPictures(files: File[]) {
@@ -190,7 +195,7 @@ export default function AddRecipe({
 		const all = [...step.pictures, ...(step.cover ? [step.cover] : [])];
 		return (
 			// Not saved yet: a stray tap outside mustn't lose it.
-			<Sheet label="Check the recipe" onClose={onClose} keepOpen>
+			<Sheet label="Check the recipe" onClose={onClose} keepOpen className={full}>
 				<RecipeForm
 					title={step.recipe.title ? 'Check the recipe' : 'New recipe'}
 					initial={step.recipe}
@@ -231,7 +236,7 @@ export default function AddRecipe({
 	}
 
 	return (
-		<Sheet label="Add a recipe" onClose={onClose} keepOpen={step.kind === 'reading'}>
+		<Sheet label="Add a recipe" onClose={onClose} keepOpen={step.kind === 'reading'} className={full}>
 			<header className={sheet.head}>
 				<h2 className={sheet.heading}>Add a recipe</h2>
 				<CloseButton onClick={onClose} />
