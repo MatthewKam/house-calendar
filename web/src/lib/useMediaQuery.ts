@@ -18,6 +18,9 @@ export const TABLET = '(min-width: 744px) and (min-height: 600px)';
 export const WIDE = '(min-width: 1401px)';
 /** A extra big screen. */
 export const EXTRAWIDE = '(min-width: 1601px)';
+/** A tablet upright, or smaller (the biggest iPad upright is 1032px wide; the smallest on its side, 1133px):
+ *  a recipe fills the screen. A phone on its side is in it too. */
+export const UP_TO_TABLET = '(max-width: 1032px)';
 /** A touch screen, whatever its size: phones and tablets, not a computer with a mouse. */
 export const TOUCH = '(pointer: coarse)';
 /** A tablet on its side, or bigger: room for two columns of cards. */
