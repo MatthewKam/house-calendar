@@ -456,17 +456,18 @@
 	opacity: 0.45;
 	text-decoration: line-through;
 }
-/* Add a photo: a picture button under the step's number, over the step (a button can't hold another). */
+/* Add a photo: a picture button at the step's right, level with its number, over the step (a button
+   can't hold another). The words keep clear of it, so a one-line step stays one line high. */
 .stepItem {
 	position: relative;
 }
 .stepRoom {
-	min-height: calc(var(--space-3) + 1.8rem + var(--space-1) + 2.25rem + var(--space-1));
+	padding-right: calc(var(--space-2) * 2 + 2.25rem);
 }
 .stepAddPhoto {
 	position: absolute;
-	left: calc(var(--space-4) + 0.9rem - 1.125rem);
-	top: calc(var(--space-3) + 1.8rem + var(--space-1));
+	right: var(--space-2);
+	top: calc(var(--space-3) + (1.8rem - 2.25rem) / 2);
 	width: 2.25rem;
 	height: 2.25rem;
 	min-height: 0;
