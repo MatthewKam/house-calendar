@@ -24,6 +24,7 @@
  *   Narrow             (max-width: 959.98px)                            phones and tablets upright
  *   Compact calendar   (max-width: 1039.98px)                           the calendar's condensed month and week
  *   Tablet             (min-width: 744px) and (min-height: 600px)       an iPad either way up, and bigger
+ *   Up to tablet       (max-width: 1032px)                              a tablet upright, or smaller
  *   Wide               (min-width: 1401px)                              a big screen
  *   Touch              (pointer: coarse)                                phones and tablets, any size
  * A component may also use a size of its own content (a small phone, 480px; the game-over pop-up on a

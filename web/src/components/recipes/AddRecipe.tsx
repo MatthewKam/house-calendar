@@ -9,7 +9,7 @@ import { fromLink } from '../../lib/sameLink';
 import { alreadyRead, keepRead } from '../../lib/readOnce';
 import { useStop } from '../../lib/useStop';
 import { NEEDS_INTERNET, useOnline } from '../../lib/useOnline';
-import { PHONE, PHONE_SIDEWAYS, useMediaQuery } from '../../lib/useMediaQuery';
+import { UP_TO_TABLET, useMediaQuery } from '../../lib/useMediaQuery';
 import type { Recipe, RecipeDraft, RecipeFields } from '../../lib/types';
 import Sheet from '../ui/Sheet';
 import { Loading, Skeleton, SkeletonLines } from '../ui/Skeleton';
@@ -102,10 +102,8 @@ export default function AddRecipe({
 	// Pasted words are read here, by code (offline too); a link needs the internet.
 	const isLink = 'url' in pasted(paste);
 	const pick = useRef<HTMLInputElement>(null);
-	// Phones, upright or on their side: both steps fill the screen (like an open recipe), × pinned at the top.
-	const upright = useMediaQuery(PHONE);
-	const sideways = useMediaQuery(PHONE_SIDEWAYS);
-	const full = upright || sideways ? sheet.full : undefined;
+	// A tablet upright or smaller: both steps fill the screen (like an open recipe), × pinned at the top.
+	const full = useMediaQuery(UP_TO_TABLET) ? sheet.full : undefined;
 
 	/** Pictures (shrunk to JPEG first, so they're quick to send) into a draft. */
 	async function readPictures(files: File[]) {

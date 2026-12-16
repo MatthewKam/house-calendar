@@ -39,7 +39,7 @@ import type { CookProgress, CookTimer } from '../../../../shared/cook.ts';
 import { useNow } from '../../lib/useNow';
 import { flags } from '../../lib/allergies';
 import type { MealPlan, Member, Recipe } from '../../lib/types';
-import { PHONE, PHONE_SIDEWAYS, TOUCH, useMediaQuery } from '../../lib/useMediaQuery';
+import { PHONE, PHONE_SIDEWAYS, UP_TO_TABLET, useMediaQuery } from '../../lib/useMediaQuery';
 import { useWakeLock } from '../../lib/useWakeLock';
 import Sheet from '../ui/Sheet';
 import ConfirmDialog from '../ui/ConfirmDialog';
@@ -196,8 +196,8 @@ export default function RecipeView({
 	const upright = useMediaQuery(PHONE);
 	const sideways = useMediaQuery(PHONE_SIDEWAYS);
 	const phone = upright || sideways;
-	// Phones and tablets: the recipe fills the screen, its × pinned at the top; a computer's stays a card.
-	const fullScreen = useMediaQuery(TOUCH) || phone;
+	// A tablet upright or smaller: the recipe fills the screen, its × pinned at the top; bigger, it's a card.
+	const fullScreen = useMediaQuery(UP_TO_TABLET);
 	// Cooking from it: no sleeping screen while it's open.
 	useWakeLock(true);
 
@@ -347,7 +347,11 @@ export default function RecipeView({
 
 	if (editing) {
 		return (
-			<Sheet label={`Edit ${r.title}`} onClose={() => setEditing(false)}>
+			<Sheet
+				label={`Edit ${r.title}`}
+				onClose={() => setEditing(false)}
+				className={fullScreen ? sheet.full : undefined}
+			>
 				<RecipeForm
 					title="Edit recipe"
 					initial={r}

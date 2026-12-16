@@ -158,7 +158,7 @@ What sits over what is named by role, bottom to top: `--layer-fab`, `--layer-nav
 
 ## Screen sizes
 
-The same eight everywhere, listed at the top of `app.css` and named in code in `lib/useMediaQuery.ts`:
+The same nine everywhere, listed at the top of `app.css` and named in code in `lib/useMediaQuery.ts`:
 
 | Name | Query |
 | --- | --- |
@@ -168,6 +168,7 @@ The same eight everywhere, listed at the top of `app.css` and named in code in `
 | Narrow | `(max-width: 959.98px)` |
 | Compact calendar (the condensed month, the week's days side by side) | `(max-width: 1039.98px)` |
 | Tablet | `(min-width: 744px) and (min-height: 600px)` |
+| Up to tablet (a tablet upright, or smaller: a recipe fills the screen) | `(max-width: 1032px)` |
 | Wide | `(min-width: 1401px)` |
 | Touch (phones and tablets, any size) | `(pointer: coarse)` |
 
