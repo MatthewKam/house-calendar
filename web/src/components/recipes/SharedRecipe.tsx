@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, problemText } from '../../lib/api';
 import { SERVER } from '../../lib/native';
-import { codeInLink, shareBase } from '../../lib/share';
+import { codeInLink, recipeLink, shareBase } from '../../lib/share';
+import { addCopy, copyOf } from '../../lib/sharedCopy';
 import { cookBase, untilWords } from '../../lib/cook';
 import { ingredientLine, mealPicture, minutesText, recipeText, stepGroups } from '../../lib/recipes';
 import Problem from '../ui/Problem';
@@ -71,6 +72,13 @@ export default function SharedRecipe({ household, secret }: { household: string;
 	const [problem, setProblem] = useState<string | null>(null);
 	// The code was right: the cooking's own secret.
 	const [cook, setCook] = useState<string | null>(null);
+	// Who's opened it: signed in to Sprig here (a grown-up of another family), it can be added to theirs.
+	const me = useQuery({ queryKey: ['auth'], queryFn: api.authStatus, retry: false });
+	const [adding, setAdding] = useState<'no' | 'adding' | 'added' | 'added-no-photos'>('no');
+	const [addProblem, setAddProblem] = useState<string | null>(null);
+	// Not signed in here: how to add it from the Sprig app (paste the link in ＋ Recipe).
+	const [howTo, setHowTo] = useState(false);
+	const [copied, setCopied] = useState(false);
 
 	if (cook) return <CookAlong household={household} secret={cook} />;
 	if (shared.isPending)
@@ -105,6 +113,31 @@ export default function SharedRecipe({ household, secret }: { household: string;
 		a.download = `${recipe.title.replace(/[\\/:*?"<>|]+/g, '').trim() || 'Recipe'}.txt`;
 		a.click();
 		setTimeout(() => URL.revokeObjectURL(a.href), 1_000);
+	}
+
+	const viewer = me.data?.signedIn ? me.data : null;
+	const theirs = !!viewer?.household && viewer.household.id === household;
+	const canAdd = !!viewer && viewer.role === 'guardian' && !theirs;
+
+	async function addToMine() {
+		setAdding('adding');
+		setAddProblem(null);
+		try {
+			const { photos } = await addCopy(await copyOf(household, secret, shared.data));
+			setAdding(photos ? 'added' : 'added-no-photos');
+		} catch (e) {
+			setAdding('no');
+			setAddProblem(problemText(e, 'It couldn’t be added. Try again.'));
+		}
+	}
+
+	async function copyLink() {
+		try {
+			await navigator.clipboard.writeText(recipeLink(household, secret));
+			setCopied(true);
+		} catch {
+			setCopied(false);
+		}
 	}
 
 	async function join() {
@@ -149,6 +182,38 @@ export default function SharedRecipe({ household, secret }: { household: string;
 								<span>{minutesText(recipe.activeMinutes)} hands-on</span>
 							)}
 							{recipe.servings !== null && <span>Serves {recipe.servings}</span>}
+						</div>
+					)}
+					{/* Into your own family's recipes: straight in when signed in here, or from the app by its link. */}
+					{canAdd && adding !== 'added' && adding !== 'added-no-photos' && (
+						<Button
+							variant="primary"
+							icon="＋"
+							className={`${s.addMine} ${s.noPrint}`}
+							disabled={adding === 'adding'}
+							onClick={() => void addToMine()}
+						>
+							{adding === 'adding' ? 'Adding…' : 'Add to my recipes'}
+						</Button>
+					)}
+					{(adding === 'added' || adding === 'added-no-photos') && (
+						<p className={`${s.added} ${s.noPrint}`} role="status">
+							✓ Added to your recipes
+							{adding === 'added-no-photos' && ' (its step photos didn’t fit)'}. <a href="/#recipes">Open Sprig</a>
+						</p>
+					)}
+					{addProblem && <Problem message={addProblem} />}
+					{me.isSuccess && !viewer && !howTo && (
+						<Button variant="link" className={`${s.textLink} ${s.noPrint}`} onClick={() => setHowTo(true)}>
+							Have Sprig? Add it to your recipes
+						</Button>
+					)}
+					{howTo && (
+						<div className={`${s.addHow} ${s.noPrint}`}>
+							<p className={s.hint}>In the Sprig app, tap ＋ Recipe and paste this link. Its photos come too.</p>
+							<Button icon={copied ? '✓' : '🔗'} onClick={() => void copyLink()}>
+								{copied ? 'Link copied' : 'Copy the link'}
+							</Button>
 						</div>
 					)}
 					<div className={`${s.sharedActions} ${s.noPrint}`}>

@@ -1938,6 +1938,26 @@ input.searchBox:focus-visible {
 	flex-wrap: wrap;
 	gap: var(--space-2);
 }
+/* Added to your own recipes: said in green, with the way into Sprig. */
+.added {
+	margin: 0;
+	color: var(--good);
+	font-weight: var(--weight-semibold);
+}
+.added a {
+	color: inherit;
+}
+/* Add to my recipes: its own width, like the buttons under it. */
+.addMine {
+	align-self: flex-start;
+}
+/* Not signed in here: the way to add it from the app, and its link to copy. */
+.addHow {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--space-2);
+}
 .sharedList {
 	margin: 0;
 	padding-left: var(--space-5);

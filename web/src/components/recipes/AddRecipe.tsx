@@ -6,6 +6,8 @@ import LimitNote from '../settings/LimitNote';
 import { fromBase64, pasted, toJpeg } from '../../lib/recipes';
 import { parseRecipeText } from '../../../../shared/recipeParse.ts';
 import { fromLink } from '../../lib/sameLink';
+import { addStepPhotos, copyOf, sharedLink, type SharedCopy } from '../../lib/sharedCopy';
+import { useQueryClient } from '@tanstack/react-query';
 import { alreadyRead, keepRead } from '../../lib/readOnce';
 import { useStop } from '../../lib/useStop';
 import { NEEDS_INTERNET, useOnline } from '../../lib/useOnline';
@@ -44,7 +46,14 @@ const BLANK: RecipeFields = {
 type Step =
 	| { kind: 'source' }
 	| { kind: 'reading' }
-	| { kind: 'check'; recipe: RecipeFields; pictures: RecipeImage[]; cover: RecipeImage | null };
+	| {
+			kind: 'check';
+			recipe: RecipeFields;
+			pictures: RecipeImage[];
+			cover: RecipeImage | null;
+			/** Someone's shared recipe (its link pasted): its steps' photos, added once it's saved. */
+			stepPictures?: SharedCopy['steps'];
+	  };
 
 /**
  * Adding a recipe: pick pictures (screenshots, a cookbook page; a recipe over several in order) or paste a
@@ -75,6 +84,7 @@ export default function AddRecipe({
 	const reading = readingQuery.data;
 	const online = useOnline();
 	const { add } = useRecipeActions();
+	const qc = useQueryClient();
 	const stop = useStop();
 	const [step, setStep] = useState<Step>({ kind: 'source' });
 	const [paste, setPaste] = useState('');
@@ -156,6 +166,23 @@ export default function AddRecipe({
 			return;
 		}
 		setNotFound(false);
+		// Someone's Sprig recipe link: their recipe and its photos, as they are (no read used).
+		const theirs = 'url' in from ? sharedLink(from.url) : null;
+		if (theirs) {
+			const signal = stop();
+			setProblem(null);
+			setHave(null);
+			setStep({ kind: 'reading' });
+			try {
+				const c = await copyOf(theirs.household, theirs.secret);
+				if (signal.aborted) return;
+				return setStep({ kind: 'check', recipe: c.recipe, pictures: [], cover: c.cover, stepPictures: c.steps });
+			} catch (err) {
+				if (signal.aborted) return;
+				setProblem(problemText(err, "Couldn't open that recipe link."));
+				return setStep({ kind: 'source' });
+			}
+		}
 		// In the book already: said first, as reading it again costs.
 		const mine = 'url' in from && !again ? fromLink(recipes, from.url) : undefined;
 		setHave(mine ?? null);
@@ -202,6 +229,13 @@ export default function AddRecipe({
 					above={
 						<>
 							{backToPhoto}
+							{!!step.stepPictures?.length && (
+								<p className={s.hint}>
+									{step.stepPictures.length === 1
+										? 'Its step photo comes too.'
+										: `Its ${step.stepPictures.length} step photos come too.`}
+								</p>
+							)}
 							{all.length > 0 && (
 								<div className={s.pictures}>
 									{all.map((p, i) => (
@@ -224,6 +258,11 @@ export default function AddRecipe({
 								onSuccess: (saved) => {
 									onClose();
 									onAdded(saved);
+									// A shared recipe's step photos, after it (the recipe's there either way).
+									if (step.stepPictures?.length)
+										void addStepPhotos(saved.id, step.stepPictures).then(() =>
+											qc.invalidateQueries({ queryKey: ['recipes'] }),
+										);
 								},
 							},
 						)
