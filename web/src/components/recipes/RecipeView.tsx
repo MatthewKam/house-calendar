@@ -575,7 +575,7 @@ export default function RecipeView({
 											<small>
 												{cooking && joined && room
 													? 'With the code, to cook along with you'
-													: 'To read it, for a week; to cook along, they’ll need a code'}
+													: 'To read it or add it to their own Sprig, for a week; to cook along, they’ll need a code'}
 											</small>
 										</span>
 									</button>
