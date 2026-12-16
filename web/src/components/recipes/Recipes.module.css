@@ -456,6 +456,30 @@
 	opacity: 0.45;
 	text-decoration: line-through;
 }
+/* Add a photo: a picture button under the step's number, over the step (a button can't hold another). */
+.stepItem {
+	position: relative;
+}
+.stepRoom {
+	min-height: calc(var(--space-3) + 1.8rem + var(--space-1) + 2.25rem + var(--space-1));
+}
+.stepAddPhoto {
+	position: absolute;
+	left: calc(var(--space-4) + 0.9rem - 1.125rem);
+	top: calc(var(--space-3) + 1.8rem + var(--space-1));
+	width: 2.25rem;
+	height: 2.25rem;
+	min-height: 0;
+	padding: 0;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	background: none;
+	color: var(--muted);
+}
+.stepAddPhoto:hover {
+	color: var(--accent);
+}
 .stepNumber {
 	flex: none;
 	display: grid;

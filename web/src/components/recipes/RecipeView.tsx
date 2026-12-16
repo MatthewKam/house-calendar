@@ -59,6 +59,7 @@ import { Button, IconButton } from '../ui/Button';
 import { Segmented } from '../ui/Segmented';
 import { Select, TextArea } from '../ui/Field';
 import { CloseButton } from '../ui/CloseButton';
+import { AddPhotoIcon } from '../ui/icons';
 import { useTimerAlerts } from '../../lib/useTimerAlerts';
 
 /** How many times the recipe: for a smaller meal, or a crowd. */
@@ -454,11 +455,11 @@ export default function RecipeView({
 					{g.title && <h4>{g.title}</h4>}
 					<ol className={s.steps}>
 						{g.steps.map(({ step, n }) => (
-							<li key={n}>
+							<li key={n} className={s.stepItem}>
 								{/* Tapped: done, greyed out (tap again to bring it back). */}
 								<button
 									type="button"
-									className={s.step}
+									className={`${s.step} ${parent ? s.stepRoom : ''}`}
 									aria-pressed={stepsDone.includes(n)}
 									onClick={() => {
 										feel(stepsDone.includes(n) ? 'select' : 'done');
@@ -469,8 +470,20 @@ export default function RecipeView({
 									{step}
 									{cooking && <DoneBy people={everyone} done={(p) => p.progress.steps.includes(n)} />}
 								</button>
+								{/* A photo for it: under its number (over the step's own button, not in it). */}
+								{parent && (
+									<button
+										type="button"
+										className={s.stepAddPhoto}
+										onClick={() => choosePhotos(n)}
+										aria-label={`Add a photo to step ${n + 1}`}
+										title="Add a photo"
+									>
+										<AddPhotoIcon />
+									</button>
+								)}
 								{/* Its photos: how it should look by then. */}
-								{(stepPhotos(n).length > 0 || parent) && (
+								{stepPhotos(n).length > 0 && (
 									<div className={s.stepPhotos}>
 										{stepPhotos(n).map((i) => (
 											<button
@@ -483,11 +496,6 @@ export default function RecipeView({
 												<img src={i.thumbUrl} alt="" loading="lazy" />
 											</button>
 										))}
-										{parent && (
-											<Button icon="＋" size="sm" onClick={() => choosePhotos(n)}>
-												Photo
-											</Button>
-										)}
 									</div>
 								)}
 							</li>

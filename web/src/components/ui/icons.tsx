@@ -49,6 +49,24 @@ export const CopyIcon = () => (
 	</svg>
 );
 
+/** A picture with a +: add a photo. Drawn at its own size and weight, so it shows wherever it's used. */
+export const AddPhotoIcon = () => (
+	<svg
+		{...svg}
+		width="1.35rem"
+		height="1.35rem"
+		fill="none"
+		stroke="currentColor"
+		strokeWidth={1.8}
+		strokeLinecap="round"
+		strokeLinejoin="round"
+	>
+		<path d="M13 4.5H6A1.5 1.5 0 0 0 4.5 6v12A1.5 1.5 0 0 0 6 19.5h12a1.5 1.5 0 0 0 1.5-1.5v-6" />
+		<path d="M4.5 16l4.5-4.5 3.5 3.5 2-2 5 5" />
+		<path d="M18 3v6M15 6h6" />
+	</svg>
+);
+
 export const TrashIcon = () => (
 	<svg {...svg}>
 		<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6" />
