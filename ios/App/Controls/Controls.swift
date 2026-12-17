@@ -4,12 +4,13 @@ import WidgetKit
 
 // Sprig's buttons for Control Center, the Lock Screen and the Action button (iOS 18): the same four as
 // pressing and holding the icon (Info.plist). What they do is in App/HotActionIntents.swift. The Home Screen
-// widget, for iOS 17 too, is in HomeWidget.swift.
+// widgets, for iOS 17 too, are in HomeWidget.swift (Quick add) and TodayWidget.swift (Today).
 
 @main
 struct SprigControls: WidgetBundle {
     var body: some Widget {
         HomeWidget()
+        TodayWidget()
         if #available(iOS 18, *) {
             SayItControl()
             SnapControl()

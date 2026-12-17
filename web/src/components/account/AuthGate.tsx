@@ -7,6 +7,7 @@ import PinScreen from './PinScreen';
 import Setup from './Setup';
 import { finishSetup, setupPending } from '../../lib/setup';
 import SignIn from './SignIn';
+import { useWidgetToday } from '../../lib/widgetToday';
 import Welcome from './Welcome';
 import a from './styles/Account.module.css';
 
@@ -29,6 +30,9 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
 	// Everything is fetched again now that this device may see something else.
 	const update = (s: AuthStatus) => startOver(qc, s);
+
+	// Signed out: the Home Screen's Today widget is emptied (App fills it once signed in).
+	useWidgetToday(status.data && !status.data.signedIn ? null : undefined);
 
 	// Checking who this is: Sprig's name, gently pulsing, so the first moment isn't a blank page.
 	if (status.isPending) {

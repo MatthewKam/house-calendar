@@ -18,7 +18,9 @@ import {
 	useAuthStatus,
 	useLiveEvents,
 	keys,
+	useRangeEvents,
 } from './lib/queries';
+import { useWidgetToday, widgetToday } from './lib/widgetToday';
 import EventDialog from './components/calendar/EventDialog';
 import CalendarPage from './components/calendar/CalendarPage';
 import { EVERYONE } from './components/calendar/PeopleFilter';
@@ -250,6 +252,10 @@ export default function App() {
 			api.tourSeen(true).catch(() => {});
 		}
 	}
+	// The Home Screen's Today widget (iPhone app): today's and tomorrow's events, as the Today page has them
+	// (the same week's events, so nothing more is loaded).
+	const widgetEvents = useRangeEvents(fromDayKey(today), 7).data;
+	useWidgetToday(widgetEvents ? widgetToday(widgetEvents, members, fromDayKey(today)) : undefined);
 	// Light or dark, as picked in Settings (or the device's own); kid mode stays light.
 	useTheme(!!kidView);
 	// The wall wears the household's accent (the account holder's pick); everything else its own.
