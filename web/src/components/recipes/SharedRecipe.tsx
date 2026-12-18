@@ -39,7 +39,7 @@ export function OldCookLink({ household, secret }: { household: string; secret: 
 		<Page>
 			{moved.isError ? (
 				<>
-					<img src="/wordmark.svg" alt="Sprig" className={s.alongMark} />
+					<img src="/logo.svg" alt="Sprig" className={s.alongMark} />
 					<Problem
 						kind="page"
 						message={problemText(moved.error, 'This cooking link has ended. Ask for a new one.')}
@@ -93,7 +93,7 @@ export default function SharedRecipe({ household, secret }: { household: string;
 	if (shared.isError || !shared.data)
 		return (
 			<Page>
-				<img src="/wordmark.svg" alt="Sprig" className={s.alongMark} />
+				<img src="/logo.svg" alt="Sprig" className={s.alongMark} />
 				<Problem
 					kind="page"
 					message={problemText(shared.error, 'This recipe link has ended. Ask for a new one.')}
@@ -160,7 +160,7 @@ export default function SharedRecipe({ household, secret }: { household: string;
 	return (
 		<Page>
 			<header className={s.alongHead}>
-				<img src="/wordmark.svg" alt="Sprig" className={s.alongMark} />
+				<img src="/logo.svg" alt="Sprig" className={s.alongMark} />
 				<span className={`${s.hint} ${s.noPrint}`}>
 					{theirs ? 'Your link' : 'Shared with you'} · until {untilWords(until)}
 				</span>

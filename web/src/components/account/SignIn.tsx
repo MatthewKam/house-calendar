@@ -185,7 +185,7 @@ export default function SignIn({ onSignedIn }: { onSignedIn: (s: AuthStatus) => 
 	return (
 		<main className={s.screen} {...tapArea}>
 			<div className={s.column}>
-				<img src="/wordmark.svg" alt="Sprig" className={s.wordmark} />
+				<img src="/logo.svg" alt="Sprig" className={s.logo} />
 				<h1 className={s.title}>Welcome</h1>
 				<p className={s.lead}>
 					Your family's calendar, tasks and rewards, on everyone's phone and the wall. Bring in your Google or iCloud

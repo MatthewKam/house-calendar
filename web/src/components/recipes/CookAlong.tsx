@@ -69,7 +69,7 @@ export default function CookAlong({ household, secret }: { household: string; se
 	if (along.isError || !along.data)
 		return (
 			<Page>
-				<img src="/wordmark.svg" alt="Sprig" className={s.alongMark} />
+				<img src="/logo.svg" alt="Sprig" className={s.alongMark} />
 				<Problem
 					kind="page"
 					message={problemText(along.error, 'This cooking link has ended. Ask for a new one.')}
@@ -89,7 +89,7 @@ export default function CookAlong({ household, secret }: { household: string; se
 	if (!progress)
 		return (
 			<Page>
-				<img src="/wordmark.svg" alt="Sprig" className={s.alongMark} />
+				<img src="/logo.svg" alt="Sprig" className={s.alongMark} />
 				{recipe.coverUrl && <img src={picture(recipe.coverUrl)} alt="" className={s.alongCover} />}
 				<h1 className={s.alongTitle}>Cook {recipe.title} together</h1>
 				<p className={s.hint}>Tick off your own steps, and see everyone else’s as you go.</p>
@@ -193,7 +193,7 @@ export default function CookAlong({ household, secret }: { household: string; se
 	return (
 		<Page>
 			<header className={s.alongHead}>
-				<img src="/wordmark.svg" alt="Sprig" className={s.alongMark} />
+				<img src="/logo.svg" alt="Sprig" className={s.alongMark} />
 				<span className={s.hint}>
 					Cooking as {name} · until {untilWords(until)}
 				</span>
