@@ -19,6 +19,10 @@ import {
 	useLiveEvents,
 	keys,
 	useRangeEvents,
+	useLists,
+	useMeals,
+	useRecipes,
+	useWeather,
 } from './lib/queries';
 import { useWidgetToday, widgetToday } from './lib/widgetToday';
 import EventDialog from './components/calendar/EventDialog';
@@ -255,7 +259,27 @@ export default function App() {
 	// The Home Screen's Today widget (iPhone app): today's and tomorrow's events, as the Today page has them
 	// (the same week's events, so nothing more is loaded).
 	const widgetEvents = useRangeEvents(fromDayKey(today), 7).data;
-	useWidgetToday(widgetEvents ? widgetToday(widgetEvents, members, fromDayKey(today)) : undefined);
+	const widgetPlans = useMeals().data;
+	const widgetRecipes = useRecipes().data;
+	const widgetLists = useLists().data;
+	const widgetWeather = useWeather().data;
+	useWidgetToday(
+		widgetEvents
+			? widgetToday(
+					{
+						events: widgetEvents,
+						members,
+						plans: widgetPlans,
+						recipes: widgetRecipes,
+						lists: widgetLists,
+						tasks,
+						done: tasksDone,
+						weather: widgetWeather,
+					},
+					fromDayKey(today),
+				)
+			: undefined,
+	);
 	// Light or dark, as picked in Settings (or the device's own); kid mode stays light.
 	useTheme(!!kidView);
 	// The wall wears the household's accent (the account holder's pick); everything else its own.
@@ -295,7 +319,11 @@ export default function App() {
 		if (action === 'say') setOpen({ kind: 'capture', listenNow: true });
 		else if (action === 'task') setOpen({ kind: 'task', blank: true });
 		else if (action === 'list') setOpen({ kind: 'list' });
-		else
+		else if (action === 'event') setOpen({ kind: 'event', day: today });
+		else if (action === 'recipe') {
+			setAddingRecipe(true);
+			follow('recipes');
+		} else
 			takePicture().then(
 				(photo) => photo && setOpen({ kind: 'snap', photos: [photo] }),
 				(e: { code?: string }) =>
@@ -322,7 +350,8 @@ export default function App() {
 			same:
 				(hot === 'say' && open?.kind === 'capture' && !open.photo) ||
 				(hot === 'task' && open?.kind === 'task' && !!open.blank) ||
-				(hot === 'list' && open?.kind === 'list'),
+				(hot === 'list' && open?.kind === 'list') ||
+				(hot === 'event' && open?.kind === 'event' && !open.event),
 		});
 		if (step.do === 'wait') return;
 		hotDone();

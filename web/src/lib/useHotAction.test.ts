@@ -25,6 +25,14 @@ describe('hot actions', () => {
 		const locked = { ...ok, parent: false };
 		expect(all.map((a) => hotStep(a, locked).do)).toEqual(['unlock', 'unlock', 'unlock', 'run']);
 	});
+	it("the iPad widget's Add event and Add recipe: a grown-up's, asking for the PIN on a locked device", () => {
+		for (const a of ['event', 'recipe'] as const) {
+			expect(hotStep(a, ok)).toEqual({ do: 'run' });
+			expect(hotStep(a, { ...ok, parent: false })).toEqual({ do: 'unlock' });
+			expect(hotStep(a, { ...ok, captureOn: false })).toEqual({ do: 'run' });
+			expect(hotStep(a, { ...ok, kid: true })).toEqual({ do: 'drop' });
+		}
+	});
 	it('never replace a sheet that is open', () => {
 		for (const a of all) expect(hotStep(a, { ...ok, busy: true }).do).toBe('say');
 	});
