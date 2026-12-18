@@ -6,6 +6,7 @@ import { pendingJoin } from '../../lib/joinCode';
 import { notChosen, offerPasskeyNext, passkeysWork, prepareSignIn, signInFromAutofill } from '../../lib/passkeys';
 import JoinForm from './JoinForm';
 import { tapArea } from '../../lib/haptics';
+import LogoName from '../ui/LogoName';
 import s from './styles/Account.module.css';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Field';
@@ -185,7 +186,7 @@ export default function SignIn({ onSignedIn }: { onSignedIn: (s: AuthStatus) => 
 	return (
 		<main className={s.screen} {...tapArea}>
 			<div className={s.column}>
-				<img src="/logo.svg" alt="Sprig" className={s.logo} />
+				<LogoName className={s.logoName} />
 				<h1 className={s.title}>Welcome</h1>
 				<p className={s.lead}>
 					Your family's calendar, tasks and rewards, on everyone's phone and the wall. Bring in your Google or iCloud
