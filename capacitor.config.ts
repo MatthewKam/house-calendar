@@ -13,6 +13,9 @@ const config: CapacitorConfig = {
 		backgroundColor: '#f6f5f2',
 	},
 	plugins: {
+		// The launch screen stays until the first screen is ready (web/src/lib/splash.ts hides it), instead
+		// of a blank page while the pages load.
+		SplashScreen: { launchAutoHide: false, showSpinner: false },
 		// An alert that comes while Sprig is open shows as a banner too, as it would with Sprig closed.
 		PushNotifications: { presentationOptions: ['banner', 'list', 'sound'] },
 	},
