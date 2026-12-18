@@ -34,11 +34,14 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 	// Signed out: the Home Screen's Today widget is emptied (App fills it once signed in).
 	useWidgetToday(status.data && !status.data.signedIn ? null : undefined);
 
-	// Checking who this is: Sprig's logo, gently pulsing, so the first moment isn't a blank page.
+	// Checking who this is: Sprig's logo and name, gently pulsing, so the first moment isn't a blank page.
 	if (status.isPending) {
 		return (
 			<div className={a.screen} role="status" aria-label="Opening Sprig">
-				<img src="/logo.svg" alt="" className={`${a.logo} ${a.opening}`} />
+				<div className={a.opening}>
+					<img src="/logo.svg" alt="" className={a.openingLogo} />
+					<span className={a.openingName}>Sprig</span>
+				</div>
 			</div>
 		);
 	}
