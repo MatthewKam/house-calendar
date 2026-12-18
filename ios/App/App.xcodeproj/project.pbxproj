@@ -33,6 +33,8 @@
 		9582C0302FE993B00072D4E8 /* TodayWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582C0312FE993B00072D4E8 /* TodayWidget.swift */; };
 		9582C0322FE993B00072D4E8 /* WidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582C0332FE993B00072D4E8 /* WidgetData.swift */; };
 		9582C0082FE993B00072D4E8 /* Controls.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9582C0072FE993B00072D4E8 /* Controls.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		9582C0362FE993B00072D4E8 /* Icons.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9582C0352FE993B00072D4E8 /* Icons.xcassets */; };
+		9582C0372FE993B00072D4E8 /* Icons.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9582C0352FE993B00072D4E8 /* Icons.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -90,6 +92,7 @@
 		9582C0342FE993B00072D4E8 /* Controls.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Controls.entitlements; sourceTree = "<group>"; };
 		9582C0062FE993B00072D4E8 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		9582C0072FE993B00072D4E8 /* Controls.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Controls.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		9582C0352FE993B00072D4E8 /* Icons.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Icons.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -166,6 +169,7 @@
 				9582C0192FE993B00072D4E8 /* HomeWidget.swift */,
 				9582C0312FE993B00072D4E8 /* TodayWidget.swift */,
 				9582C0342FE993B00072D4E8 /* Controls.entitlements */,
+				9582C0352FE993B00072D4E8 /* Icons.xcassets */,
 				9582C0062FE993B00072D4E8 /* Info.plist */,
 			);
 			path = Controls;
@@ -202,6 +206,7 @@
 			buildPhases = (
 				9582C0102FE993B00072D4E8 /* Sources */,
 				9582C0112FE993B00072D4E8 /* Frameworks */,
+				9582C0382FE993B00072D4E8 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -267,6 +272,15 @@
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 				9582B6942FE993B00072D4E8 /* PrivacyInfo.xcprivacy in Resources */,
+				9582C0362FE993B00072D4E8 /* Icons.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9582C0382FE993B00072D4E8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9582C0372FE993B00072D4E8 /* Icons.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

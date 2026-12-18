@@ -2,13 +2,18 @@ import { useEffect, useState } from 'react';
 import { onHotAction } from './native';
 import { NEEDS_INTERNET } from './useOnline';
 
-/** What a press and hold on Sprig's icon offers (ios/App/App/Info.plist has the same names). */
-export type HotAction = 'say' | 'snap' | 'task' | 'list';
+/**
+ * What a press and hold on Sprig's icon offers (ios/App/App/Info.plist has the same names), and the iPad's
+ * Today widget besides (ios/App/Controls/TodayWidget.swift): an event, a recipe.
+ */
+export type HotAction = 'say' | 'snap' | 'task' | 'list' | 'event' | 'recipe';
 const WORDS: Record<HotAction, string> = {
 	say: 'Say it',
 	snap: 'Snap it',
 	task: 'Add a task',
 	list: 'Add to a list',
+	event: 'Add an event',
+	recipe: 'Add a recipe',
 };
 const isHotAction = (a: string): a is HotAction => Object.hasOwn(WORDS, a);
 
