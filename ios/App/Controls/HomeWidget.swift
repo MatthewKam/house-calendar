@@ -11,10 +11,10 @@ struct Action {
 }
 
 let actions = [
-    Action(name: "say", words: "Say it", icon: "mic.fill"),
-    Action(name: "snap", words: "Snap it", icon: "camera.fill"),
-    Action(name: "task", words: "Add a task", icon: "checklist"),
-    Action(name: "list", words: "Add to a list", icon: "list.bullet"),
+    Action(name: "say", words: "Say it", icon: "sprig.say"),
+    Action(name: "snap", words: "Snap it", icon: "sprig.snap"),
+    Action(name: "task", words: "Add a task", icon: "sprig.task"),
+    Action(name: "list", words: "Add to a list", icon: "sprig.list"),
 ]
 
 /// Sprig's own colors (web/src/styles/app.css: --bg, --text, --accent), light and dark.
@@ -48,7 +48,8 @@ struct HomeWidgetProvider: TimelineProvider {
     }
 }
 
-/// An action's icon in a circle. Say it is filled in, as on the +.
+/// An action's icon: Sprig's own (Controls/Icons.xcassets: the brand tile with the action in it) on its own,
+/// or one of Apple's in a circle. Say it is filled in, as on the +.
 struct Circled: View {
     let action: Action
     let size: CGFloat
@@ -57,9 +58,22 @@ struct Circled: View {
     @Environment(\.widgetRenderingMode) private var mode
 
     var body: some View {
+        if action.icon.hasPrefix("sprig.") {
+            Image(action.icon)
+                .resizable()
+                .scaledToFit()
+                .foregroundStyle(Color.icon)
+                .frame(width: size, height: size)
+                .widgetAccentable()
+        } else {
+            circled
+        }
+    }
+
+    private var circled: some View {
         // Tinted or clear Home Screens draw everything in one color: the icon stays apart from its circle.
         let filled = sayFilled && action.name == "say" && mode == .fullColor
-        Image(systemName: action.icon)
+        return Image(systemName: action.icon)
             .font(.system(size: size * 0.4, weight: .semibold))
             .foregroundStyle(filled ? Color.white : Color.icon)
             .frame(width: size, height: size)

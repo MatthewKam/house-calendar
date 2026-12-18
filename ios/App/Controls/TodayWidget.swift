@@ -823,14 +823,14 @@ private struct QuickButtons: View {
     let more: Bool
 
     private static let main = [
-        Action(name: "say", words: "Say it", icon: "mic.fill"),
-        Action(name: "snap", words: "Snap it", icon: "camera.fill"),
-        Action(name: "event", words: "Add event", icon: "calendar.badge.plus"),
-        Action(name: "recipe", words: "Add recipe", icon: "fork.knife"),
+        Action(name: "say", words: "Say it", icon: "sprig.say"),
+        Action(name: "snap", words: "Snap it", icon: "sprig.snap"),
+        Action(name: "event", words: "Add event", icon: "sprig.event"),
+        Action(name: "recipe", words: "Add recipe", icon: "sprig.recipe"),
     ]
     private static let others = [
-        Action(name: "task", words: "Add a task", icon: "checklist"),
-        Action(name: "list", words: "Add to a list", icon: "list.bullet"),
+        Action(name: "task", words: "Add a task", icon: "sprig.task"),
+        Action(name: "list", words: "Add to a list", icon: "sprig.list"),
     ]
 
     private func label(_ action: Action) -> some View {
@@ -852,7 +852,7 @@ private struct QuickButtons: View {
                 Link(destination: HotActions.link(action.name)) { label(action) }
             }
             Button(intent: ShowMoreIntent(more: !more)) {
-                label(more ? Action(name: "back", words: "Back", icon: "chevron.left") : Action(name: "more", words: "More", icon: "ellipsis"))
+                label(more ? Action(name: "back", words: "Back", icon: "sprig.back") : Action(name: "more", words: "More", icon: "sprig.more"))
             }
             .buttonStyle(.plain)
         }

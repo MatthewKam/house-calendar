@@ -24,7 +24,7 @@ struct SprigControls: WidgetBundle {
 struct SayItControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.sprigfamily.app.control.say") {
-            ControlWidgetButton(action: SayItIntent()) { Label("Say it", systemImage: "mic.fill") }
+            ControlWidgetButton(action: SayItIntent()) { Label("Say it", image: "sprig.say") }
         }
         .displayName("Say it")
         .description("Tell Sprig what to add.")
@@ -35,7 +35,7 @@ struct SayItControl: ControlWidget {
 struct SnapControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.sprigfamily.app.control.snap") {
-            ControlWidgetButton(action: SnapIntent()) { Label("Snap it", systemImage: "camera.fill") }
+            ControlWidgetButton(action: SnapIntent()) { Label("Snap it", image: "sprig.snap") }
         }
         .displayName("Snap it")
         .description("Photograph a flyer or a recipe to add what's on it.")
@@ -46,7 +46,7 @@ struct SnapControl: ControlWidget {
 struct AddTaskControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.sprigfamily.app.control.task") {
-            ControlWidgetButton(action: AddTaskIntent()) { Label("Add a task", systemImage: "checklist") }
+            ControlWidgetButton(action: AddTaskIntent()) { Label("Add a task", image: "sprig.task") }
         }
         .displayName("Add a task")
         .description("Add a task in Sprig.")
@@ -57,7 +57,7 @@ struct AddTaskControl: ControlWidget {
 struct AddToListControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.sprigfamily.app.control.list") {
-            ControlWidgetButton(action: AddToListIntent()) { Label("Add to a list", systemImage: "list.bullet") }
+            ControlWidgetButton(action: AddToListIntent()) { Label("Add to a list", image: "sprig.list") }
         }
         .displayName("Add to a list")
         .description("Add to one of your lists in Sprig.")

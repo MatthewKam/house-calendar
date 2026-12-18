@@ -72,32 +72,32 @@
 			<string>com.sprigfamily.app.say</string>
 			<key>UIApplicationShortcutItemTitle</key>
 			<string>Say it</string>
-			<key>UIApplicationShortcutItemIconSymbolName</key>
-			<string>mic</string>
+			<key>UIApplicationShortcutItemIconFile</key>
+			<string>sprig.say</string>
 		</dict>
 		<dict>
 			<key>UIApplicationShortcutItemType</key>
 			<string>com.sprigfamily.app.snap</string>
 			<key>UIApplicationShortcutItemTitle</key>
 			<string>Snap it</string>
-			<key>UIApplicationShortcutItemIconSymbolName</key>
-			<string>camera</string>
+			<key>UIApplicationShortcutItemIconFile</key>
+			<string>sprig.snap</string>
 		</dict>
 		<dict>
 			<key>UIApplicationShortcutItemType</key>
 			<string>com.sprigfamily.app.task</string>
 			<key>UIApplicationShortcutItemTitle</key>
 			<string>Add a task</string>
-			<key>UIApplicationShortcutItemIconSymbolName</key>
-			<string>checklist</string>
+			<key>UIApplicationShortcutItemIconFile</key>
+			<string>sprig.task</string>
 		</dict>
 		<dict>
 			<key>UIApplicationShortcutItemType</key>
 			<string>com.sprigfamily.app.list</string>
 			<key>UIApplicationShortcutItemTitle</key>
 			<string>Add to a list</string>
-			<key>UIApplicationShortcutItemIconSymbolName</key>
-			<string>list.bullet</string>
+			<key>UIApplicationShortcutItemIconFile</key>
+			<string>sprig.list</string>
 		</dict>
 	</array>
 	<key>UIBackgroundModes</key>
