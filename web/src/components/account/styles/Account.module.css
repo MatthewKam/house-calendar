@@ -19,9 +19,11 @@
 	flex-direction: column;
 	gap: var(--space-5);
 }
-.wordmark {
-	height: 3.6rem;
+/* Sign-in and Welcome: the logo with its name, over the column. */
+.logoName {
+	width: 15rem;
 	align-self: center;
+	color: var(--logo-ink);
 	margin-bottom: var(--space-2);
 }
 .title {
@@ -306,8 +308,12 @@ details.about[open] > summary.aboutHead::after {
 	font-size: var(--text-md);
 }
 
-/* Opening the app (AuthGate, while it checks who this is): the name, gently pulsing. */
+/* Opening the app (AuthGate, while it checks who this is): the logo with its name, in the middle (where
+   iPhone's launch screen has it), gently pulsing. */
 .opening {
+	margin-block: auto;
+	width: min(18rem, 80vw);
+	color: var(--logo-ink);
 	animation: opening 1.6s ease-in-out infinite;
 }
 @keyframes opening {

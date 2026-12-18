@@ -58,11 +58,11 @@ Use the colour names, never hex values, for anything on the page. Each one has a
 | --- | --- |
 | `--bg`, `--surface` | the page behind everything; cards, sheets and bars |
 | `--text`, `--muted`, `--line` | text, quieter text, borders and dividers |
-| `--sprout-stem`, `--sprout-leaf`, `--sprout-leaf-2` | Sprig's sprout drawn on the page (`ui/Sprout.tsx`): green on light, white and mint on dark (its dot stays orange) |
 | `--accent`, `--on-accent` | buttons and highlights, and the text on them (each device picks its accent: `lib/accent.ts`) |
 | `--danger-solid`, `--on-danger` | a filled button for something that can't be undone (Delete), and the text on it |
 | `--danger`, `--warn`, `--good`, `--soon` | something wrong, a heads-up, done, a due date. Each has `-bg` and `-line` for a box in that tone |
 | `--info-bg`, `--today`, `--float` | a note to know, today's cell, dark pills over the page (toasts) |
+| `--logo-ink` | the words beside Sprig's logo (`ui/LogoName.tsx`): the logo's green on light, its cream on dark |
 | `--star` | a star's gold: stars earned, reward jars |
 | `--now` | the time now on a timeline (the day panel, the week): its red line, dot and pill |
 | `--past-tint` | a day that's over on the calendar: a see-through grey laid over the day (the month, and the week's columns and list) |

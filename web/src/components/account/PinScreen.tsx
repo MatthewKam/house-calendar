@@ -50,7 +50,7 @@ export default function PinScreen({ title, hint, onSubmit, onDone }: Props) {
 
 	return (
 		<main className={s.screen} {...tapArea}>
-			<img src="/icon.svg" alt="" className={s.logo} />
+			<img src="/logo.svg" alt="" className={s.logo} />
 			<h1 className={s.title}>{title}</h1>
 			<div className={`${s.dots} ${error ? s.shake : ''}`} aria-label={`${pin.length} digits entered`}>
 				{Array.from({ length: Math.max(4, pin.length) }, (_, i) => (
