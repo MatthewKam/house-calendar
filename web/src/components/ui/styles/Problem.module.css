@@ -58,6 +58,7 @@
 	box-sizing: border-box;
 	background: var(--bg);
 }
-.wordmark {
-	height: 3rem;
+.logo {
+	width: 3.5rem;
+	height: 3.5rem;
 }

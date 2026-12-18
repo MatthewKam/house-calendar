@@ -19,8 +19,9 @@
 	flex-direction: column;
 	gap: var(--space-5);
 }
-.wordmark {
-	height: 3.6rem;
+.logo {
+	width: 4.5rem;
+	height: 4.5rem;
 	align-self: center;
 	margin-bottom: var(--space-2);
 }
@@ -306,8 +307,10 @@ details.about[open] > summary.aboutHead::after {
 	font-size: var(--text-md);
 }
 
-/* Opening the app (AuthGate, while it checks who this is): the name, gently pulsing. */
+/* Opening the app (AuthGate, while it checks who this is): the logo, bigger, gently pulsing. */
 .opening {
+	width: 6rem;
+	height: 6rem;
 	animation: opening 1.6s ease-in-out infinite;
 }
 @keyframes opening {

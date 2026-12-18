@@ -7,7 +7,6 @@ import { PHONE, PHONE_SIDEWAYS, useMediaQuery } from '../../lib/useMediaQuery';
 import { useAllDayFolded } from '../../lib/useFolded';
 import { useNow } from '../../lib/useNow';
 import type { CalEvent, Member } from '../../lib/types';
-import Sprout from '../ui/Sprout';
 import DayMeals from './DayMeals';
 import { HourName, TimedEvent } from './WeekTimeline';
 import t from './styles/WeekTimeline.module.css';
@@ -345,8 +344,8 @@ export default function WeekCarousel({ days, today, main, events, members, onMai
 			</div>
 
 			<div className={s.frame}>
-				{/* Sprig's sprout in the corner above "all-day" (outside the days, which slide under the corner). */}
-				<Sprout className={s.logo} />
+				{/* Sprig's logo in the corner above "all-day" (outside the days, which slide under the corner). */}
+				<img src="/logo.svg" alt="" className={s.logo} />
 				<div
 					ref={week}
 					className={s.week}

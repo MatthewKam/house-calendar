@@ -1,6 +1,6 @@
 # Sprig
 
-![Sprig](web/public/wordmark.svg)
+![Sprig](web/public/logo.svg)
 
 **A family app that grows with your kids.** Kids' tasks, stars and reward jars come first. Around them sit the
 things a family shares: one calendar, lists, dinners and photos. It runs on each person's phone, a tablet in the
@@ -553,7 +553,8 @@ rather than a cookie (`web/src/lib/native.ts`); pictures carry a media key that 
   The same four are buttons for Control Center, the Lock Screen and the Action button on iOS 18 (`ios/App/Controls`,
   its own target, `com.sprigfamily.app.controls`; a new version number goes on both targets), and on the Home Screen
   widget (iOS 17, `ios/App/Controls/HomeWidget.swift`), which shows nothing of the family's.
-- The icon and launch screen come from `web/public/icon.svg` and `wordmark.svg`; the camera, microphone, speech and
+- The icon and launch screen come from `web/public/logo.svg` (`icon.svg` is it on a full square, `icon-maskable.svg`
+  inside Android's mask); the PNGs are drawn from them; the camera, microphone, speech and
   location messages iPhone shows are in `ios/App/App/Info.plist`.
 
 ### The demo family

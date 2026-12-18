@@ -46,7 +46,7 @@ export default function Welcome({ status, onDone }: { status: SignedIn; onDone: 
 	return (
 		<main className={s.screen} {...tapArea}>
 			<div className={s.column}>
-				<img src="/wordmark.svg" alt="Sprig" className={s.wordmark} />
+				<img src="/logo.svg" alt="Sprig" className={s.logo} />
 				<h1 className={s.title}>Hi{given ? `, ${firstName(given)}` : ''}</h1>
 				{joining ? (
 					<>

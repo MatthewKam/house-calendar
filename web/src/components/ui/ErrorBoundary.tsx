@@ -49,7 +49,7 @@ export default class ErrorBoundary extends Component<Props, State> {
 		if (kind === 'app') {
 			return (
 				<div className={s.appScreen}>
-					<img src="/wordmark.svg" alt="Sprig" className={s.wordmark} />
+					<img src="/logo.svg" alt="Sprig" className={s.logo} />
 					<Problem
 						kind="page"
 						message="Sprig hit a problem. Reloading usually fixes it."
