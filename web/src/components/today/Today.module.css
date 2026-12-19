@@ -332,9 +332,15 @@ details > summary.cardHead {
 	text-align: left;
 	padding: var(--space-3) var(--space-4);
 	border-radius: var(--radius);
-	border: 1px solid var(--c);
-	border-left: 0.35rem solid var(--c);
-	background: var(--surface) var(--item-texture, none) repeat;
+	/* --stripe (lib/events.ts) splits the left bar between the event's people; meals have one color. */
+	border: 1px solid var(--edge, var(--c));
+	/* The bar is painted under a hairline left border, so its outer edge follows the row's rounded
+	   corners; the extra padding keeps the words where a 0.35rem border put them. */
+	border-left-color: transparent;
+	padding-left: calc(var(--space-4) + 0.35rem - 1px);
+	background:
+		var(--stripe, linear-gradient(var(--c), var(--c))) border-box left / 0.35rem 100% no-repeat,
+		var(--surface) var(--item-texture, none) repeat;
 	min-height: 3.2rem;
 	box-shadow: var(--shadow-sm);
 }

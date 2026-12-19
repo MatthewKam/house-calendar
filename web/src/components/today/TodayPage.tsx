@@ -15,6 +15,7 @@ import { ENCOURAGEMENT_THEMES } from '../../lib/grownUpWords';
 import { QUOTE_THEMES } from '../../lib/quotes';
 import { timeLineFor } from '../../lib/timeQuotes';
 import { sky } from '../../lib/weather';
+import { eventPaint } from '../../lib/events';
 import { useNow } from '../../lib/useNow';
 import { LANDSCAPE_TABLET, EXTRAWIDE, useMediaQuery } from '../../lib/useMediaQuery';
 import { firstName } from '../../lib/people';
@@ -159,7 +160,16 @@ export default function TodayPage({
 					className={s.event}
 					data-busy={e.busy || undefined}
 					onClick={() => onOpenEvent(e)}
-					style={{ '--c': people[0]?.color ?? 'var(--line)' } as CSSProperties}
+					// One color band per person on the left bar, as on the calendar; with several people
+					// the border stays plain so the row isn't one person's.
+					style={
+						people.length === 0
+							? ({ '--c': 'var(--line)' } as CSSProperties)
+							: ({
+									...eventPaint(e, members).vars,
+									...(people.length > 1 && { '--edge': 'var(--line)' }),
+								} as CSSProperties)
+					}
 				>
 					<span className={s.when}>{when(e)}</span>
 					<span className={s.what}>
