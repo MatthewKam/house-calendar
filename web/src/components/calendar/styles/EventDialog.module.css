@@ -188,6 +188,12 @@ div.sectionStart {
 	position: relative;
 	display: flex;
 	flex-direction: column;
+	scroll-margin-top: var(--space-3);
+}
+/* A phone, suggestions showing: room under the field, so it can scroll up to the top even near the
+   end of the page (AddressInput.tsx). Under the keyboard, mostly; gone once one is picked. */
+.addressRoom {
+	margin-bottom: 60vh;
 }
 .suggestions {
 	position: absolute;

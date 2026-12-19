@@ -1,12 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../lib/api';
+import { PHONE, useMediaQuery } from '../../lib/useMediaQuery';
 import s from './styles/EventDialog.module.css';
 
 type Place = Awaited<ReturnType<typeof api.places>>[number];
 
+/** Moves `el` up to the top of the nearest box that scrolls (only that one: scrollIntoView would move the
+ *  page and its header too). */
+function toTop(el: HTMLElement) {
+	let box = el.parentElement;
+	while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+	if (!box) return;
+	const gap = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+	const top = box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top - gap;
+	box.scrollTo({ top, behavior: 'smooth' });
+}
+
 /**
  * The event's address, with places suggested as you type (near home first). Tap one to fill it in;
  * or keep typing, it's still just text. With no Google key on the server, there are no suggestions.
+ * On a phone, once suggestions show, the field moves up to the top of what scrolls (with room made
+ * under it if need be), so they're above the keyboard.
  */
 export default function AddressInput({
 	value,
@@ -54,9 +68,14 @@ export default function AddressInput({
 		session.current = crypto.randomUUID?.() ?? String(Math.random());
 	};
 	const showing = open && places.length > 0;
+	const phone = useMediaQuery(PHONE);
+	const field = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		if (showing && phone && field.current) toTop(field.current);
+	}, [showing, phone]);
 
 	return (
-		<div className={s.addressField}>
+		<div ref={field} className={`${s.addressField} ${showing && phone ? s.addressRoom : ''}`}>
 			<input
 				className={s.locationInput}
 				placeholder={placeholder}
