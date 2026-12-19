@@ -335,9 +335,9 @@ details > summary.cardHead {
 	/* --stripe (lib/events.ts) splits the left bar between the event's people; meals have one color. */
 	border: 1px solid var(--edge, var(--c));
 	/* The bar is painted under a hairline left border, so its outer edge follows the row's rounded
-	   corners; the extra padding keeps the words where a 0.35rem border put them. */
+	   corners; the wider padding keeps the words clear of the bar. */
 	border-left-color: transparent;
-	padding-left: calc(var(--space-4) + 0.35rem - 1px);
+	padding-left: var(--space-5);
 	background:
 		var(--stripe, linear-gradient(var(--c), var(--c))) border-box left / 0.35rem 100% no-repeat,
 		var(--surface) var(--item-texture, none) repeat;
