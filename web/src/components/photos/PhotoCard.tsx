@@ -16,6 +16,8 @@ const SWIPE_PX = 40;
 const ARROWS_MS = 3000;
 /** A tap: moved less than this. */
 const TAP_PX = 10;
+/** Open big, a swipe down at least this far closes it. */
+const CLOSE_PX = 80;
 
 /** A photo, or a video playing muted (looping if it runs short of its turn). */
 function Media({ photo, className }: { photo: Photo; className?: string }) {
@@ -29,7 +31,8 @@ function Media({ photo, className }: { photo: Photo; className?: string }) {
 /**
  * A carousel of the screen saver's photos (and videos, muted) under the week: it moves on by itself at the screen
  * saver's pace, and swipes or ‹ › step through by hand. A tap opens it big over the page (swipes, ‹ › and
- * the arrow keys still step through; it waits there instead of moving on). The ⋯ menu plays the screen
+ * the arrow keys still step through; it waits there instead of moving on; a swipe down or ✕ closes it); on a
+ * phone it fills the screen. The ⋯ menu plays the screen
  * saver. Not shown until some photos are picked for it.
  */
 export default function PhotoCard({ onPlay, className }: { onPlay: () => void; className?: string }) {
@@ -43,6 +46,8 @@ export default function PhotoCard({ onPlay, className }: { onPlay: () => void; c
 	const [menu, setMenu] = useState(false);
 	// Open big, over the page.
 	const [big, setBig] = useState(false);
+	// Open big, how far a finger has pulled the photo down (it follows, and fades, until let go).
+	const [pull, setPull] = useState(0);
 	const swipe = useRef<{ x: number; y: number } | null>(null);
 	const card = useRef<HTMLDivElement>(null);
 	const current = order.length ? order[at % order.length] : null;
@@ -143,7 +148,12 @@ export default function PhotoCard({ onPlay, className }: { onPlay: () => void; c
 		if (!start) return;
 		const dx = e.clientX - start.x;
 		const dy = e.clientY - start.y;
-		if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(dy)) {
+		setPull(0);
+		// Open big, a swipe down closes it (on a phone there's no border around the photo to tap).
+		if (!open && dy >= CLOSE_PX && dy > Math.abs(dx)) {
+			feel('tap');
+			setBig(false);
+		} else if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(dy)) {
 			feel('select');
 			step(dx < 0 ? 1 : -1);
 		} else if (open && Math.abs(dx) < TAP_PX && Math.abs(dy) < TAP_PX && !(e.target as Element).closest('button'))
@@ -210,6 +220,8 @@ export default function PhotoCard({ onPlay, className }: { onPlay: () => void; c
 					// (Its touches stop here: React would pass them on to the card it's drawn from.)
 					<div
 						className={s.big}
+						// Pulled down, the page shows through more the further it goes.
+						style={pull ? { opacity: Math.max(0.3, 1 - pull / 300) } : undefined}
 						role="dialog"
 						aria-modal="true"
 						aria-label="Photo"
@@ -217,14 +229,27 @@ export default function PhotoCard({ onPlay, className }: { onPlay: () => void; c
 							e.stopPropagation();
 							swipe.current = { x: e.clientX, y: e.clientY };
 						}}
-						onPointerMove={(e) => e.stopPropagation()}
+						onPointerMove={(e) => {
+							e.stopPropagation();
+							const start = swipe.current;
+							if (!start) return;
+							const dy = e.clientY - start.y;
+							setPull(dy > 0 && dy > Math.abs(e.clientX - start.x) ? dy : 0);
+						}}
+						onPointerCancel={() => {
+							swipe.current = null;
+							setPull(0);
+						}}
 						onPointerUp={(e) => {
 							e.stopPropagation();
 							up(e, false);
 						}}
 						onClick={(e) => e.target === e.currentTarget && setBig(false)}
 					>
-						<div className={s.bigFrame}>
+						<div
+							className={s.bigFrame}
+							style={pull ? { transform: `translateY(${pull}px)` } : { transition: 'transform 0.2s ease' }}
+						>
 							<Media key={current.id} photo={current} className={s.bigPhoto} />
 							{order.length > 1 && (
 								<>

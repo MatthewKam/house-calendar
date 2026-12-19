@@ -180,3 +180,23 @@
 		min-height: 0;
 	}
 }
+
+/* Phones (upright and on their side): open big, the photo fills the screen on black, with no border
+   to tap, so a swipe down or ✕ closes it. The arrows stay clear of a notch on its side. */
+@media (max-width: 700px), (orientation: landscape) and (max-height: 500px) {
+	.big {
+		padding: 0;
+		background: #000; /* own: a photo full screen */
+		backdrop-filter: none;
+	}
+	.bigFrame {
+		border-radius: 0;
+		background: #000; /* own: a photo full screen */
+	}
+	.bigFrame .prev {
+		left: calc(0.6rem + env(safe-area-inset-left, 0px));
+	}
+	.bigFrame .next {
+		right: calc(0.6rem + env(safe-area-inset-right, 0px));
+	}
+}
