@@ -392,10 +392,13 @@
 		transform: scale(0.98);
 	}
 }
+/* Over the photo or video (z-index), centered with translate, so a press (which scales: app.css
+   button:active) doesn't knock it down. */
 .nav {
 	position: absolute;
+	z-index: 1;
 	top: 50%;
-	transform: translateY(-50%);
+	translate: 0 -50%;
 	width: 3rem;
 	height: 3rem;
 	border-radius: 50%;
