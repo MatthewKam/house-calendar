@@ -665,6 +665,41 @@ describe('signing in', () => {
 		expect(res.body).toMatchObject({ household: { name: 'Pats' }, role: 'guardian' });
 		expect((await b.get('/api/account/config')).body).toMatchObject({ googleButton: true });
 	});
+
+	it("signs in with Google in the app: Google's pages in a sheet, then the app's secret claims it", async () => {
+		const a = device();
+		await a.signIn('pat@gmail.com');
+		await a.post('/api/account/households', { name: 'Pats', yourName: 'Pat' });
+		const app = device();
+		const { url, flow, secret } = (await app.post('/api/account/signin/google/app')).body;
+		const sent = new URL(url);
+		expect(sent.searchParams.get('redirect_uri')).toMatch(/\/api\/account\/google\/callback$/);
+		expect(sent.searchParams.get('scope')).toBe('openid email profile');
+		// Not done yet; a wrong secret gets nothing.
+		expect((await app.post('/api/account/signin/google/app/claim', { flow, secret })).body).toEqual({ waiting: true });
+		expect(
+			(await app.post('/api/account/signin/google/app/claim', { flow, secret: 'x'.repeat(secret.length) })).status,
+		).toBe(404);
+		// Google comes back to the sheet (no cookie there), which says to tap Done.
+		const back = await device().raw(
+			`/api/account/google/callback?code=pat-code-from-google&state=${sent.searchParams.get('state')}`,
+		);
+		expect(back.body).toContain('<h1>Signed in</h1>');
+		const res = await app.post('/api/account/signin/google/app/claim', { flow, secret });
+		expect(res.body).toMatchObject({ household: { name: 'Pats' }, role: 'guardian' });
+		// Once only.
+		expect((await app.post('/api/account/signin/google/app/claim', { flow, secret })).status).toBe(404);
+	});
+
+	it('tells the app when Google sign-in in the sheet was refused', async () => {
+		const app = device();
+		const { url, flow, secret } = (await app.post('/api/account/signin/google/app')).body;
+		const state = new URL(url).searchParams.get('state');
+		expect((await device().raw(`/api/account/google/callback?code=not-a-real-code&state=${state}`)).body).toContain(
+			'Not signed in',
+		);
+		expect((await app.post('/api/account/signin/google/app/claim', { flow, secret })).status).toBe(401);
+	});
 });
 
 describe('invites', () => {
