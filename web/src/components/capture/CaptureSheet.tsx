@@ -499,7 +499,7 @@ export default function CaptureSheet({ photo, listenNow, members, onBack, onClos
 
 	return (
 		<>
-			<Sheet label={photo ? 'Add a flyer' : 'Say it'} onClose={onClose} className={s.capture}>
+			<Sheet label={photo ? 'Add a flyer' : 'Say it'} onClose={onClose} className={`${s.capture} ${sheet.bottom}`}>
 				<header className={sheet.head}>
 					<h2 className={sheet.heading}>{cards ? 'Add these?' : photo ? 'Add a flyer' : 'Say it'}</h2>
 					<CloseButton onClick={onClose} />
