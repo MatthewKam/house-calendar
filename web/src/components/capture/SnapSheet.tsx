@@ -44,7 +44,7 @@ export default function SnapSheet({ photos, onPhotos, onFlyer, onRecipe, onClose
 
 	return (
 		// A stray tap outside mustn't lose the photo.
-		<Sheet label="Snap it" onClose={onClose} keepOpen className={s.capture}>
+		<Sheet label="Snap it" onClose={onClose} keepOpen className={`${s.capture} ${sheet.bottom}`}>
 			<header className={sheet.head}>
 				<h2 className={sheet.heading}>Snap it</h2>
 				<CloseButton onClick={onClose} />

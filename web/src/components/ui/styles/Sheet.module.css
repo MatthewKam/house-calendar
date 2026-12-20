@@ -39,7 +39,7 @@
 				:not([type])
 			),
 			textarea
-		):not(.drawer, .full) {
+		):not(.drawer, .full, .bottom) {
 		top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
 		transform: translateX(-50%);
 	}
@@ -184,9 +184,35 @@ button.close[aria-label] svg {
 		animation: none;
 	}
 }
+/* A bottom sheet, on a phone (upright or on its side): up from the bottom edge, the whole width, so what's
+   in it is in reach of a thumb (Say it, Snap it). Clear of the home bar; with the keyboard open it sits
+   on top of it (the app's screen gets shorter by the keyboard). Elsewhere, centered like any other. Two
+   classes, so it wins over a sheet's own width. */
+@media (max-width: 700px), (orientation: landscape) and (max-height: 500px) {
+	.sheet.bottom {
+		left: 0;
+		right: 0;
+		top: auto;
+		bottom: 0;
+		transform: none;
+		width: auto;
+		max-height: calc(92dvh - env(safe-area-inset-top, 0px));
+		border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+		padding-left: calc(var(--space-6) + var(--inset-left));
+		padding-right: calc(var(--space-6) + var(--inset-right));
+		padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+		animation: bottomIn 0.22s ease-out;
+	}
+}
 @media (prefers-reduced-motion: reduce) {
-	.drawer {
+	.drawer,
+	.sheet.bottom {
 		animation: none;
+	}
+}
+@keyframes bottomIn {
+	from {
+		transform: translateY(100%);
 	}
 }
 @keyframes drawerIn {

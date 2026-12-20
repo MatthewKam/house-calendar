@@ -33,7 +33,7 @@ Before styling a button, card, field, chip or row of your own, use the shared on
 | `List`, `ListRow` (`ListRow.tsx`) | rows with something on the left (`leading`), a `title` and `detail`, and something on the right (`trailing`: a Switch, a button). `onClick` makes the row tappable; `divided` lines them up with rules between. |
 | `Notice` (`Notice.tsx`) | a one-line note across the top of a page (sync failed, changes waiting) in a `tone` (`info`, `warn`, `danger`), small; `details` opens on a tap with the reason and what to do |
 | `LimitNote` (`settings/LimitNote.tsx`) | a family limit nearly or wholly reached, said before anyone starts (`useSmartLimit`, `useSpaceLimit`), with See plans when Premium has more. Its words are in `shared/limits.ts`: they name the feature, never "AI". Once a limit is used, disable what would hit it |
-| `Sheet`, `ConfirmDialog`, `Switch`, `Toast` | dialogs, a question before something can't be undone, on/off, a short note at the bottom right (on a phone, above the bar) |
+| `Sheet`, `ConfirmDialog`, `Switch`, `Toast` | dialogs (add `sheet.bottom` from `Sheet.module.css` for one that rises from the bottom on a phone, in thumb reach; `sheet.full` for full screen), a question before something can't be undone, on/off, a short note at the bottom right (on a phone, above the bar) |
 | `Floats` (`Floats.tsx`) | where what floats over every page is stacked: toasts and time-to-leave alerts (the offline note is at the top). Put a new one inside it, never `position: fixed` of its own |
 | `SwipeAway` (`SwipeAway.tsx`) | round something in `Floats`: a swipe left or right sends it away (`onAway`) |
 
