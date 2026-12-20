@@ -42,7 +42,7 @@ function toTop(el: HTMLElement) {
 /**
  * A search with its results under it, on a phone: while a field inside `wrap` is being typed in, it's
  * anchored to the top of what scrolls (or as far up as it goes), so the results show between it and the
- * keyboard. Measured once the keyboard is in (the screen is shorter by it), again if the screen
+ * keyboard. Once tapped, and again once the keyboard is in (the screen is shorter by it), again if the screen
  * changes, and after a moment if no keyboard comes (one plugged in). Returns a function that anchors it
  * again (after the results change, say).
  */
@@ -80,11 +80,23 @@ export function useTopWhileTyping(wrap: RefObject<HTMLElement | null>) {
 	useEffect(() => {
 		if (!field) return;
 		const up = () => toTop(field);
+		// iOS slides the page up the moment the keyboard comes: put it straight back, so the header
+		// doesn't flash away.
+		const stay = () => {
+			if (window.scrollY || document.documentElement.scrollTop) {
+				window.scrollTo(0, 0);
+				document.documentElement.scrollTop = 0;
+			}
+		};
+		const first = requestAnimationFrame(up);
 		const later = setTimeout(up, 600);
+		window.addEventListener('scroll', stay);
 		window.addEventListener('keyboardDidShow', up);
 		window.visualViewport?.addEventListener('resize', up);
 		return () => {
+			cancelAnimationFrame(first);
 			clearTimeout(later);
+			window.removeEventListener('scroll', stay);
 			window.removeEventListener('keyboardDidShow', up);
 			window.visualViewport?.removeEventListener('resize', up);
 		};
