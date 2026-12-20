@@ -1,42 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../lib/api';
-import { PHONE, useMediaQuery } from '../../lib/useMediaQuery';
+import { useTopWhileTyping } from '../../lib/useTopWhileTyping';
 import s from './styles/EventDialog.module.css';
 
 type Place = Awaited<ReturnType<typeof api.places>>[number];
 
-/** Moves `el` up to the top of the nearest box that scrolls (only that one: scrollIntoView would move the
- *  page and its header too). Near the end of the page, there's room made under it, only as much as that
- *  takes. */
-function toTop(el: HTMLElement) {
-	// iOS slides the whole page up to show the field over the keyboard, taking the header with it: the
-	// page never scrolls in Sprig, so put it back.
-	window.scrollTo(0, 0);
-	document.documentElement.scrollTop = 0;
-	let box = el.parentElement;
-	while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
-	if (!box) return;
-	// Below a header pinned to the top of that box (a sheet's title and ✕).
-	let gap = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
-	// (Pinned inside the box's padding: its top counts from there.)
-	const pad = parseFloat(getComputedStyle(box).paddingTop) || 0;
-	for (const child of box.children) {
-		const css = getComputedStyle(child);
-		if (css.position === 'sticky' && css.top !== 'auto')
-			gap += Math.max(0, pad + parseFloat(css.top) + (child as HTMLElement).offsetHeight);
-	}
-	const top = box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top - gap;
-	const room = parseFloat(el.style.marginBottom) || 0;
-	const below = box.scrollHeight - room - top;
-	el.style.marginBottom = `${Math.max(0, Math.ceil(box.clientHeight - below))}px`;
-	box.scrollTo({ top, behavior: 'smooth' });
-}
-
 /**
  * The event's address, with places suggested as you type (near home first). Tap one to fill it in;
  * or keep typing, it's still just text. With no Google key on the server, there are no suggestions.
- * On a phone, as soon as it's tapped, the field moves up to the top of what scrolls (with room made
- * under it if need be), so the suggestions show above the keyboard.
+ * On a phone it's anchored to the top while typing, so the suggestions show above the keyboard.
  */
 export default function AddressInput({
 	value,
@@ -84,25 +56,8 @@ export default function AddressInput({
 		session.current = crypto.randomUUID?.() ?? String(Math.random());
 	};
 	const showing = open && places.length > 0;
-	const phone = useMediaQuery(PHONE);
 	const field = useRef<HTMLDivElement>(null);
-	// Up to the top once tapped, and again once the keyboard is in (the screen gets shorter, and iOS
-	// moves the page as the keyboard comes).
-	const room = phone && open;
-	useEffect(() => {
-		const el = field.current;
-		if (!room || !el) return;
-		const up = () => toTop(el);
-		const first = requestAnimationFrame(up);
-		const later = setTimeout(up, 350);
-		window.visualViewport?.addEventListener('resize', up);
-		return () => {
-			cancelAnimationFrame(first);
-			clearTimeout(later);
-			window.visualViewport?.removeEventListener('resize', up);
-			el.style.marginBottom = '';
-		};
-	}, [room]);
+	useTopWhileTyping(field);
 
 	return (
 		<div ref={field} className={s.addressField}>

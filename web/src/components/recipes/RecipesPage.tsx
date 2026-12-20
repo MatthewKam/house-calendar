@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
+import { useTopWhileTyping } from '../../lib/useTopWhileTyping';
+import { PHONE } from '../../lib/useMediaQuery';
 import Fab from '../nav/Fab';
 import { useBackStep } from '../../lib/useBackStep';
 import { hideBack, step } from '../../lib/usePage';
@@ -132,6 +134,9 @@ export default function RecipesPage({
 	const [open, setOpen] = useState<string | null>(takeWanted);
 	// The recipes' scrolling area: a page picked, or a search, starts from its top.
 	const scroller = useRef<HTMLDivElement>(null);
+	// On a phone, the search stays at the top while typing, what's found under it.
+	const filters = useRef<HTMLDivElement>(null);
+	const searchToTop = useTopWhileTyping(filters);
 	// Filters: one chip from each row at most.
 	// Which of TIMES (its place), or null for any time.
 	const [time, setTime] = useState<number | null>(null);
@@ -314,7 +319,7 @@ export default function RecipesPage({
 					)}
 					{recipes.length > 0 && (
 						// Side by side: search, the time there is, a kind (a meal, a protein, a type), and the family's tags.
-						<div className={s.filters}>
+						<div ref={filters} className={s.filters}>
 							<button
 								ref={searchButton}
 								type="button"
@@ -405,8 +410,9 @@ export default function RecipesPage({
 									enterKeyHint="search"
 									onChange={(e) => {
 										setSearch(e.target.value);
-										// What's found, from the top.
-										scroller.current?.scrollTo({ top: 0 });
+										// What's found, from the top (on a phone, just under the search).
+										if (window.matchMedia(PHONE).matches) searchToTop();
+										else scroller.current?.scrollTo({ top: 0 });
 									}}
 									onKeyDown={(e) => {
 										// Enter (the phone keyboard's Search): the keyboard goes, the recipes found stay.

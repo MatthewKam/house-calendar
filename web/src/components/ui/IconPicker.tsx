@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useTopWhileTyping } from '../../lib/useTopWhileTyping';
 import { ALL_EMOJI, searchEmoji } from '../../lib/emoji';
 import s from './styles/IconPicker.module.css';
 import { Button } from './Button';
@@ -36,8 +37,11 @@ export default function IconPicker({ value, onChange, featured, autoFocus }: Pro
 			{icon ?? <span className={s.none}>None</span>}
 		</button>
 	);
+	// On a phone, the search stays at the top while typing, the icons under it.
+	const picker = useRef<HTMLDivElement>(null);
+	useTopWhileTyping(picker);
 	return (
-		<div className={s.picker}>
+		<div ref={picker} className={s.picker}>
 			<Input
 				type="search"
 				placeholder="Search icons, e.g. milk or soccer"

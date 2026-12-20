@@ -188,7 +188,6 @@ div.sectionStart {
 	position: relative;
 	display: flex;
 	flex-direction: column;
-	scroll-margin-top: var(--space-3);
 }
 .suggestions {
 	position: absolute;
