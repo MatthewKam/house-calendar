@@ -8,6 +8,10 @@ type Place = Awaited<ReturnType<typeof api.places>>[number];
 /** Moves `el` up to the top of the nearest box that scrolls (only that one: scrollIntoView would move the
  *  page and its header too). */
 function toTop(el: HTMLElement) {
+	// iOS slides the whole page up to show the field over the keyboard, taking the header with it: the
+	// page never scrolls in Sprig, so put it back.
+	window.scrollTo(0, 0);
+	document.documentElement.scrollTop = 0;
 	let box = el.parentElement;
 	while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
 	if (!box) return;
@@ -19,8 +23,8 @@ function toTop(el: HTMLElement) {
 /**
  * The event's address, with places suggested as you type (near home first). Tap one to fill it in;
  * or keep typing, it's still just text. With no Google key on the server, there are no suggestions.
- * On a phone, once suggestions show, the field moves up to the top of what scrolls (with room made
- * under it if need be), so they're above the keyboard.
+ * On a phone, as soon as it's tapped, the field moves up to the top of what scrolls (with room made
+ * under it if need be), so the suggestions show above the keyboard.
  */
 export default function AddressInput({
 	value,
@@ -70,12 +74,25 @@ export default function AddressInput({
 	const showing = open && places.length > 0;
 	const phone = useMediaQuery(PHONE);
 	const field = useRef<HTMLDivElement>(null);
+	// Up to the top once tapped, and again once the keyboard is in (the screen gets shorter, and iOS
+	// moves the page as the keyboard comes).
+	const room = phone && open;
 	useEffect(() => {
-		if (showing && phone && field.current) toTop(field.current);
-	}, [showing, phone]);
+		const el = field.current;
+		if (!room || !el) return;
+		const up = () => toTop(el);
+		const first = requestAnimationFrame(up);
+		const later = setTimeout(up, 350);
+		window.visualViewport?.addEventListener('resize', up);
+		return () => {
+			cancelAnimationFrame(first);
+			clearTimeout(later);
+			window.visualViewport?.removeEventListener('resize', up);
+		};
+	}, [room]);
 
 	return (
-		<div ref={field} className={`${s.addressField} ${showing && phone ? s.addressRoom : ''}`}>
+		<div ref={field} className={`${s.addressField} ${room ? s.addressRoom : ''}`}>
 			<input
 				className={s.locationInput}
 				placeholder={placeholder}
