@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useTopWhileTyping } from '../../lib/useTopWhileTyping';
 import { deviceZone, timeLabel } from '../../lib/dates';
 import { findZones, zoneName } from '../../lib/timeZones';
 import { Input } from '../ui/Field';
@@ -19,6 +20,9 @@ export default function ZonePick({
 	start?: string;
 }) {
 	const [open, setOpen] = useState(false);
+	// On a phone, the search stays at the top while typing, the zones under it.
+	const pickBox = useRef<HTMLDivElement>(null);
+	useTopWhileTyping(pickBox);
 	const [typed, setTyped] = useState('');
 	const pick = (zone: string) => {
 		onChange(zone);
@@ -40,6 +44,7 @@ export default function ZonePick({
 			</button>
 			{open && (
 				<div
+					ref={pickBox}
 					className={s.pick}
 					onKeyDown={(e) => {
 						// Escape closes just this; Enter picks the first, and doesn't save the event.

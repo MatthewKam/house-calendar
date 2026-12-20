@@ -272,6 +272,8 @@
 .placeForm {
 	flex-basis: 100%;
 	display: flex;
+	/* Show stays its own height while the field makes room under it for suggestions (AddressInput.tsx). */
+	align-items: flex-start;
 	gap: var(--space-3);
 }
 .placeForm > :first-child {

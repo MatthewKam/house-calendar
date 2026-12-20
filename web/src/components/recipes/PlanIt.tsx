@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { dayKey, fromDayKey } from '../../lib/dates';
 import {
 	boxValue,
@@ -17,6 +17,7 @@ import { useMealActions, useRecipes } from '../../lib/queries';
 import { coverOf, mealPicture } from '../../lib/recipes';
 import type { MealPlan, PlanMeal, Recipe } from '../../lib/types';
 import { useNow } from '../../lib/useNow';
+import { useTopWhileTyping } from '../../lib/useTopWhileTyping';
 import Sheet from '../ui/Sheet';
 import sheet from '../ui/styles/Sheet.module.css';
 import s from './Recipes.module.css';
@@ -63,6 +64,8 @@ export default function PlanIt({
 	const [meal, setMeal] = useState<PlanMeal>(plan?.meal ?? firstMeal ?? 'dinner');
 	const [edits, setEdits] = useState<Edits>({});
 	const [find, setFind] = useState('');
+	const findBox = useRef<HTMLDivElement>(null);
+	useTopWhileTyping(findBox);
 	const recipe = recipes.find((r) => r.id === recipeId) ?? fixed;
 	const days = nextDays(today);
 
@@ -90,13 +93,16 @@ export default function PlanIt({
 				)}
 				{recipes.length > 0 && <h3 className={s.planLabel}>Or one of your recipes</h3>}
 				{recipes.length > 0 && (
-					<Input
-						className={s.ideasInput}
-						placeholder="Find a recipe"
-						aria-label="Find a recipe"
-						value={find}
-						onChange={(e) => setFind(e.target.value)}
-					/>
+					// On a phone, it stays at the top while typing, the recipes under it.
+					<div ref={findBox}>
+						<Input
+							className={s.ideasInput}
+							placeholder="Find a recipe"
+							aria-label="Find a recipe"
+							value={find}
+							onChange={(e) => setFind(e.target.value)}
+						/>
+					</div>
 				)}
 				{recipes.length === 0 && !onNewRecipe && (
 					<p className={s.hint}>No recipes yet. Add one with ＋ Recipe first.</p>

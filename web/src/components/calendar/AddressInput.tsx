@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../lib/api';
+import { useTopWhileTyping } from '../../lib/useTopWhileTyping';
 import s from './styles/EventDialog.module.css';
 
 type Place = Awaited<ReturnType<typeof api.places>>[number];
@@ -7,6 +8,7 @@ type Place = Awaited<ReturnType<typeof api.places>>[number];
 /**
  * The event's address, with places suggested as you type (near home first). Tap one to fill it in;
  * or keep typing, it's still just text. With no Google key on the server, there are no suggestions.
+ * On a phone it's anchored to the top while typing, so the suggestions show above the keyboard.
  */
 export default function AddressInput({
 	value,
@@ -54,9 +56,11 @@ export default function AddressInput({
 		session.current = crypto.randomUUID?.() ?? String(Math.random());
 	};
 	const showing = open && places.length > 0;
+	const field = useRef<HTMLDivElement>(null);
+	useTopWhileTyping(field);
 
 	return (
-		<div className={s.addressField}>
+		<div ref={field} className={s.addressField}>
 			<input
 				className={s.locationInput}
 				placeholder={placeholder}
