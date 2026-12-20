@@ -174,7 +174,7 @@ export default function CalendarPage({
 						))}
 					</Loading>
 				) : view === 'month' ? (
-					// Every size: the month grid (condensed below 1040px: a bar for each event).
+					// Every size: the month grid (condensed smaller than an iPad: a bar for each event).
 					<MonthView
 						days={days}
 						month={cursor.getMonth()}

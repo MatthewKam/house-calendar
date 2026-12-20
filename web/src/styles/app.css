@@ -22,7 +22,8 @@
  *   Short desktop      (orientation: landscape) and (pointer: fine) and (max-height: 649.98px)
  *                                                                       a short computer window: the same bar
  *   Narrow             (max-width: 959.98px)                            phones and tablets upright
- *   Compact calendar   (max-width: 1039.98px)                           the calendar's condensed month and week
+ *   Compact calendar   (max-width: 1039.98px)                           the calendar's week of days side by side
+ *   Compact month      (max-width: 743.98px), phone on its side         smaller than an iPad: the condensed month
  *   Tablet             (min-width: 744px) and (min-height: 600px)       an iPad either way up, and bigger
  *   Up to tablet       (max-width: 1032px)                              a tablet upright, or smaller
  *   Wide               (min-width: 1401px)                              a big screen
