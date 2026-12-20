@@ -71,10 +71,11 @@ export function resendSender(apiKey: string, from: string, site: string): SendCo
 /**
  * Sign-in with Sprig's own Google button: Google's sign-in window gives the page a one-time code
  * (its popup way, so the redirect is "postmessage"), which the server swaps for the person's ID token.
- * The token is then checked like the ready-made button's.
+ * The token is then checked like the ready-made button's. The phone app's Safari sheet comes back to the
+ * server's own page instead, given as `redirectUri` (hosted/signIn.ts).
  */
 export function googleSignInCode(clientId: string, secret: string) {
-	return async (code: string): Promise<string> => {
+	return async (code: string, redirectUri = 'postmessage'): Promise<string> => {
 		const res = await fetch('https://oauth2.googleapis.com/token', {
 			method: 'POST',
 			headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -82,7 +83,7 @@ export function googleSignInCode(clientId: string, secret: string) {
 				code,
 				client_id: clientId,
 				client_secret: secret,
-				redirect_uri: 'postmessage',
+				redirect_uri: redirectUri,
 				grant_type: 'authorization_code',
 			}),
 			signal: AbortSignal.timeout(15_000),

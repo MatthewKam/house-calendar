@@ -337,3 +337,41 @@ details.about[open] > summary.aboutHead::after {
 	box-shadow: none;
 	border: 1px solid var(--danger);
 }
+
+/* Setup's calendar step in the app: Google and iCloud folded under the phone's own calendars. */
+.otherWays {
+	border-top: 1px solid var(--line);
+	padding-top: var(--space-4);
+}
+.otherWays > summary {
+	list-style: none;
+	display: flex;
+	align-items: center;
+	min-height: 2.75rem;
+	color: var(--muted);
+	font-weight: var(--weight-semibold);
+	cursor: pointer;
+}
+.otherWays > summary::-webkit-details-marker {
+	display: none;
+}
+/* A chevron: down while folded, up while open. */
+.otherWays > summary::after {
+	content: '';
+	width: 0.5rem;
+	height: 0.5rem;
+	margin: 0 var(--space-2) 0 auto;
+	border-right: 2px solid var(--muted);
+	border-bottom: 2px solid var(--muted);
+	rotate: 45deg;
+	transition: rotate 0.2s;
+}
+.otherWaysBody {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4);
+	padding-top: var(--space-2);
+}
+.otherWays[open] > summary::after {
+	rotate: 225deg;
+}

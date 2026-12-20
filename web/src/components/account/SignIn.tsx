@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, type AuthStatus } from '../../lib/api';
-import { appleSignIn, isApp, SITE_PAGE } from '../../lib/native';
+import { appleSignIn, closeSheet, isApp, onSheetClosed, openInSheet, SITE_PAGE } from '../../lib/native';
 import { pendingJoin } from '../../lib/joinCode';
 import { notChosen, offerPasskeyNext, passkeysWork, prepareSignIn, signInFromAutofill } from '../../lib/passkeys';
 import JoinForm from './JoinForm';
@@ -165,6 +165,36 @@ export default function SignIn({ onSignedIn }: { onSignedIn: (s: AuthStatus) => 
 		);
 	}, [config?.apple]);
 
+	// In the app Google's sign-in window can't work (Google wants an https page): Google's pages open in a Safari
+	// sheet instead, and the app asks every so often until they're done, or Done closes the sheet.
+	async function googleInApp() {
+		setError(null);
+		let closed = false;
+		const stop = onSheetClosed(() => (closed = true));
+		try {
+			const { url, flow, secret } = await api.googleAppSignIn();
+			await openInSheet(url);
+			const until = Date.now() + 10 * 60_000;
+			while (Date.now() < until) {
+				const wasClosed = closed;
+				if (!wasClosed) await new Promise((r) => setTimeout(r, 1500));
+				const r = await api.googleAppClaim(flow, secret);
+				if (!('waiting' in r)) {
+					void closeSheet().catch(() => {});
+					return signedIn(r);
+				}
+				// Done tapped before Google finished: changing their mind, not a problem.
+				if (wasClosed) return;
+			}
+		} catch (e) {
+			const msg = e instanceof Error ? e.message : String(e);
+			// Cancelled on Google's page: changing their mind too.
+			if (msg !== 'Not signed in') setError(msg);
+		} finally {
+			stop();
+		}
+	}
+
 	async function apple() {
 		setError(null);
 		try {
@@ -204,7 +234,8 @@ export default function SignIn({ onSignedIn }: { onSignedIn: (s: AuthStatus) => 
 							className={s.googleButton}
 							onClick={() => {
 								setError(null);
-								if (googleCode.current) googleCode.current.requestCode();
+								if (isApp) void googleInApp();
+								else if (googleCode.current) googleCode.current.requestCode();
 								else setError('Google sign-in is still loading. Try again in a moment.');
 							}}
 						>

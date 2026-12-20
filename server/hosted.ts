@@ -272,14 +272,14 @@ export function buildServer(accounts: AccountsDB, households: HouseholdRegistry,
 		rootHandler!(req, res);
 	}
 
-	const { signInUser } = signInRoutes(app, accounts, x, opts);
+	const { signInUser, googleAppBack } = signInRoutes(app, accounts, x, opts);
 	passkeyRoutes(app, accounts, x, opts, signInUser);
 	app.get('/api/auth/status', async (req) => x.status(req));
 	householdRoutes(app, accounts, x);
 	unlockRoutes(app, accounts, x);
 	pinRoutes(app, accounts, x, opts);
 	childConsentRoutes(app, accounts, x, opts);
-	googleRoutes(app, accounts, households, x, opts);
+	googleRoutes(app, accounts, households, x, opts, googleAppBack);
 	deleteAccountRoutes(app, accounts, households, x, opts);
 	demoRoutes(app, accounts, households, x, opts);
 	crashRoutes(app, x, crashes);

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { appFindsHere, phoneHere } from './native';
 
 /**
  * Where this device's weather is for (Today's Home, Here or a place typed in): null is home. Kept on the
@@ -43,14 +44,23 @@ function save(here: Here | null) {
 }
 
 /** The device can tell where it is: a browser with location, on https (or this computer). */
-export const canFindHere = () => typeof navigator !== 'undefined' && !!navigator.geolocation && window.isSecureContext;
+export const canFindHere = () =>
+	appFindsHere() || (typeof navigator !== 'undefined' && !!navigator.geolocation && window.isSecureContext);
 
-/** Asks the device where it is (it asks permission the first time). */
+/**
+ * Asks the device where it is (it asks permission the first time). In the app, the iPhone asks as Sprig.
+ * Fails with 'denied' (location is off for Sprig) or 'failed'.
+ */
 export function findHere(): Promise<Here> {
+	if (appFindsHere())
+		return phoneHere().then(
+			(p) => ({ lat: round(p.lat), lon: round(p.lon) }),
+			(err: { code?: string }) => Promise.reject(err?.code === 'denied' ? 'denied' : 'failed'),
+		);
 	return new Promise((resolve, reject) => {
 		navigator.geolocation.getCurrentPosition(
 			(p) => resolve({ lat: round(p.coords.latitude), lon: round(p.coords.longitude) }),
-			reject,
+			(err) => reject(err.code === err.PERMISSION_DENIED ? 'denied' : 'failed'),
 			{ enableHighAccuracy: false, maximumAge: REFRESH_MS, timeout: 15_000 },
 		);
 	});

@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import type { AccountsDB, SessionRow } from '../accounts.ts';
 import type { HouseholdRegistry } from '../households.ts';
 import type { ServerOptions, Sessions } from './session.ts';
+import { APP_STATE } from './signIn.ts';
 
 // Connecting Google Calendar. The page links here; Google asks the person to allow access, then comes
 // back to the callback, which hands the account to their household to sync. Back on the app, Settings
@@ -43,6 +44,10 @@ export function googleRoutes(
 	households: HouseholdRegistry,
 	{ sessionOf, contextOf, householdById }: Sessions,
 	opts: ServerOptions,
+	/** Signing in with Google from the app's Safari sheet comes back here too (hosted/signIn.ts). */
+	googleAppBack?: (
+		req: FastifyRequest<{ Querystring: { code?: string; state?: string; error?: string } }>,
+	) => Promise<string>,
 ) {
 	const googleStates = new Map<
 		string,
@@ -106,6 +111,8 @@ export function googleRoutes(
 	app.get<{ Querystring: { code?: string; state?: string; error?: string } }>(
 		'/api/account/google/callback',
 		async (req, reply) => {
+			if (googleAppBack && req.query.state?.startsWith(APP_STATE))
+				return reply.type('text/html').send(await googleAppBack(req));
 			const pending = req.query.state ? googleStates.get(req.query.state) : undefined;
 			if (req.query.state) googleStates.delete(req.query.state);
 			const sheet = !!(pending?.sheet ?? sheetCookie(req));

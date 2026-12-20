@@ -145,12 +145,8 @@ function PlaceSwitch() {
 		findHere()
 			.then(
 				(at) => setHere(at),
-				(err: GeolocationPositionError) =>
-					setProblem(
-						err.code === err.PERMISSION_DENIED
-							? 'Location is off for Sprig on this device'
-							: "Couldn't find where you are",
-					),
+				(why: 'denied' | 'failed') =>
+					setProblem(why === 'denied' ? 'Location is off for Sprig on this device' : "Couldn't find where you are"),
 			)
 			.finally(() => setFinding(false));
 	}

@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { AccountsDB } from '../accounts.ts';
 import type { Identity } from '../identity.ts';
 import { hashPin, pinMatches } from '../auth.ts';
@@ -234,5 +234,108 @@ export function signInRoutes(
 		},
 	);
 
-	return { signInUser };
+	// ---- Google in the phone app ----------------------------------------------------------------------
+	// Google's sign-in window is for websites: inside the app (its pages aren't on an https address) Google
+	// refuses it. So the app opens Google in a Safari sheet over Sprig, which comes back to the server's
+	// callback for Google (hosted/google.ts, Google already knows it), and ends on a page saying to tap Done.
+	// The app, meanwhile, asks now and then with a secret only it has, and is signed in once Google is done.
+	const APP_MS = 10 * 60_000;
+	const appSignIns = new Map<string, { secret: string; at: number; userId?: string; problem?: string }>();
+	const tidy = () => {
+		for (const [k, v] of appSignIns) if (v.at < Date.now() - APP_MS) appSignIns.delete(k);
+	};
+	const backUrl = (req: FastifyRequest) =>
+		`${opts.publicUrl ?? `${req.protocol}://${req.host}`}/api/account/google/callback`;
+
+	app.post('/api/account/signin/google/app', async (req, reply) => {
+		const google = opts.google;
+		if (!google?.signInCode) return reply.code(400).send({ error: 'That way of signing in is off' });
+		tidy();
+		const flow = randomBytes(18).toString('base64url');
+		const secret = randomBytes(24).toString('base64url');
+		appSignIns.set(flow, { secret, at: Date.now() });
+		const url = `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
+			client_id: google.clientId,
+			redirect_uri: backUrl(req),
+			response_type: 'code',
+			scope: 'openid email profile',
+			state: `${APP_STATE}${flow}`,
+			prompt: 'select_account',
+		})}`;
+		return { url, flow, secret };
+	});
+
+	app.post<{ Body: { flow: string; secret: string } }>(
+		'/api/account/signin/google/app/claim',
+		{
+			schema: {
+				body: {
+					type: 'object',
+					required: ['flow', 'secret'],
+					additionalProperties: false,
+					properties: { flow: { type: 'string', maxLength: 100 }, secret: { type: 'string', maxLength: 100 } },
+				},
+			},
+		},
+		async (req, reply) => {
+			const pending = appSignIns.get(req.body.flow);
+			const a = Buffer.from(pending?.secret ?? '');
+			const b = Buffer.from(req.body.secret);
+			if (!pending || pending.at < Date.now() - APP_MS || a.length !== b.length || !timingSafeEqual(a, b))
+				return reply.code(404).send({ error: 'That took too long. Try again.' });
+			if (pending.problem) {
+				appSignIns.delete(req.body.flow);
+				return reply.code(401).send({ error: pending.problem });
+			}
+			if (!pending.userId) return { waiting: true };
+			appSignIns.delete(req.body.flow);
+			return signInUser(req, reply, pending.userId);
+		},
+	);
+
+	/** Google back in the app's Safari sheet (state `signin.<flow>`): the page the sheet ends on. */
+	async function googleAppBack(
+		req: FastifyRequest<{ Querystring: { code?: string; state?: string; error?: string } }>,
+	) {
+		const flow = req.query.state!.slice(APP_STATE.length);
+		const pending = appSignIns.get(flow);
+		if (!pending || pending.at < Date.now() - APP_MS) return appSheetPage(false, 'That took too long. Try again.');
+		if (req.query.error || !req.query.code) {
+			pending.problem = req.query.error === 'access_denied' ? 'Not signed in' : 'Google said no. Try again.';
+			return appSheetPage(false, pending.problem);
+		}
+		try {
+			const google = opts.google!;
+			const id = await google.verify(await google.signInCode!(req.query.code, backUrl(req)));
+			pending.userId = userFor('google', id);
+			return appSheetPage(true);
+		} catch (err) {
+			req.log.warn({ err }, 'Google sign-in in the app refused');
+			pending.problem = 'That sign-in didn’t work. Try again.';
+			return appSheetPage(false, pending.problem);
+		}
+	}
+
+	return { signInUser, googleAppBack };
 }
+
+/** Google's state for a sign-in from the app's Safari sheet; anything else is connecting a calendar. */
+export const APP_STATE = 'signin.';
+
+const appSheetPage = (ok: boolean, problem = '') => `<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Sign in · Sprig</title>
+		<link rel="stylesheet" href="/pages/pages.css" />
+	</head>
+	<body>
+		<main>
+			<h1>${ok ? 'Signed in' : 'Not signed in'}</h1>
+			${ok ? '' : `<p>${problem.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`)}</p>`}
+			<p>Tap <strong>Done</strong> to go back to Sprig.</p>
+		</main>
+	</body>
+</html>
+`;

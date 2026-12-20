@@ -356,6 +356,10 @@ export const api = {
 	passkeySignIn: (id: string, response: AuthenticationResponseJSON) =>
 		call<AuthStatus>('POST', '/api/account/passkeys/signin/verify', { id, response }),
 	/** Sprig's own Google button: the one-time code Google's sign-in window gave the page. */
+	/** Google in the phone app: Google's pages in a Safari sheet, and asking until they're done (hosted/signIn.ts). */
+	googleAppSignIn: () => call<{ url: string; flow: string; secret: string }>('POST', '/api/account/signin/google/app'),
+	googleAppClaim: (flow: string, secret: string) =>
+		call<AuthStatus | { waiting: true }>('POST', '/api/account/signin/google/app/claim', { flow, secret }),
 	signInWithGoogleCode: (code: string) => call<AuthStatus>('POST', '/api/account/signin/google/code', { code }),
 	emailCode: (email: string) => call<{ sent: true }>('POST', '/api/account/email/start', { email }),
 	verifyEmail: (email: string, code: string) => call<AuthStatus>('POST', '/api/account/email/verify', { email, code }),

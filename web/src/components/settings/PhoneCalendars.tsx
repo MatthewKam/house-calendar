@@ -11,6 +11,7 @@ import {
 	type PhoneCalendarChoice,
 } from '../../lib/native';
 import { api } from '../../lib/api';
+import { notePhoneOwner, phoneShareHere } from '../../lib/phoneOwner';
 import { keys, useAuthStatus } from '../../lib/queries';
 import { firstName } from '../../lib/people';
 import { ago } from '../../lib/dates';
@@ -42,7 +43,8 @@ export default function PhoneCalendars({ onShared }: { onShared?: () => void }) 
 	useEffect(() => {
 		if (!isApp) return;
 		void (async () => {
-			const shared = await phoneCalendarsShared();
+			// Shared for another household or person, it stops and starts over here.
+			const shared = await phoneShareHere();
 			if (shared) return setStage({ at: 'shared', ids: shared.calendarIds });
 			setStage({ at: (await phoneCalendarAccess()) === 'denied' ? 'denied' : 'start' });
 		})().catch(() => setStage({ at: 'start' }));
@@ -74,6 +76,7 @@ export default function PhoneCalendars({ onShared }: { onShared?: () => void }) 
 			const who = me?.signedIn && me.me ? `${firstName(me.me.name)}'s ` : '';
 			const device = /iPad/.test(navigator.userAgent) ? 'iPad' : 'iPhone';
 			const { events } = await sharePhoneCalendars(ids, `${who}${device}`);
+			if (me?.signedIn) notePhoneOwner(me);
 			setStage({ at: 'shared', ids, events });
 			void qc.invalidateQueries({ queryKey: keys.calendars });
 			void qc.invalidateQueries({ queryKey: ['phones'] });
