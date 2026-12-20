@@ -5,6 +5,51 @@
 }
 .calendarList {
 }
+/* "How does this work? +": a quiet link, its + or − just after the words. */
+.howLink {
+	align-self: flex-start;
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-height: 2.75rem;
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--accent);
+	font: inherit;
+	font-size: var(--text-sm);
+	font-weight: var(--weight-semibold);
+	cursor: pointer;
+}
+.howWords {
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
+.howLink > [aria-hidden] {
+	min-width: 1ch;
+	font-size: var(--text-md);
+}
+/* The words under it slide down to their own height (a grid row from 0 to its content). */
+.how {
+	display: grid;
+	grid-template-rows: 0fr;
+	margin-top: calc(-1 * var(--space-3));
+	transition:
+		grid-template-rows 0.25s ease,
+		margin-top 0.25s ease;
+}
+.how > * {
+	overflow: hidden;
+}
+.howOpen {
+	grid-template-rows: 1fr;
+	margin-top: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+	.how {
+		transition: none;
+	}
+}
 .hint {
 	margin: 0;
 	color: var(--muted);
@@ -16,24 +61,43 @@
 	margin: 0;
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-3);
+	container-type: inline-size;
 }
+/* Narrow (a phone): the name and Show on top, its two choices side by side under it. Wide: all on one line. */
 .row {
-	display: flex;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+	grid-template-areas:
+		'dot info info show'
+		'. who sees sees';
 	align-items: center;
-	gap: var(--space-3);
+	column-gap: var(--space-3);
+	row-gap: var(--space-1);
+	padding: var(--space-3) 0;
+	border-top: 1px solid var(--line);
+}
+.row:first-child {
+	border-top: none;
+}
+@container (min-width: 40rem) {
+	.row {
+		grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+		grid-template-areas: 'dot info who sees show';
+		padding: var(--space-2) 0;
+	}
 }
 .off .info {
 	opacity: 0.45;
 }
 .dot {
+	grid-area: dot;
 	width: 0.9rem;
 	height: 0.9rem;
 	border-radius: 50%;
 	flex: none;
 }
 .info {
-	flex: 1;
+	grid-area: info;
 	min-width: 0;
 }
 .name {
@@ -52,9 +116,15 @@
 	text-overflow: ellipsis;
 }
 .who {
+	grid-area: who;
+	min-width: 0;
+}
+.sees {
+	grid-area: sees;
 	min-width: 0;
 }
 .show {
+	grid-area: show;
 	display: flex;
 	align-items: center;
 	gap: var(--space-2);
