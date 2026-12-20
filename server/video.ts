@@ -5,7 +5,8 @@ import { promisify } from 'node:util';
 
 // Videos for the album and screen saver: whatever the phone recorded (an iPhone's HEVC .mov, say)
 // becomes an H.264 .mp4 that every browser and a Raspberry Pi can play: at most 1080p (1920 on the
-// long side), 30 frames a second, no sound (the wall plays them muted), and the first 45 seconds.
+// long side), 30 frames a second, its sound (AAC; the app plays every video muted for now, but it's
+// kept for when sound is wanted), and the first 45 seconds.
 // ffmpeg comes with the ffmpeg-static package, so nothing needs installing on the machine.
 
 const run = promisify(execFile);
@@ -102,7 +103,13 @@ export async function convertVideo(
 				String(MAX_SECONDS),
 				'-map',
 				'0:v:0',
-				'-an',
+				// Its sound, if it has any (kept, though the app plays videos muted for now).
+				'-map',
+				'0:a:0?',
+				'-c:a',
+				'aac',
+				'-b:a',
+				'128k',
 				// Fit inside 1920x1920 (keeping its shape), even sizes (H.264 needs them), 30 fps at most.
 				'-vf',
 				"scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30",

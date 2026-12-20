@@ -65,6 +65,45 @@ const clock = (seconds: number | null) => {
 };
 
 /** A new video while the server converts it: 🎬, how far along, and a bar. */
+/**
+ * A video in the viewer: playing, muted and looping, with no controls (so no sound button that does
+ * nothing: videos keep their sound, but the app plays them silent for now). A tap pauses it, and ▶ shows
+ * until another tap plays it again.
+ */
+function ViewerVideo({ photo }: { photo: Photo }) {
+	const ref = useRef<HTMLVideoElement>(null);
+	const [paused, setPaused] = useState(false);
+	const toggle = () => {
+		const v = ref.current;
+		if (!v) return;
+		feel('tap');
+		if (v.paused) void v.play();
+		else v.pause();
+	};
+	return (
+		<div className={s.bigVideo}>
+			<video
+				ref={ref}
+				src={photo.url}
+				poster={photo.thumbUrl}
+				className={s.big}
+				autoPlay
+				muted
+				loop
+				playsInline
+				onClick={toggle}
+				onPlay={() => setPaused(false)}
+				onPause={() => setPaused(true)}
+			/>
+			{paused && (
+				<button type="button" className={s.play} onClick={toggle} aria-label="Play">
+					▶
+				</button>
+			)}
+		</div>
+	);
+}
+
 function Converting({ progress }: { progress: number | null }) {
 	const pct = Math.round((progress ?? 0) * 100);
 	return (
@@ -459,17 +498,7 @@ export default function PhotosPage({ onPreview, incoming, onTaken, plusInBar }: 
 						)}
 						{current.kind === 'video' ? (
 							current.ready ? (
-								<video
-									key={current.id}
-									src={current.url}
-									poster={current.thumbUrl}
-									className={s.big}
-									autoPlay
-									muted
-									loop
-									playsInline
-									controls
-								/>
+								<ViewerVideo key={current.id} photo={current} />
 							) : (
 								<Converting progress={current.progress} />
 							)

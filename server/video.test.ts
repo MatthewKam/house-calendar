@@ -143,7 +143,7 @@ describe('what counts as a video', () => {
 });
 
 describe('videos in the album', () => {
-	it('converts an upload in the background: 45 seconds at most, no sound, streamable in pieces', async () => {
+	it('converts an upload in the background: 45 seconds at most, sound kept, streamable in pieces', async () => {
 		const photos = join(dir, 'album');
 		const app = buildApp(openDb(':memory:'), { photosDir: photos });
 		const res = await app.inject({
@@ -176,7 +176,7 @@ describe('videos in the album', () => {
 		expect(part.headers['content-range']).toMatch(/^bytes 0-99\/\d+$/);
 		expect(part.rawPayload.length).toBe(100);
 		expect((await app.inject({ url: video.thumbUrl })).headers['content-type']).toBe('image/jpeg');
-		// No sound kept.
+		// Its sound kept (the app plays it muted for now).
 		const described = (() => {
 			try {
 				execFileSync(ffmpeg, ['-hide_banner', '-i', join(photos, `${added.id}.mp4`)], { stdio: 'pipe' });
@@ -185,7 +185,7 @@ describe('videos in the album', () => {
 				return String((e as { stderr: Buffer }).stderr);
 			}
 		})();
-		expect(described).not.toMatch(/Audio:/);
+		expect(described).toMatch(/Audio: aac/);
 		await app.inject({ method: 'DELETE', url: `/api/photos/${added.id}` });
 		expect(existsSync(join(photos, `${added.id}.mp4`))).toBe(false);
 	}, 60_000);
