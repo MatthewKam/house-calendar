@@ -117,7 +117,7 @@
 	padding-left: 0.35rem;
 }
 
-/* ---- Condensed (below 1040px, lib/useMediaQuery's COMPACT_CALENDAR): big dates, a bar for each event ---- */
+/* ---- Condensed (smaller than an iPad, lib/useMediaQuery's COMPACT_MONTH): big dates, a bar for each event ---- */
 .compact {
 	gap: var(--space-3);
 }

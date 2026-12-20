@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { dayKey, timeLabel } from '../../lib/dates';
 import { eventPaint, eventsOn, isOver } from '../../lib/events';
 import { feel } from '../../lib/haptics';
-import { COMPACT_CALENDAR, PHONE, useMediaQuery } from '../../lib/useMediaQuery';
+import { COMPACT_MONTH, PHONE, useMediaQuery } from '../../lib/useMediaQuery';
 import { useNow } from '../../lib/useNow';
 import type { CalEvent, Member } from '../../lib/types';
 import s from './styles/MonthView.module.css';
@@ -27,8 +27,8 @@ interface Props {
 export default function MonthView({ days, month, today, selected, events, members, onSelect, onOpen }: Props) {
 	// Events that have ended fade back (checked every minute).
 	const now = useNow();
-	// Below 1040px: a bar for each event instead of its name; tapping the day opens it in the panel.
-	const compact = useMediaQuery(COMPACT_CALENDAR);
+	// Smaller than an iPad: a bar for each event instead of its name; tapping the day opens it in the panel.
+	const compact = useMediaQuery(COMPACT_MONTH);
 	// Phones: the days' first letters (S M T…), as there's no room for their short names.
 	const phone = useMediaQuery(PHONE);
 	// Picking a day ticks (lib/haptics); tapping the day already picked stays quiet.

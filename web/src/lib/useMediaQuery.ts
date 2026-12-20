@@ -12,6 +12,9 @@ export const SHORT_DESKTOP = '(orientation: landscape) and (pointer: fine) and (
 export const NARROW = '(max-width: 959.98px)';
 /** Below 1040px: the calendar's condensed month (bars for events) and its week of days side by side. */
 export const COMPACT_CALENDAR = '(max-width: 1039.98px)';
+/** Smaller than an iPad (or a phone on its side): the condensed month. Every iPad, upright or on its side,
+ *  has the full month with each event's name (the week still follows COMPACT_CALENDAR). */
+export const COMPACT_MONTH = '(max-width: 743.98px), (orientation: landscape) and (max-height: 500px)';
 /** An iPad either way up, and bigger. */
 export const TABLET = '(min-width: 744px) and (min-height: 600px)';
 /** A big screen. */
