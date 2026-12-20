@@ -93,6 +93,9 @@ export const appPasskeySignIn = (options: PublicKeyCredentialRequestOptionsJSON)
 /** Opens a web page over the app in a Safari sheet, with a Done button. */
 export const openInSheet = (url: string) => Browser.open({ url });
 
+/** Closes the Safari sheet (when what it was for is done). */
+export const closeSheet = () => Browser.close();
+
 /** When the sheet's Done is tapped. Returns how to stop listening. */
 export function onSheetClosed(then: () => void) {
 	const listening = Browser.addListener('browserFinished', then);
@@ -283,6 +286,12 @@ export async function syncPhoneReminders() {
 	const { links } = await PhoneReminders.linked();
 	if (links && Object.keys(links).length) await PhoneReminders.syncNow({ token: session?.token });
 }
+
+// Where the phone is, roughly, for the weather (ios/App/App/Here.swift): the iPhone asks as Sprig, not as the
+// page's "localhost".
+const HerePlugin = registerPlugin<{ find(): Promise<{ lat: number; lon: number }> }>('Here');
+export const appFindsHere = () => isApp && Capacitor.isPluginAvailable('Here');
+export const phoneHere = () => HerePlugin.find();
 
 // Keeping the screen on in the app (ios/App/App/KeepAwake.swift), which knows the battery and Low Power
 // Mode (useWakeLock.ts). An app built before this, and the website, keep the browser's way.

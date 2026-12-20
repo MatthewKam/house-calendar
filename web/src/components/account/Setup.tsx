@@ -266,9 +266,10 @@ const taskFor = (memberId: string, t: StarterTask) => ({
 });
 
 /**
- * Your calendars, connected right here: on the iPhone its own calendars in a tap (no password); everywhere
- * Google (Google's pages, then back) and iCloud (an app-specific password), as in Settings → Calendars. On
- * the website, the App Store for the phone's own calendars. Next once something of yours is connected.
+ * Your calendars, connected right here: in the iPhone app its own calendars in a tap (no password), with Google
+ * (Google's pages, then back) and iCloud (an app-specific password) folded under Other ways, as in Settings →
+ * Calendars. On the website, Google and iCloud, and the App Store for the phone's own calendars (first for an
+ * Apple sign-in). Next once something of yours is connected.
  */
 export function Calendar({
 	joined,
@@ -289,7 +290,7 @@ export function Calendar({
 	const connections = useQuery({ queryKey: ['connections'], queryFn: api.connections }).data;
 	const connected =
 		!!me && [...(connections?.google ?? []), ...(connections?.icloud ?? [])].some((c) => c.memberId === me);
-	// Signed in with Apple: iCloud's steps come first, already open, with their Apple ID (unless Apple hides it).
+	// Signed in with Apple: iCloud before Google, with their Apple ID filled in (unless Apple hides it).
 	// Signed in with Google: Google first.
 	const signIns = (status?.signedIn && status.signIns) || [];
 	const apple = signIns.includes('apple');
@@ -300,14 +301,30 @@ export function Calendar({
 			<GoogleCalendars members={members} />
 		</>
 	);
+	// iCloud's password steps start folded: in the app the phone's own calendars need none, and on the website
+	// someone with an iPhone is pointed to the app first.
 	const icloud = connections?.icloud && (
 		<>
 			<h2 className={s.subhead}>iCloud Calendar</h2>
-			<ICloudCalendars
-				members={members}
-				startOpen={apple}
-				appleId={apple && !email.endsWith('@privaterelay.appleid.com') ? email : ''}
-			/>
+			<ICloudCalendars members={members} appleId={apple && !email.endsWith('@privaterelay.appleid.com') ? email : ''} />
+		</>
+	);
+	const others = apple ? (
+		<>
+			{icloud}
+			{google}
+		</>
+	) : (
+		<>
+			{google}
+			{icloud}
+		</>
+	);
+	const getTheApp = (
+		<>
+			<h2 className={s.subhead}>Your iPhone's calendars</h2>
+			<p className={s.hint}>In the Sprig app, share your iPhone's calendars in one tap, with no password.</p>
+			<GetTheApp />
 		</>
 	);
 	return (
@@ -324,28 +341,25 @@ export function Calendar({
 						: `Google Calendar: ${googleResult}`}
 				</p>
 			)}
-			{isApp && (
+			{isApp ? (
 				<>
 					<h2 className={s.subhead}>This iPhone's calendars</h2>
 					<PhoneCalendars onShared={() => setShared(true)} />
+					{/* Google and iCloud folded away: the phone's own calendars are the one-tap way. Back from Google, open. */}
+					<details className={s.otherWays} open={!!googleResult || undefined}>
+						<summary>Other ways to connect</summary>
+						<div className={s.otherWaysBody}>{others}</div>
+					</details>
 				</>
-			)}
-			{apple ? (
+			) : apple ? (
 				<>
-					{icloud}
-					{google}
+					{getTheApp}
+					{others}
 				</>
 			) : (
 				<>
-					{google}
-					{icloud}
-				</>
-			)}
-			{!isApp && (
-				<>
-					<h2 className={s.subhead}>Your iPhone's calendars</h2>
-					<p className={s.hint}>In the Sprig app, share your iPhone's calendars in one tap, with no password.</p>
-					<GetTheApp />
+					{others}
+					{getTheApp}
 				</>
 			)}
 			<NextButton done={shared || connected} onNext={onNext} last={last} />

@@ -7,6 +7,7 @@ import ErrorBoundary from './components/ui/ErrorBoundary';
 import { lazyPage } from './lib/lazyPage';
 import './styles/app.css';
 import { guardTouch } from './lib/touchGuard';
+import { phoneShareHere } from './lib/phoneOwner';
 import { keys, LISTS, REMINDER_LINKS } from './lib/queries';
 import { api, problemText } from './lib/api';
 import {
@@ -72,7 +73,10 @@ linksInSheet();
 openTappedAlerts();
 // The phone's shared calendars, and its linked Reminders lists, go to the family each time Sprig opens or comes back into view.
 const sendFromPhone = () => {
-	void syncPhoneCalendars().catch(() => {});
+	// Only while they're still for whoever is signed in (lib/phoneOwner.ts).
+	void phoneShareHere()
+		.then((here) => here && syncPhoneCalendars())
+		.catch(() => {});
 	void syncPhoneReminders().catch(() => {});
 };
 // What came from Reminders shows straight away.
