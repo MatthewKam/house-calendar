@@ -16,24 +16,43 @@
 	margin: 0;
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-3);
+	container-type: inline-size;
 }
+/* Narrow (a phone): the name and Show on top, its two choices side by side under it. Wide: all on one line. */
 .row {
-	display: flex;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+	grid-template-areas:
+		'dot info info show'
+		'. who sees sees';
 	align-items: center;
-	gap: var(--space-3);
+	column-gap: var(--space-3);
+	row-gap: var(--space-1);
+	padding: var(--space-3) 0;
+	border-top: 1px solid var(--line);
+}
+.row:first-child {
+	border-top: none;
+}
+@container (min-width: 40rem) {
+	.row {
+		grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+		grid-template-areas: 'dot info who sees show';
+		padding: var(--space-2) 0;
+	}
 }
 .off .info {
 	opacity: 0.45;
 }
 .dot {
+	grid-area: dot;
 	width: 0.9rem;
 	height: 0.9rem;
 	border-radius: 50%;
 	flex: none;
 }
 .info {
-	flex: 1;
+	grid-area: info;
 	min-width: 0;
 }
 .name {
@@ -52,9 +71,15 @@
 	text-overflow: ellipsis;
 }
 .who {
+	grid-area: who;
+	min-width: 0;
+}
+.sees {
+	grid-area: sees;
 	min-width: 0;
 }
 .show {
+	grid-area: show;
 	display: flex;
 	align-items: center;
 	gap: var(--space-2);

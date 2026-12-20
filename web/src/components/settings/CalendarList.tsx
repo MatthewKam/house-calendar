@@ -43,7 +43,7 @@ export default function CalendarList({ members }: { members: Member[] }) {
 							))}
 						</Select>
 						<Select
-							className={s.who}
+							className={s.sees}
 							value={c.visibility}
 							disabled={c.hidden}
 							aria-label={`Who sees ${c.name}'s events`}
