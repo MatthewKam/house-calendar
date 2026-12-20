@@ -5,6 +5,51 @@
 }
 .calendarList {
 }
+/* "How does this work? +": a quiet link, its + or − just after the words. */
+.howLink {
+	align-self: flex-start;
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-height: 2.75rem;
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--accent);
+	font: inherit;
+	font-size: var(--text-sm);
+	font-weight: var(--weight-semibold);
+	cursor: pointer;
+}
+.howWords {
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
+.howLink > [aria-hidden] {
+	min-width: 1ch;
+	font-size: var(--text-md);
+}
+/* The words under it slide down to their own height (a grid row from 0 to its content). */
+.how {
+	display: grid;
+	grid-template-rows: 0fr;
+	margin-top: calc(-1 * var(--space-3));
+	transition:
+		grid-template-rows 0.25s ease,
+		margin-top 0.25s ease;
+}
+.how > * {
+	overflow: hidden;
+}
+.howOpen {
+	grid-template-rows: 1fr;
+	margin-top: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+	.how {
+		transition: none;
+	}
+}
 .hint {
 	margin: 0;
 	color: var(--muted);

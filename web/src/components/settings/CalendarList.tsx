@@ -1,3 +1,4 @@
+import { useId, useState } from 'react';
 import { useCalendars, useUpdateCalendar } from '../../lib/queries';
 import { UNASSIGNED } from '../../lib/color';
 import type { Member, Visibility } from '../../lib/types';
@@ -8,16 +9,30 @@ import { Select } from '../ui/Field';
 export default function CalendarList({ members }: { members: Member[] }) {
 	const calendars = useCalendars().data ?? [];
 	const update = useUpdateCalendar();
+	const [how, setHow] = useState(false);
+	const howId = useId();
 	if (calendars.length === 0) return null;
 
 	return (
 		<section className={`${s.section} ${s.calendarList}`} title="Calendar Lists">
-			<p className={s.hint}>
-				Link a calendar to a person and all its events are theirs. Leave it on <b>By event</b> to pick per event; until
-				you do, an event with a family name in its title is theirs, and one without is everyone's. <b>Sees</b> is who
-				sees its events unless an event says otherwise: Busy shows others only the time; Private hides them from anyone
-				not on them (guardians still see the kids').
-			</p>
+			{/* How it works, folded away until asked: it slides down under the link. */}
+			<button
+				type="button"
+				className={s.howLink}
+				aria-expanded={how}
+				aria-controls={howId}
+				onClick={() => setHow(!how)}
+			>
+				<span className={s.howWords}>How does this work?</span> <span aria-hidden="true">{how ? '−' : '+'}</span>
+			</button>
+			<div id={howId} className={`${s.how} ${how ? s.howOpen : ''}`} inert={!how}>
+				<p className={s.hint}>
+					Link a calendar to a person and all its events are theirs. Leave it on <b>By event</b> to pick per event;
+					until you do, an event with a family name in its title is theirs, and one without is everyone's. <b>Sees</b>{' '}
+					is who sees its events unless an event says otherwise: Busy shows others only the time; Private hides them
+					from anyone not on them (guardians still see the kids').
+				</p>
+			</div>
 			<ul className={s.list}>
 				{calendars.map((c) => (
 					<li key={c.id} className={`${s.row} ${c.hidden ? s.off : ''}`}>
