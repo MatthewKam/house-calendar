@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { pageOf, useStartPage } from './lib/startPage';
 import { dayKey, fromDayKey, startOfWeek } from './lib/dates';
 import { useCalendarView } from './lib/useCalendarView';
 import { useToday } from './lib/useToday';
@@ -167,8 +168,9 @@ export default function App() {
 	// The phone's bar (and its +): along the bottom, or down the left with the phone on its side or in a
 	// short computer window.
 	const phone = useMediaQuery(PHONE);
-	// Where leaving Settings goes (after starting kid mode or wall mode, say): the page the app opens on.
-	const home: Page = phone ? 'today' : 'calendar';
+	// Where leaving Settings goes (after starting kid mode or wall mode, say): the page the app opens on
+	// (this device's pick, lib/startPage.ts).
+	const home: Page = pageOf(useStartPage()[0]);
 	const shortDesktop = useMediaQuery(SHORT_DESKTOP);
 	const phoneBar = useMediaQuery(PHONE_SIDEWAYS) || shortDesktop || phone;
 	// A removed person can't stay picked.

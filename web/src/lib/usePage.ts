@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import type { Page } from '../components/nav/NavBar';
-import { PHONE } from './useMediaQuery';
+import { pageOf, startPage } from './startPage';
 
 /** Pages, each in the address after "#" (#calendar too, so a phone's refresh stays on it); the plain address is the calendar. */
 const PAGES: Page[] = ['calendar', 'today', 'tasks', 'rewards', 'lists', 'photos', 'recipes', 'settings'];
@@ -71,9 +71,10 @@ const subscribe = (onChange: () => void) => {
 // straight to Tasks. A link from one page to another is a step in the browser's history, so Back, a swipe
 // and the browser's Back return to where it was; the nav bar's pages aren't (NAV_BAR_STEPS).
 
-/** Phones open on Today when the address names no page (a link to #tasks still opens Tasks). */
-if (!window.location.hash && window.matchMedia(PHONE).matches) {
-	history.replaceState(null, '', `${window.location.pathname}${window.location.search}#today`);
+/** Sprig opens on this device's pick (Today unless changed, lib/startPage.ts) when the address names no
+ *  page; a link to #tasks still opens Tasks, and a refresh stays where it was. */
+if (!window.location.hash) {
+	history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${pageOf(startPage())}`);
 }
 
 /** Where a link on another page brought us from (kept with this step in the browser's history), or null. */
