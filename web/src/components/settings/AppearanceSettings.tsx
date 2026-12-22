@@ -9,6 +9,8 @@ import { Section, SwitchRow } from './parts';
 import TextureSetting from './TextureSetting';
 import s from './styles/Settings.module.css';
 import { Segmented } from '../ui/Segmented';
+import { Chip } from '../ui/Chip';
+import { START_PAGES, useStartPage } from '../../lib/startPage';
 
 const THEMES: [Theme, string][] = [
 	['auto', 'Same as this device'],
@@ -30,6 +32,7 @@ export default function AppearanceSettings() {
 	const [accent, setAccent] = useAccentSetting();
 	const [unit, setUnit] = useTempUnit();
 	const [uiScale, setUiScale] = useUiScale();
+	const [start, setStart] = useStartPage();
 	const wall = auth?.signedIn && auth.role === 'wall' ? auth : null;
 	const holder = !!auth?.signedIn && auth.holder && auth.role === 'guardian';
 
@@ -83,6 +86,20 @@ export default function AppearanceSettings() {
 				/>
 				<p className={s.themeNote}>Kid mode stays light.</p>
 			</Section>
+
+			{/* Not on a kid's device: kid mode is its own screen. */}
+			{auth?.signedIn && auth.role !== 'kid' && (
+				<Section title="Opens on" note={START_PAGES.find((p) => p.id === start)!.label}>
+					<div className={s.chips} role="group" aria-label="Opens on">
+						{START_PAGES.map((p) => (
+							<Chip key={p.id} pressed={start === p.id} onClick={() => setStart(p.id)}>
+								{p.label}
+							</Chip>
+						))}
+					</div>
+					<p className={s.themeNote}>The page Sprig opens on, on this device.</p>
+				</Section>
+			)}
 
 			<Section title="Temperature" note={unit === 'C' ? '°C · km/h' : '°F · mph'}>
 				<Segmented

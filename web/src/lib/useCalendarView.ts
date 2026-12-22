@@ -3,6 +3,7 @@ import { addDays, addMonths, dayKey, fromDayKey, monthGridDays, startOfWeek } fr
 import { useSetSetting, useSettings } from './queries';
 import { useTourScene } from './tour';
 import { COMPACT_CALENDAR, useMediaQuery } from './useMediaQuery';
+import { startView } from './startPage';
 
 export type View = 'month' | 'week';
 
@@ -37,7 +38,10 @@ export function useCalendarView(today: string) {
 	const setSetting = useSetSetting();
 	// The tour shows the month and the week in turn, without changing the one picked.
 	const tourView = useTourScene().calendarView;
-	const view: View = tourView ?? (settings.data?.view === 'month' ? 'month' : 'week');
+	// Opened fresh on the calendar as Week or Month (this device's pick, lib/startPage.ts): that, until the
+	// switch is flipped. Otherwise the family's pick.
+	const [opening, setOpening] = useState(startView);
+	const view: View = tourView ?? opening ?? (settings.data?.view === 'month' ? 'month' : 'week');
 	// Any day inside the month or week on screen.
 	const [kept] = useState(() => keptPlace(today));
 	const [cursor, setCursor] = useState(() => (kept ? fromDayKey(kept.cursor) : new Date()));
@@ -104,6 +108,7 @@ export function useCalendarView(today: string) {
 		changeView: (next: View) => {
 			// Keep the selected day in view when switching between month and week.
 			if (selected) setCursor(fromDayKey(selected));
+			setOpening(null);
 			setSetting.mutate({ key: 'view', value: next });
 		},
 		/**
