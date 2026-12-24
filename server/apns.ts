@@ -27,6 +27,8 @@ export interface ApplePusher {
 	 * these and skips an app the person swiped away. Throws as send() does.
 	 */
 	wake(device: AppleDevice, job: string): Promise<void>;
+	/** Only the app icon's number (badges.ts), quietly: no banner or sound. Throws as send() does. */
+	badge?(device: AppleDevice, count: number): Promise<void>;
 }
 
 /** Apple takes a token up to an hour old, and refuses new ones more often than every 20 minutes. */
@@ -124,7 +126,11 @@ export function applePusher({ key, keyId, teamId, topic }: AppleKey): ApplePushe
 					'apns-collapse-id': alert.tag.slice(0, 64),
 				},
 				JSON.stringify({
-					aps: { alert: { title: alert.title, body: alert.body }, sound: 'default' },
+					aps: {
+						alert: { title: alert.title, body: alert.body },
+						sound: 'default',
+						...(alert.badge !== undefined && { badge: alert.badge }),
+					},
 					url: alert.url,
 				}),
 			),
@@ -139,6 +145,18 @@ export function applePusher({ key, keyId, teamId, topic }: AppleKey): ApplePushe
 					'apns-collapse-id': job.slice(0, 64),
 				},
 				JSON.stringify({ aps: { 'content-available': 1 }, sprig: job }),
+			),
+		badge: (device, count) =>
+			post(
+				device,
+				{
+					// A number alone is an alert to Apple, sent at low priority (it may wait for a good moment).
+					'apns-push-type': 'alert',
+					'apns-priority': '5',
+					'apns-expiration': String(Math.floor(Date.now() / 1000) + 86_400),
+					'apns-collapse-id': 'badge',
+				},
+				JSON.stringify({ aps: { badge: count } }),
 			),
 	};
 }

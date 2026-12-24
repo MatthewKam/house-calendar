@@ -15,6 +15,7 @@ class AppViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(PhoneCalendarsPlugin())
         bridge?.registerPluginInstance(KeepAwakePlugin())
         bridge?.registerPluginInstance(HerePlugin())
+        bridge?.registerPluginInstance(BadgePlugin())
         bridge?.registerPluginInstance(WidgetDataPlugin())
         bridge?.registerPluginInstance(PurchasesPlugin())
         bridge?.registerPluginInstance(PhoneRemindersPlugin())

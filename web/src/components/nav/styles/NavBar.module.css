@@ -207,3 +207,34 @@
 		opacity: 0;
 	}
 }
+
+/* An icon with room for a count on its corner (lib/badges.ts). */
+.icon {
+	position: relative;
+	display: inline-flex;
+}
+/* Reminders waiting on that page: a small red count over the icon's top right corner, as iPhone apps have.
+   A ring in the bar's color keeps it apart from the icon. */
+.count {
+	position: absolute;
+	top: -0.35rem;
+	left: calc(100% - 0.65rem);
+	min-width: 1.15rem;
+	height: 1.15rem;
+	padding: 0 var(--space-1);
+	box-sizing: border-box;
+	border-radius: var(--radius-round);
+	background: var(--danger-solid);
+	color: var(--on-danger);
+	box-shadow: 0 0 0 2px var(--surface);
+	font-size: var(--text-xs);
+	font-weight: var(--weight-bold);
+	line-height: 1.15rem;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+}
+/* In More's list: at the end of the row. */
+.moreItem .count {
+	position: static;
+	margin-left: auto;
+}

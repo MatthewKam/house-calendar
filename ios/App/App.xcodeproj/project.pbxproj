@@ -22,6 +22,7 @@
 		9582B6A32FE993B00072D4E8 /* PhoneCalendars.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6A22FE993B00072D4E8 /* PhoneCalendars.swift */; };
 		9582B6A72FE993B00072D4E8 /* KeepAwake.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6A62FE993B00072D4E8 /* KeepAwake.swift */; };
 		9582B6B12FE993B00072D4E8 /* Here.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6B02FE993B00072D4E8 /* Here.swift */; };
+		9582B6B32FE993B00072D4E8 /* Badge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6B22FE993B00072D4E8 /* Badge.swift */; };
 		9582B7A72FE993B00072D4E8 /* Purchases.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B7A62FE993B00072D4E8 /* Purchases.swift */; };
 		9582B6F12FE993B00072D4E8 /* PhoneReminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6F02FE993B00072D4E8 /* PhoneReminders.swift */; };
 		9582B6B72FE993B00072D4E8 /* HotActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6B62FE993B00072D4E8 /* HotActions.swift */; };
@@ -80,6 +81,7 @@
 		9582B6A22FE993B00072D4E8 /* PhoneCalendars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneCalendars.swift; sourceTree = "<group>"; };
 		9582B6A62FE993B00072D4E8 /* KeepAwake.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepAwake.swift; sourceTree = "<group>"; };
 		9582B6B02FE993B00072D4E8 /* Here.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Here.swift; sourceTree = "<group>"; };
+		9582B6B22FE993B00072D4E8 /* Badge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Badge.swift; sourceTree = "<group>"; };
 		9582B7A62FE993B00072D4E8 /* Purchases.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Purchases.swift; sourceTree = "<group>"; };
 		9582B6F02FE993B00072D4E8 /* PhoneReminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneReminders.swift; sourceTree = "<group>"; };
 		9582B6B62FE993B00072D4E8 /* HotActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotActions.swift; sourceTree = "<group>"; };
@@ -144,6 +146,7 @@
 				9582B6A22FE993B00072D4E8 /* PhoneCalendars.swift */,
 				9582B6A62FE993B00072D4E8 /* KeepAwake.swift */,
 				9582B6B02FE993B00072D4E8 /* Here.swift */,
+				9582B6B22FE993B00072D4E8 /* Badge.swift */,
 				9582B7A62FE993B00072D4E8 /* Purchases.swift */,
 				9582B6F02FE993B00072D4E8 /* PhoneReminders.swift */,
 				9582B6B62FE993B00072D4E8 /* HotActions.swift */,
@@ -301,6 +304,7 @@
 				9582B6A32FE993B00072D4E8 /* PhoneCalendars.swift in Sources */,
 				9582B6A72FE993B00072D4E8 /* KeepAwake.swift in Sources */,
 				9582B6B12FE993B00072D4E8 /* Here.swift in Sources */,
+				9582B6B32FE993B00072D4E8 /* Badge.swift in Sources */,
 				9582B7A72FE993B00072D4E8 /* Purchases.swift in Sources */,
 				9582B6F12FE993B00072D4E8 /* PhoneReminders.swift in Sources */,
 				9582B6B72FE993B00072D4E8 /* HotActions.swift in Sources */,

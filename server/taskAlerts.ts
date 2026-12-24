@@ -31,12 +31,17 @@ export interface TaskAlert {
 	body: string;
 }
 
-/** The task alerts a grown-up's device (theirs, or no one's in particular) is due now. */
+/**
+ * The task alerts a grown-up's device (theirs, or no one's in particular) is due now. `waiting`: instead,
+ * every one that has gone off and isn't done yet, for the badge (badges.ts): a repeating task's today, a
+ * one-time one's from its due day on.
+ */
 export function taskAlertsDue(
 	db: DB,
 	d: { member_id: string | null; time_zone: string },
 	now: Date,
 	kids: Set<string>,
+	waiting = false,
 ) {
 	const t = now.getTime();
 	const today = dayIn(d.time_zone)(now.toISOString());
@@ -56,11 +61,20 @@ export function taskAlertsDue(
 		if (r.household ? false : r.member_id ? !kid && r.member_id !== d.member_id : !hasList(d.member_id)) continue;
 		const [hour, minute] = r.alert.split(':').map(Number);
 		// Yesterday's too: one late at night can be sent after midnight.
-		for (const day of [today, addDayKey(today, -1)]) {
+		const days = !waiting
+			? [today, addDayKey(today, -1)]
+			: // A kid's one-time task is off their list after its day.
+				r.once
+				? r.due_by && r.due_by <= today && !(kid && r.due_by < today)
+					? [r.due_by]
+					: []
+				: [today];
+		for (const day of days) {
 			if (r.once ? day !== r.due_by : !r.days.includes(String(new Date(`${day}T12:00:00Z`).getUTCDay()))) continue;
 			const at = atLocal(day, hour, d.time_zone, minute);
 			// Set after it would have gone off (a time earlier today): from its next day.
-			if (at > t || t - at >= (r.once ? LATE_ONCE : LATE) || at < Date.parse(r.alert_set)) continue;
+			if (at > t || at < Date.parse(r.alert_set)) continue;
+			if (!waiting && t - at >= (r.once ? LATE_ONCE : LATE)) continue;
 			const done = db
 				.prepare(
 					`SELECT 1 FROM task_done WHERE task_id = @id AND (@doer IS NULL OR member_id = @doer)
