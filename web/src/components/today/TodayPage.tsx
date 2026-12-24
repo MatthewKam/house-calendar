@@ -32,6 +32,7 @@ import NeedsYou from './NeedsYou';
 import ToPack from './ToPack';
 import SpecialDays from './SpecialDays';
 import { listDone } from '../calendar/EventChecklist';
+import { useSeeEvents } from '../../lib/badges';
 import { forecastBadge } from '../calendar/EventForecast';
 import { Loading, Skeleton } from '../ui/Skeleton';
 import ErrorBoundary from '../ui/ErrorBoundary';
@@ -155,6 +156,7 @@ export default function TodayPage({
 		const soon = leaveAt && leaveAt.getTime() - now.getTime() < 30 * 60_000;
 		return (
 			<li key={e.id}>
+				<Seen id={e.id} />
 				<button
 					type="button"
 					className={s.event}
@@ -482,4 +484,10 @@ export default function TodayPage({
 			</div>
 		</section>
 	);
+}
+
+/** An event on screen here (the day shown, not one behind Tomorrow) is seen: its alert's badge goes (lib/badges.ts). */
+function Seen({ id }: { id: string }) {
+	useSeeEvents([id]);
+	return null;
 }

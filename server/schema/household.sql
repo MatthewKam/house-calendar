@@ -1,4 +1,4 @@
--- A household's database (server/db.ts), at version 91. Written by server/schema.test.ts; don't edit by hand.
+-- A household's database (server/db.ts), at version 92. Written by server/schema.test.ts; don't edit by hand.
 
 CREATE TABLE auth (
     id        INTEGER PRIMARY KEY CHECK (id = 1),
@@ -187,6 +187,13 @@ CREATE TABLE event_repeats (
     made_to    TEXT NOT NULL,
     -- All of it deleted: kept a day, for Undo.
     deleted_at TEXT
+  );
+
+CREATE TABLE event_seen (
+    member_id  TEXT NOT NULL,
+    event_id   TEXT NOT NULL,
+    seen_at    TEXT NOT NULL,
+    PRIMARY KEY (member_id, event_id)
   );
 
 CREATE TABLE event_special (
@@ -479,7 +486,7 @@ CREATE TABLE push_devices (
     member_id     TEXT REFERENCES members(id) ON DELETE CASCADE,
     time_zone     TEXT NOT NULL,
     created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-  );
+  , badge INTEGER);
 
 CREATE TABLE push_sent (
     device_id  TEXT NOT NULL REFERENCES push_devices(id) ON DELETE CASCADE,

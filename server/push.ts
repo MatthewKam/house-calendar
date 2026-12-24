@@ -7,6 +7,7 @@ import type { DB } from './db.ts';
 import { kidIds } from './privacy.ts';
 import { alertsDue } from './eventAlerts.ts';
 import { taskAlertsDue } from './taskAlerts.ts';
+import { badgesFor } from './badges.ts';
 import { packEvents } from './packLists.ts';
 import { leftToPack, seesEvent, specialRemindersAround } from './specialReminders.ts';
 import { dateOfKey } from '../shared/dayPlans.ts';
@@ -39,6 +40,8 @@ export interface Alert {
 	body: string;
 	url: string;
 	tag: string;
+	/** The iPhone app icon's number (badges.ts), filled in for each device as it's sent. */
+	badge?: number;
 }
 
 export interface Pusher {
@@ -81,6 +84,8 @@ interface DeviceRow {
 	member_id: string | null;
 	time_zone: string;
 	created_at: string;
+	/** The app icon's number last sent (iPhones). */
+	badge?: number | null;
 }
 
 const realZone = (tz: string) => {
@@ -343,7 +348,7 @@ export async function sendOnce(
 	for (const d of devices) {
 		if (db.prepare('SELECT 1 FROM push_sent WHERE device_id = ? AND key = ?').get(d.id, key)) continue;
 		try {
-			await deliver(pusher, d, alert);
+			await deliver(db, pusher, d, alert);
 			db.prepare('INSERT OR IGNORE INTO push_sent (device_id, key) VALUES (?, ?)').run(d.id, key);
 		} catch (err) {
 			const status = (err as { statusCode?: number }).statusCode;
@@ -414,12 +419,37 @@ function timerAlerts(app: FastifyInstance, db: DB, pusher?: Pusher) {
 	);
 }
 
-/** Sends to one device, the browser's way or Apple's. */
-function deliver(pusher: Pusher, d: DeviceRow, alert: Alert) {
+/** Sends to one device, the browser's way or Apple's (with the app icon's number). */
+async function deliver(db: DB, pusher: Pusher, d: DeviceRow, alert: Alert) {
 	const to = JSON.parse(d.subscription) as Subscription | AppleDevice;
 	if (!('token' in to)) return pusher.send(to, alert);
 	if (!pusher.apple) throw new Error('Alerts to the app are off on this server');
-	return pusher.apple.send(to, alert);
+	const badge = badgesFor(db, d.member_id, d.time_zone).total;
+	await pusher.apple.send(to, { ...alert, badge });
+	db.prepare('UPDATE push_devices SET badge = ? WHERE id = ?').run(badge, d.id);
+}
+
+/**
+ * The app icon's number to each iPhone whose count has changed since it was last sent (ticked, done, seen,
+ * come due without an alert, or over), quietly. `memberId`: only theirs. Run every minute, and after a change.
+ */
+export async function sendBadges(db: DB, pusher: Pusher, memberId?: string | null, log?: FastifyInstance['log']) {
+	const apple = pusher.apple;
+	if (!apple?.badge) return;
+	for (const d of grownUpDevices(db)) {
+		if (memberId !== undefined && d.member_id !== memberId) continue;
+		if (!d.endpoint.startsWith('apple:')) continue;
+		const badge = badgesFor(db, d.member_id, d.time_zone).total;
+		if (badge === d.badge) continue;
+		try {
+			await apple.badge(JSON.parse(d.subscription) as AppleDevice, badge);
+			db.prepare('UPDATE push_devices SET badge = ? WHERE id = ?').run(badge, d.id);
+		} catch (err) {
+			const status = (err as { statusCode?: number }).statusCode;
+			if (status === 404 || status === 410) db.prepare('DELETE FROM push_devices WHERE id = ?').run(d.id);
+			else log?.warn({ err, status }, 'A badge could not be sent');
+		}
+	}
 }
 
 export function registerPush(app: FastifyInstance, db: DB, pusher?: Pusher) {
@@ -429,6 +459,7 @@ export function registerPush(app: FastifyInstance, db: DB, pusher?: Pusher) {
 			if (running) return;
 			running = true;
 			sendDue(db, pusher, new Date(), app.log)
+				.then(() => sendBadges(db, pusher, undefined, app.log))
 				.catch((err) => app.log.error(err))
 				.finally(() => {
 					running = false;
@@ -479,7 +510,7 @@ export function registerPush(app: FastifyInstance, db: DB, pusher?: Pusher) {
 			if (!pusher || !d || (viewer && d.member_id !== viewer.memberId))
 				return reply.code(404).send({ error: "Alerts aren't on for this device" });
 			try {
-				await deliver(pusher, d, {
+				await deliver(db, pusher, d, {
 					title: '🌱 Alerts are on',
 					body: "This is how Sprig's reminders and time to leave will show here.",
 					url: '/#settings',

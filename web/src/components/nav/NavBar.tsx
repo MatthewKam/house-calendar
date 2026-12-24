@@ -1,5 +1,6 @@
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { feel } from '../../lib/haptics';
+import type { Badges } from '../../../../shared/badges.ts';
 import s from './styles/NavBar.module.css';
 
 /** A tick under the finger for any of the bar's buttons (and More's). */
@@ -23,6 +24,25 @@ interface Props {
 	center?: ReactNode;
 	/** Say it and Snap it (grown-ups, with Claude on the server); phones have them in the +. */
 	capture?: { onSay: () => void; onSnap: (photo: File) => void };
+	/** Reminders waiting for a grown-up (lib/badges.ts), each on the page it's dealt with. */
+	badges?: Badges;
+}
+
+/** How many are waiting on a page. */
+const waitingOn = (b: Badges | undefined, p: Page) =>
+	!b ? 0 : p === 'today' ? b.events.length : p === 'tasks' ? b.tasks : p === 'lists' ? b.lists : 0;
+
+/** A page's name read out, with how many wait there. */
+const named = (label: string, n: number) => (n ? `${label}, ${n} waiting` : label);
+
+/** The red count on an icon's corner, like the iPhone's (nothing at none). */
+function Count({ n }: { n: number }) {
+	if (!n) return null;
+	return (
+		<span className={s.count} aria-hidden="true">
+			{n > 99 ? '99+' : n}
+		</span>
+	);
 }
 
 // Simple line icons, drawn in the current text color.
@@ -107,18 +127,21 @@ const SettingsIcon = () => (
  * Bar down the left edge: the Today, Calendar, Tasks, Lists, Rewards and Photos pages, Say it and Snap
  * (grown-ups), and the parent lock and Settings at the bottom (kid mode starts from Settings, Screen).
  */
-export default function NavBar({ page, onPage, onSettings, lock, phone, center, capture }: Props) {
+export default function NavBar({ page, onPage, onSettings, lock, phone, center, capture, badges }: Props) {
 	const snap = useRef<HTMLInputElement>(null);
-	if (phone) return <BottomBar {...{ page, onPage, onSettings, lock, center }} />;
+	if (phone) return <BottomBar {...{ page, onPage, onSettings, lock, center, badges }} />;
 	const item = (p: Page, label: string, icon: ReactNode) => (
 		<button
 			className={`${s.item} ${page === p ? s.on : ''}`}
 			aria-current={page === p ? 'page' : undefined}
 			onClick={() => onPage(p)}
-			aria-label={label}
+			aria-label={named(label, waitingOn(badges, p))}
 			data-tour={`nav-${p}`}
 		>
-			{icon}
+			<span className={s.icon}>
+				{icon}
+				<Count n={waitingOn(badges, p)} />
+			</span>
 			<span className={s.label}>{label}</span>
 		</button>
 	);
@@ -193,22 +216,30 @@ const MORE: [Page, string, () => ReactNode][] = [
  * Phones: Today, Calendar ("Cal"), the quick-add button, Tasks and More along the bottom, in thumb's reach.
  * More holds the other pages, who's signed in, the parent lock and Settings.
  */
-function BottomBar({ page, onPage, onSettings, lock, center }: Omit<Props, 'phone'>) {
+function BottomBar({ page, onPage, onSettings, lock, center, badges }: Omit<Props, 'phone'>) {
 	const [more, setMore] = useState(false);
 	const inMore = MORE.some(([p]) => p === page);
+	// What waits behind More (Lists'), on More itself.
+	const inMoreWaiting = MORE.reduce((n, [p]) => n + waitingOn(badges, p), 0);
 	// `short`: a shorter name to show (the full one still read out).
-	const tab = (p: Page, label: string, icon: ReactNode, short?: string) => (
-		<button
-			className={`${s.tab} ${page === p ? s.tabOn : ''}`}
-			aria-current={page === p ? 'page' : undefined}
-			aria-label={short ? label : undefined}
-			onClick={() => onPage(p)}
-			data-tour={`nav-${p}`}
-		>
-			{icon}
-			<span>{short ?? label}</span>
-		</button>
-	);
+	const tab = (p: Page, label: string, icon: ReactNode, short?: string) => {
+		const n = waitingOn(badges, p);
+		return (
+			<button
+				className={`${s.tab} ${page === p ? s.tabOn : ''}`}
+				aria-current={page === p ? 'page' : undefined}
+				aria-label={short || n ? named(label, n) : undefined}
+				onClick={() => onPage(p)}
+				data-tour={`nav-${p}`}
+			>
+				<span className={s.icon}>
+					{icon}
+					<Count n={n} />
+				</span>
+				<span>{short ?? label}</span>
+			</button>
+		);
+	};
 	// Picking from More closes it.
 	const then = (act: () => void) => () => {
 		setMore(false);
@@ -224,10 +255,14 @@ function BottomBar({ page, onPage, onSettings, lock, center }: Omit<Props, 'phon
 				<button
 					className={`${s.tab} ${inMore || more || page === 'settings' ? s.tabOn : ''}`}
 					aria-expanded={more}
+					aria-label={inMoreWaiting ? named('More', inMoreWaiting) : undefined}
 					onClick={() => setMore(!more)}
 					data-tour="nav-more"
 				>
-					<MoreIcon />
+					<span className={s.icon}>
+						<MoreIcon />
+						<Count n={inMoreWaiting} />
+					</span>
 					<span>More</span>
 				</button>
 			</nav>
@@ -239,6 +274,7 @@ function BottomBar({ page, onPage, onSettings, lock, center }: Omit<Props, 'phon
 							<button key={p} className={`${s.moreItem} ${page === p ? s.moreOn : ''}`} onClick={then(() => onPage(p))}>
 								<Icon />
 								{label}
+								<Count n={waitingOn(badges, p)} />
 							</button>
 						))}
 						<hr className={s.moreRule} />

@@ -293,6 +293,11 @@ const HerePlugin = registerPlugin<{ find(): Promise<{ lat: number; lon: number }
 export const appFindsHere = () => isApp && Capacitor.isPluginAvailable('Here');
 export const phoneHere = () => HerePlugin.find();
 
+// The number on the app's icon (Badge.swift): the grown-up's reminders waiting for them (lib/badges.ts).
+const BadgePlugin = registerPlugin<{ set(o: { count: number }): Promise<void> }>('Badge');
+export const setAppBadge = (count: number) =>
+	isApp && Capacitor.isPluginAvailable('Badge') ? BadgePlugin.set({ count }) : Promise.resolve();
+
 // Keeping the screen on in the app (ios/App/App/KeepAwake.swift), which knows the battery and Low Power
 // Mode (useWakeLock.ts). An app built before this, and the website, keep the browser's way.
 export type AppWakeStatus = 'on' | 'off' | 'low-battery' | 'low-power';

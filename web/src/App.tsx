@@ -83,6 +83,7 @@ const RecipesPage = lazyPage(() => import('./components/recipes/RecipesPage'));
 const ScreenSaver = lazyPage(() => import('./components/photos/ScreenSaver'));
 const Settings = lazyPage(() => import('./components/settings/Settings'));
 import { isKid } from './lib/people';
+import { useBadges, useSeeEvents } from './lib/badges';
 import { useTheme } from './lib/useTheme';
 import { useAccent } from './lib/accent';
 import { useTexture } from './lib/texture';
@@ -238,6 +239,10 @@ export default function App() {
 		setOpen(null);
 		setTour({ from: page, contents: true });
 	}, [page]);
+	// Reminders waiting for a grown-up (lib/badges.ts): on the tabs and the app icon. Kids and the wall have none.
+	const badges = useBadges(signedIn?.kind === 'user' && signedIn.role === 'guardian' && !kidView);
+	// An event opened is seen: its alert's badge goes.
+	useSeeEvents(dialog?.event ? [dialog.event.id] : []);
 	const firstVisit =
 		signedIn?.kind === 'user' && signedIn.role === 'guardian' && signedIn.tourSeen === false && !kidView;
 	const tourOffered = useRef(false);
@@ -551,6 +556,7 @@ export default function App() {
 					}
 					page={page}
 					onPage={go}
+					badges={badges}
 					// Settings is for parents: unlock first if locked.
 					onSettings={() =>
 						parentLock.parent ? go('settings') : setOpen({ kind: 'unlock', then: () => go('settings') })

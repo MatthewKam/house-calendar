@@ -83,6 +83,7 @@ import type {
 	RecipeFields,
 } from './types';
 import type { EventAlert, EventAlertInput } from '../../../shared/eventAlerts.ts';
+import type { Badges } from '../../../shared/badges.ts';
 import type { SpecialReminder, SpecialReminderNew } from '../../../shared/specialReminders.ts';
 import type { PackedAway, ToPackEvent } from '../../../shared/events.ts';
 import type { PackList, PackListInput, PackListPatch } from '../../../shared/packLists.ts';
@@ -743,6 +744,9 @@ export const api = {
 	pushTest: (endpoint: string) => call<void>('POST', '/api/push/test', { endpoint }),
 	pushTimers: (body: TimerAlerts) => call<void>('PUT', '/api/push/timers', body),
 
+	/** Your reminders waiting for you, for the tabs and the app icon (server/badges.ts). */
+	badges: (timeZone: string) => call<Badges>('GET', `/api/badges?timeZone=${encodeURIComponent(timeZone)}`),
+	badgesSeen: (eventIds: string[]) => call<void>('POST', '/api/badges/seen', { eventIds }),
 	/** Your alerts on events (server/eventAlerts.ts). */
 	eventAlerts: () => call<EventAlert[]>('GET', '/api/event-alerts'),
 	setEventAlert: (id: string, change: EventAlertInput) => call<void>('PUT', `/api/events/${id}/alert`, change),

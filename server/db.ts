@@ -1345,6 +1345,17 @@ const migrations: Migration[] = [
     at    INTEGER NOT NULL
   );
   `,
+	// Badges (badges.ts): when each grown-up last saw an event (on Today, or opened), so its alerts that came
+	// before stop counting; and the number each iPhone's app icon was last sent, so a change is sent once.
+	`
+  CREATE TABLE event_seen (
+    member_id  TEXT NOT NULL,
+    event_id   TEXT NOT NULL,
+    seen_at    TEXT NOT NULL,
+    PRIMARY KEY (member_id, event_id)
+  );
+  ALTER TABLE push_devices ADD COLUMN badge INTEGER;
+  `,
 ];
 
 /** `upTo` stops after that many migrations; tests use it to build an older database. */
