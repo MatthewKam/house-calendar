@@ -135,6 +135,12 @@ body,
 	height: 100%;
 	overflow: hidden;
 }
+/* Text stays the size these styles give it. Without this, an iPhone turned on its side enlarges long
+   text (a recipe's steps) on its own, and keeps it big when turned back upright. */
+html {
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
 /* The surface here too (iOS colors the strip behind the clock from it); the page area is the background (App.module.css). */
 /* A touch screen's long press shouldn't select text or open the system menu (Copy, Look Up, Save
    Image) instead of pressing the button; Safari needs its own -webkit- names for both. Typing fields

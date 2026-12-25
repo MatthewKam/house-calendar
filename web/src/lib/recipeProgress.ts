@@ -13,6 +13,9 @@ export interface RecipeProgress {
 	scale: number;
 	/** Cooking since (ms), or null while planning. */
 	cookingSince: number | null;
+	/** Cooking paused since (ms), and the timers paused with it (lib/cook.ts). */
+	cookPausedAt?: number | null;
+	held?: number[];
 	timers: CookTimer[];
 	/** Last changed (ms). */
 	at: number;

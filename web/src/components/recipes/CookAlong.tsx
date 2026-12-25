@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { CookProgress, CookTimer } from '../../../../shared/cook.ts';
+import type { CookProgress } from '../../../../shared/cook.ts';
 import { cookBase, cookId, keepName, keptName, untilWords } from '../../lib/cook';
 import { SERVER } from '../../lib/native';
 import { ingredientLine, mealPicture, minutesText, stepGroups } from '../../lib/recipes';
@@ -228,9 +228,13 @@ export default function CookAlong({ household, secret }: { household: string; se
 						</p>
 					) : (
 						<CookingBar
-							startedAt={progress.startedAt ?? Date.now()}
-							timers={progress.timers}
-							onTimers={(timers: CookTimer[]) => set({ timers })}
+							clock={{
+								startedAt: progress.startedAt ?? Date.now(),
+								pausedAt: progress.pausedAt ?? null,
+								held: progress.held ?? [],
+								timers: progress.timers,
+							}}
+							onClock={(c) => set(c)}
 							onDone={() => set({ doneAt: Date.now() })}
 							doneLabel="I'm done"
 						/>

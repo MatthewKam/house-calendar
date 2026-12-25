@@ -206,38 +206,69 @@
 	color: var(--good);
 	font-weight: var(--weight-semibold);
 }
-/* Cooking: the time since starting, timers, and Done cooking. */
+/* Cooking: fixed along the bottom of the screen while cooking (the recipe is full screen then), so the
+   clock, Pause, timers and Done cooking are in reach however far down the steps you are. Timers stack
+   above its row; the timer picker opens above it too. Its height is kept as --cook-dock (CookingBar), and
+   the recipe leaves that much room under its last step. Over the recipe's title row (2) as it scrolls. */
 .cooking {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 3;
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-3);
-	padding: var(--space-4);
-	border-radius: var(--radius-sm);
-	background: var(--good-bg);
-	border: 1px solid var(--good-line);
+	gap: var(--space-2);
+	max-height: 70dvh;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	box-sizing: border-box;
+	padding: var(--space-3) calc(var(--space-4) + var(--inset-right))
+		calc(var(--space-3) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + var(--inset-left));
+	background: var(--surface);
+	border-top: 1px solid var(--line);
+	box-shadow: var(--shadow-bar);
+}
+/* On a big screen, its parts down the middle rather than stretched edge to edge. */
+.cooking > * {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 48rem;
+	margin-inline: auto;
+}
+/* Room for it under the recipe's last step (three classes: over the full-screen sheet's own padding). */
+.view.view:has(.cooking) {
+	padding-bottom: calc(var(--space-6) + var(--cook-dock, 0px));
+}
+.alongPage:has(.cooking) {
+	padding-bottom: var(--cook-dock, 0px);
 }
 /* Each in a place of its own, so the clock's width changing (this font's figures aren't all one width)
    never moves the buttons: wrapping as it ticked made the row jump back and forth every few seconds. */
 .cookingRow {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto auto;
+	grid-template-columns: minmax(0, 1fr) auto auto auto;
 	align-items: center;
-	gap: var(--space-3);
+	gap: var(--space-2);
 }
-/* Phones: the clock and Set a timer, then Done cooking on a line of its own. */
-@media (max-width: 700px) {
+/* Phones upright: the clock, Pause and ＋ Timer, then Done cooking across the whole width. */
+@media (max-width: 700px) and (orientation: portrait) {
 	.cookingRow {
-		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-columns: minmax(0, 1fr) auto auto;
 	}
 	.cookingRow .doneCooking {
 		grid-column: 1 / -1;
-		justify-self: start;
 	}
 }
 .elapsed {
-	font-size: var(--text-2xl);
+	font-size: var(--text-xl);
 	font-weight: var(--weight-heavy);
 	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+/* Paused: the clock greyed, so it's plain it isn't counting. */
+.elapsedPaused {
+	color: var(--muted);
 }
 
 .timerPick {
@@ -245,6 +276,9 @@
 	flex-wrap: wrap;
 	gap: var(--space-2);
 	align-items: center;
+	padding: var(--space-3);
+	border-radius: var(--radius-sm);
+	background: var(--bg);
 }
 .timerInput {
 	width: 4.5rem;
@@ -259,6 +293,35 @@
 .timerName {
 	flex: 1 1 100%;
 }
+/* Two or more timers: a slim line to fold them away, which folded shows them all on it, soonest first. */
+button.timersFold {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	min-height: 2.25rem;
+	padding: 0 var(--space-1);
+	background: none;
+	color: var(--muted);
+	font: inherit;
+	font-size: var(--text-sm);
+	font-weight: var(--weight-semibold);
+	font-variant-numeric: tabular-nums;
+	text-align: left;
+}
+.timersSum {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.timersFold[aria-expanded='false'] .timersSum {
+	color: var(--text);
+}
+.timersFoldWord {
+	flex: none;
+	color: var(--accent);
+}
 .timers {
 	list-style: none;
 	margin: 0;
@@ -267,14 +330,14 @@
 	flex-direction: column;
 	gap: var(--space-2);
 }
-/* A timer: what it's for, the time left (big) and its ×; then pause, a minute more and restart. */
+/* A timer, one line: what it's for (tap it for a minute more, Restart and Stop), the time left and pause. */
 .timer {
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-2);
-	padding: var(--space-2) var(--space-2) var(--space-3) var(--space-4);
+	padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
 	border-radius: var(--radius-sm);
-	background: var(--surface);
+	background: var(--bg);
 	font-variant-numeric: tabular-nums;
 }
 .timerTop {
@@ -283,13 +346,19 @@
 	align-items: center;
 	gap: var(--space-3);
 }
-.timerWhat {
+button.timerWhat {
+	min-height: var(--tap);
+	padding: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 .timerLeft {
-	font-size: var(--text-xl);
+	font-size: var(--text-lg);
 	font-weight: var(--weight-heavy);
 }
 .timerPaused {
@@ -301,6 +370,50 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--space-2);
+	padding-bottom: var(--space-2);
+}
+/* Phones on their side: one strip, the timers side by side on the left and the clock and buttons on the
+   right, so it leaves most of the short screen to the recipe. The timer picker goes across above them. */
+@media (orientation: landscape) and (max-height: 500px) {
+	.cooking {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas: 'pick pick' 'fold fold' 'timers row';
+		align-items: center;
+		gap: 0 var(--space-3);
+	}
+	/* Folded: its line on the left of the clock and buttons. No timers: the clock and buttons across. */
+	.cooking:not(:has(.timers)) {
+		grid-template-areas: 'pick pick' 'fold row';
+	}
+	.cooking:not(:has(.timers, .timersFold)) {
+		grid-template-areas: 'pick pick' 'row row';
+	}
+	.cooking > * {
+		max-width: none;
+	}
+	.timers {
+		grid-area: timers;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+	.timer {
+		flex: 1 1 13rem;
+	}
+	button.timersFold {
+		grid-area: fold;
+	}
+	.timerPick {
+		grid-area: pick;
+		margin-bottom: var(--space-2);
+	}
+	.cookingRow {
+		grid-area: row;
+		grid-template-columns: repeat(4, auto);
+	}
+	.cooking:not(:has(.timers, .timersFold)) .cookingRow {
+		grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+	}
 }
 /* Done: it stands out until it's put away. */
 .timerRang {
@@ -354,14 +467,6 @@
 	flex-wrap: wrap;
 	justify-content: center;
 	gap: var(--space-3);
-}
-.timerClose {
-	width: 2.75rem;
-	min-height: 2.75rem;
-	padding: 0;
-	background: none;
-	color: var(--muted);
-	font-size: var(--text-xl);
 }
 .cover {
 	width: 100%;

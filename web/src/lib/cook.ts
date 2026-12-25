@@ -63,7 +63,7 @@ export function progressWords(p: CookPerson, steps: number, ingredients: number,
 	const { progress } = p;
 	if (progress.doneAt) return 'Done cooking ✓';
 	if (!progress.startedAt) return 'Not started yet';
-	const parts: string[] = [];
+	const parts: string[] = progress.pausedAt ? ['Paused'] : [];
 	const next = Array.from({ length: steps }, (_, n) => n).find((n) => !progress.steps.includes(n));
 	if (steps) parts.push(next === undefined ? 'All steps done' : `Step ${next + 1} of ${steps}`);
 	const toPrep = ingredients - progress.prepped.filter((n) => n < ingredients).length;
@@ -124,3 +124,41 @@ export function addMinute(t: CookTimer, now: number): CookTimer {
 
 /** What each ring is known by: a timer that's moved (restarted, a minute more) rings again. */
 export const ringKey = (t: CookTimer) => `${t.id}:${t.endsAt}`;
+
+/** A cook's clock and timers: when it started (moved on by each pause), paused since when, and the timers paused with it. */
+export interface CookClock {
+	startedAt: number;
+	pausedAt: number | null;
+	held: number[];
+	timers: CookTimer[];
+}
+
+/** How long it's been cooking: paused, up to the pause; pauses before are left out (startedAt moved on). */
+export const cookedFor = (c: Pick<CookClock, 'startedAt' | 'pausedAt'>, now: number) =>
+	(c.pausedAt ?? now) - c.startedAt;
+
+/** The timers counting down now (not paused, not done). */
+export const runningTimers = (timers: CookTimer[], now: number) =>
+	timers.filter((t) => t.pausedLeft == null && !timerDone(t, now));
+
+/** Paused, and with `timersToo`, every running timer with it (to go on again with it). */
+export function pauseCook(c: CookClock, now: number, timersToo: boolean): CookClock {
+	const held = timersToo ? runningTimers(c.timers, now).map((t) => t.id) : [];
+	return {
+		...c,
+		pausedAt: now,
+		held,
+		timers: c.timers.map((t) => (held.includes(t.id) ? pauseTimer(t, now) : t)),
+	};
+}
+
+/** Going again: the pause left out of the cooking time, and the timers paused with it going on (not ones paused on their own). */
+export function resumeCook(c: CookClock, now: number): CookClock {
+	if (c.pausedAt === null) return c;
+	return {
+		startedAt: c.startedAt + (now - c.pausedAt),
+		pausedAt: null,
+		held: [],
+		timers: c.timers.map((t) => (c.held.includes(t.id) && t.pausedLeft != null ? resumeTimer(t, now) : t)),
+	};
+}
