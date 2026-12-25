@@ -17,13 +17,18 @@ export const CookTimer = z.strictObject({
 	pausedLeft: z.number().min(0).nullable().optional(),
 });
 
-/** One person's progress: when they started, what's prepped and which steps are done (by place), their timers, and whether they're done. */
+/** One person's progress: when they started, what's prepped and which steps are done (by place), their timers, whether they're done, and whether they've paused. */
 export const CookProgress = z.strictObject({
 	startedAt: z.number().nullable(),
 	prepped: z.array(z.int().min(0).max(199)).max(200),
 	steps: z.array(z.int().min(0).max(199)).max(200),
 	timers: z.array(CookTimer).max(20),
 	doneAt: z.number().nullable(),
+	/** Paused (Pause on the cooking bar): when. Going again moves startedAt on by the pause, so the
+	    cooking time leaves it out. */
+	pausedAt: z.number().nullable().optional(),
+	/** The timers paused along with it (by id), to go on with it again. */
+	held: z.array(z.number()).max(20).optional(),
 });
 
 /** Starting cooking together (POST /api/recipes/:id/cook): fresh, a new code even while one's going. */

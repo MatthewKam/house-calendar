@@ -104,6 +104,8 @@ export default function RecipeView({
 		setStepsDone([]);
 		setTimers([]);
 		setCookingSince(null);
+		setCookPausedAt(null);
+		setHeld([]);
 	};
 	// The family's tags: picking them, from the ones used across the book.
 	const [tagging, setTagging] = useState(false);
@@ -160,6 +162,9 @@ export default function RecipeView({
 	const [prepped, setPrepped] = useState<number[]>(left?.prepped ?? []);
 	const [stepsDone, setStepsDone] = useState<number[]>(left?.steps ?? []);
 	const [cookingSince, setCookingSince] = useState<number | null>(left?.cookingSince ?? null);
+	// Cooking paused (since when), and the timers paused with it (lib/cook.ts).
+	const [cookPausedAt, setCookPausedAt] = useState<number | null>(left?.cookPausedAt ?? null);
+	const [held, setHeld] = useState<number[]>(left?.held ?? []);
 	const [tab, setTab] = useState<'ingredients' | 'steps'>('ingredients');
 	const [editing, setEditing] = useState(false);
 	const [deleting, setDeleting] = useState(false);
@@ -209,13 +214,13 @@ export default function RecipeView({
 	useTimerAlerts(r.id, r.title, timers);
 	// Each change kept, so it opens where it was (and shows under Currently viewing). Only a change:
 	// opening it doesn't start its day again.
-	const kept = useRef(JSON.stringify([have, prepped, stepsDone, scale, cookingSince, timers]));
+	const kept = useRef(JSON.stringify([have, prepped, stepsDone, scale, cookingSince, cookPausedAt, held, timers]));
 	useEffect(() => {
-		const now = JSON.stringify([have, prepped, stepsDone, scale, cookingSince, timers]);
+		const now = JSON.stringify([have, prepped, stepsDone, scale, cookingSince, cookPausedAt, held, timers]);
 		if (now === kept.current) return;
 		kept.current = now;
-		saveProgress(r.id, { have, prepped, steps: stepsDone, scale, cookingSince, timers });
-	}, [r.id, have, prepped, stepsDone, scale, cookingSince, timers]);
+		saveProgress(r.id, { have, prepped, steps: stepsDone, scale, cookingSince, cookPausedAt, held, timers });
+	}, [r.id, have, prepped, stepsDone, scale, cookingSince, cookPausedAt, held, timers]);
 	const room = useCookRoom(r.id).data?.room ?? null;
 	const cookActions = useCookActions(r.id);
 	const household = auth?.signedIn ? auth.household?.id : undefined;
@@ -224,7 +229,15 @@ export default function RecipeView({
 	const mine = cookId();
 	const myName = (auth?.signedIn && auth.me?.name) || 'Someone';
 	const [joined, setJoined] = useState(false);
-	const progress: CookProgress = { startedAt: cookingSince, prepped, steps: stepsDone, timers, doneAt: null };
+	const progress: CookProgress = {
+		startedAt: cookingSince,
+		prepped,
+		steps: stepsDone,
+		timers,
+		doneAt: null,
+		pausedAt: cookPausedAt,
+		held,
+	};
 	const together = useCookTogether(
 		joined ? base : null,
 		joined && cookingSince !== null ? { cookId: mine, name: myName, progress } : null,
@@ -241,6 +254,8 @@ export default function RecipeView({
 		const was = room.people.find((p) => p.cookId === mine)?.progress;
 		if (!was?.startedAt || was.doneAt) return;
 		setCookingSince(was.startedAt);
+		setCookPausedAt(was.pausedAt ?? null);
+		setHeld(was.held ?? []);
 		setPrepped(was.prepped);
 		setStepsDone(was.steps);
 		setTimers(was.timers);
@@ -316,6 +331,8 @@ export default function RecipeView({
 		setStepsDone([]);
 		setTimers([]);
 		setCookingSince(Date.now());
+		setCookPausedAt(null);
+		setHeld([]);
 	};
 	const [ending, setEnding] = useState(false);
 
@@ -712,10 +729,14 @@ export default function RecipeView({
 						{cooking ? (
 							<>
 								<CookingBar
-									startedAt={cookingSince}
-									timers={timers}
-									onTimers={setTimers}
-									onDone={() => setFinished(Math.max(1, Math.round((Date.now() - cookingSince) / 60_000)))}
+									clock={{ startedAt: cookingSince, pausedAt: cookPausedAt, held, timers }}
+									onClock={(c) => {
+										setCookingSince(c.startedAt);
+										setCookPausedAt(c.pausedAt);
+										setHeld(c.held);
+										setTimers(c.timers);
+									}}
+									onDone={(ms) => setFinished(Math.max(1, Math.round(ms / 60_000)))}
 								/>
 								{/* Cooking together: its code (copied, or in the link sent), its access time, ending it, and the others. */}
 								{canCookTogether &&

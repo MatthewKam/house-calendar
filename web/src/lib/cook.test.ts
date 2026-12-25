@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { addMinute, lengthWords, pauseTimer, restartTimer, resumeTimer, ringKey, timerDone, timerLeft } from './cook';
+import {
+	addMinute,
+	cookedFor,
+	lengthWords,
+	pauseCook,
+	pauseTimer,
+	restartTimer,
+	resumeCook,
+	resumeTimer,
+	ringKey,
+	timerDone,
+	timerLeft,
+} from './cook';
 
 const t0 = { id: 1, minutes: 5, endsAt: 300_000, name: null };
 
@@ -36,5 +48,35 @@ describe('cook timers', () => {
 
 	it('rings again once moved', () => {
 		expect(ringKey(addMinute(t0, 400_000))).not.toBe(ringKey(t0));
+	});
+});
+
+describe('pausing the cook', () => {
+	// Started at 0; Soup ends at 5 min, Rice paused on its own with 1 min left, Pasta already done.
+	const soup = { id: 1, minutes: 5, endsAt: 300_000, name: 'Soup' };
+	const rice = { id: 2, minutes: 3, endsAt: 0, name: 'Rice', pausedLeft: 60_000 };
+	const pasta = { id: 3, minutes: 1, endsAt: 60_000, name: 'Pasta' };
+	const cook = { startedAt: 0, pausedAt: null, held: [], timers: [soup, rice, pasta] };
+
+	it('stops the clock, and leaves the pause out once it goes on', () => {
+		const paused = pauseCook(cook, 120_000, false);
+		expect(cookedFor(paused, 600_000)).toBe(120_000);
+		const going = resumeCook(paused, 180_000);
+		expect(going).toMatchObject({ pausedAt: null, held: [] });
+		expect(cookedFor(going, 240_000)).toBe(180_000);
+	});
+
+	it('keeps the timers going unless asked', () => {
+		expect(pauseCook(cook, 120_000, false).timers).toEqual(cook.timers);
+	});
+
+	it('pauses the running timers with it, and starts only those again', () => {
+		const paused = pauseCook(cook, 120_000, true);
+		expect(paused.held).toEqual([1]);
+		expect(timerLeft(paused.timers[0], 500_000)).toBe(180_000);
+		const going = resumeCook(paused, 200_000);
+		expect(going.timers[0]).toMatchObject({ endsAt: 380_000, pausedLeft: null });
+		// Paused on its own: stays paused.
+		expect(going.timers[1]).toEqual(rice);
 	});
 });

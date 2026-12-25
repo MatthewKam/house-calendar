@@ -4,6 +4,11 @@ import type { CookTimer } from '../../../../shared/cook.ts';
 import {
 	addMinute,
 	clock,
+	cookedFor,
+	pauseCook,
+	resumeCook,
+	runningTimers,
+	type CookClock,
 	lengthWords,
 	pauseTimer,
 	restartTimer,
@@ -49,25 +54,28 @@ function chime() {
 }
 
 /**
- * Cooking: how long it's been since Start cooking, counting up, and timers set along the way ("cook 5
- * min"): quick picks or any minutes and seconds, several at once, each ringing when it's done, each
- * with what it's for if that's said ("Soup"), ringing over and over with a big card until it's
- * stopped. A timer can be paused and gone on with, given a minute more, or started again. The timers are the cook's (kept by whoever shows this), so cooking together
- * can show them to the others.
+ * Cooking: fixed along the bottom of the screen while cooking, so it's in reach however far down the
+ * steps you are. How long it's been cooking, counting up, which Pause stops (asking whether the timers
+ * stop too) and Resume goes on with; timers set along the way ("cook 5 min"): quick picks or any minutes
+ * and seconds, several at once, each ringing when it's done, each with what it's for if that's said
+ * ("Soup"), ringing over and over with a big card until it's stopped. A timer can be paused and gone on
+ * with, given a minute more, or started again (tap it for those). And Done cooking. The clock and timers
+ * are the cook's (kept by whoever shows this), so cooking together can show them to the others.
  */
 export default function CookingBar({
-	startedAt,
-	timers,
-	onTimers,
+	clock: cook,
+	onClock,
 	onDone,
 	doneLabel = 'Done cooking',
 }: {
-	startedAt: number;
-	timers: CookTimer[];
-	onTimers: (timers: CookTimer[]) => void;
-	onDone: () => void;
+	clock: CookClock;
+	onClock: (c: CookClock) => void;
+	/** With how long it cooked (ms), pauses left out. */
+	onDone: (cookedMs: number) => void;
 	doneLabel?: string;
 }) {
+	const { timers } = cook;
+	const onTimers = (next: CookTimer[]) => onClock({ ...cook, timers: next });
 	const [now, setNow] = useState(Date.now());
 	const [picking, setPicking] = useState(false);
 	const [typedMin, setTypedMin] = useState('');
@@ -125,19 +133,121 @@ export default function CookingBar({
 		onTimers(timers.map((x) => (x.id === t.id ? how(x, at) : x)));
 	};
 
+	// Paused: asking whether the timers stop too (only when any is running).
+	const [asking, setAsking] = useState(false);
+	// The timer whose +1 min, Restart and Stop are open (tapped).
+	const [open, setOpen] = useState<number | null>(null);
+	// Two or more timers can be folded to one line (soonest first), for room to see the recipe.
+	const [folded, setFolded] = useState(false);
+	const many = timers.length >= 2;
+	const soonest = [...timers].sort((a, b) => timerLeft(a, now) - timerLeft(b, now));
+	const timerName = (t: CookTimer) => t.name ?? `${lengthWords(t.minutes)} timer`;
+	const paused = cook.pausedAt !== null;
+	const pause = (timersToo: boolean) => {
+		const at = Date.now();
+		setNow(at);
+		setAsking(false);
+		onClock(pauseCook(cook, at, timersToo));
+	};
+	const resume = () => {
+		const at = Date.now();
+		setNow(at);
+		onClock(resumeCook(cook, at));
+	};
+	const cooked = cookedFor(cook, now);
+
+	// Its height kept as --cook-dock on the page, so the recipe leaves room under its last step for it.
+	const dock = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		const el = dock.current;
+		if (!el) return;
+		const root = document.documentElement;
+		const keep = () => root.style.setProperty('--cook-dock', `${el.offsetHeight}px`);
+		keep();
+		const watch = new ResizeObserver(keep);
+		watch.observe(el);
+		return () => {
+			watch.disconnect();
+			root.style.removeProperty('--cook-dock');
+		};
+	}, []);
+
 	return (
-		<div className={s.cooking} role="group" aria-label="Cooking">
-			<div className={s.cookingRow}>
-				<span className={s.elapsed} aria-label={`Cooking for ${clock(now - startedAt)}`}>
-					⏱ {clock(now - startedAt)}
-				</span>
-				<Button icon="＋" size="sm" aria-expanded={picking} onClick={() => setPicking(!picking)}>
-					Set a timer
-				</Button>
-				<Button variant="primary" size="sm" className={s.doneCooking} onClick={onDone}>
-					{doneLabel}
-				</Button>
-			</div>
+		<div ref={dock} className={s.cooking} role="group" aria-label="Cooking">
+			{many && (
+				<button
+					type="button"
+					className={s.timersFold}
+					aria-expanded={!folded}
+					aria-label={folded ? `Show the ${timers.length} timers` : `Hide the ${timers.length} timers`}
+					onClick={() => setFolded(!folded)}
+				>
+					<span className={s.timersSum}>
+						{folded
+							? soonest
+									.map((t) => `${timerName(t)} ${timerDone(t, now) ? 'Done!' : clock(timerLeft(t, now))}`)
+									.join(' · ')
+							: `${timers.length} timers`}
+					</span>
+					<span className={s.timersFoldWord}>{folded ? 'Show ⌄' : 'Hide ⌃'}</span>
+				</button>
+			)}
+			{timers.length > 0 && !(many && folded) && (
+				<ul className={s.timers}>
+					{timers.map((t) => {
+						const over = timerDone(t, now);
+						const stopped = t.pausedLeft != null;
+						const name = t.name ?? `${lengthWords(t.minutes)} timer`;
+						return (
+							<li key={t.id} className={`${s.timer} ${over ? s.timerRang : ''}`}>
+								<div className={s.timerTop}>
+									<button
+										type="button"
+										className={s.timerWhat}
+										aria-expanded={open === t.id}
+										onClick={() => setOpen(open === t.id ? null : t.id)}
+									>
+										{name}
+									</button>
+									<b className={s.timerLeft}>
+										{over ? 'Done!' : clock(timerLeft(t, now))}
+										{stopped && <span className={s.timerPaused}> paused</span>}
+									</b>
+									{!over && (
+										<Button
+											size="sm"
+											aria-label={stopped ? `Resume ${name}` : `Pause ${name}`}
+											onClick={() => change(t, stopped ? resumeTimer : pauseTimer)}
+										>
+											{stopped ? 'Resume' : 'Pause'}
+										</Button>
+									)}
+								</div>
+								{open === t.id && (
+									<div className={s.timerActs}>
+										<Button size="sm" icon="＋" onClick={() => change(t, addMinute)}>
+											1 min
+										</Button>
+										<Button size="sm" icon="↺" onClick={() => change(t, restartTimer)}>
+											Restart
+										</Button>
+										<Button
+											size="sm"
+											icon="×"
+											onClick={() => {
+												setOpen(null);
+												onTimers(timers.filter((x) => x.id !== t.id));
+											}}
+										>
+											{over ? 'Put away' : 'Stop'}
+										</Button>
+									</div>
+								)}
+							</li>
+						);
+					})}
+				</ul>
+			)}
 			{picking && (
 				<form
 					className={s.timerPick}
@@ -182,50 +292,47 @@ export default function CookingBar({
 					</span>
 				</form>
 			)}
-			{timers.length > 0 && (
-				<ul className={s.timers}>
-					{timers.map((t) => {
-						const over = timerDone(t, now);
-						const paused = t.pausedLeft != null;
-						return (
-							<li key={t.id} className={`${s.timer} ${over ? s.timerRang : ''}`}>
-								<div className={s.timerTop}>
-									<span className={s.timerWhat}>{t.name ?? `${lengthWords(t.minutes)} timer`}</span>
-									<b className={s.timerLeft}>
-										{over ? 'Done!' : clock(timerLeft(t, now))}
-										{paused && <span className={s.timerPaused}> paused</span>}
-									</b>
-									<button
-										type="button"
-										className={s.timerClose}
-										aria-label={over ? 'Put the timer away' : 'Stop the timer'}
-										onClick={() => onTimers(timers.filter((x) => x.id !== t.id))}
-									>
-										×
-									</button>
-								</div>
-								<div className={s.timerActs}>
-									{!over && (
-										<Button
-											size="sm"
-											icon={paused ? '▶' : '⏸'}
-											onClick={() => change(t, paused ? resumeTimer : pauseTimer)}
-										>
-											{paused ? 'Go on' : 'Pause'}
-										</Button>
-									)}
-									<Button size="sm" icon="＋" onClick={() => change(t, addMinute)}>
-										1 min
-									</Button>
-									<Button size="sm" icon="↺" onClick={() => change(t, restartTimer)}>
-										Restart
-									</Button>
-								</div>
-							</li>
-						);
-					})}
-				</ul>
-			)}
+			<div className={s.cookingRow}>
+				<span
+					className={`${s.elapsed} ${paused ? s.elapsedPaused : ''}`}
+					aria-label={`${paused ? 'Paused at' : 'Cooking for'} ${clock(cooked)}`}
+				>
+					⏱ {clock(cooked)}
+				</span>
+				<Button
+					size="sm"
+					onClick={() =>
+						paused ? resume() : runningTimers(timers, Date.now()).length ? setAsking(true) : pause(false)
+					}
+				>
+					{paused ? 'Resume' : 'Pause'}
+				</Button>
+				<Button icon="＋" size="sm" aria-expanded={picking} onClick={() => setPicking(!picking)}>
+					Timer
+				</Button>
+				<Button variant="primary" size="sm" className={s.doneCooking} onClick={() => onDone(cooked)}>
+					{doneLabel}
+				</Button>
+			</div>
+			{asking &&
+				createPortal(
+					<Sheet label="Pause your timers too?" onClose={() => setAsking(false)} className={sheet.confirm}>
+						<h2 className={sheet.heading}>Pause your timers too?</h2>
+						<p className={sheet.body}>
+							{new Intl.ListFormat('en', { type: 'conjunction' }).format(
+								runningTimers(timers, now).map((t) => t.name ?? `${lengthWords(t.minutes)} timer`),
+							)}{' '}
+							{runningTimers(timers, now).length === 1 ? 'is' : 'are'} still going. Resume starts them again too.
+						</p>
+						<div className={sheet.actions}>
+							<Button variant="primary" onClick={() => pause(true)} autoFocus>
+								Pause timers too
+							</Button>
+							<Button onClick={() => pause(false)}>Keep them going</Button>
+						</div>
+					</Sheet>,
+					document.body,
+				)}
 			{/* On the page itself, over everything: inside the recipe's sheet it would be cut to its size. */}
 			{sounding &&
 				createPortal(
