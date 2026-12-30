@@ -1,5 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { SecureStorage } from '@aparajita/capacitor-secure-storage';
+import { KeychainAccess, SecureStorage } from '@aparajita/capacitor-secure-storage';
 import { Browser } from '@capacitor/browser';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { StatusBar, Style } from '@capacitor/status-bar';
@@ -29,15 +29,49 @@ export const SITE_PAGE = (path: '/privacy' | '/support', hash = '') => `https://
 
 const KEY = 'session';
 let session: { token: string; media: string } | null = null;
+/** The kept session couldn't be read (not missing: the Keychain said no). */
+let unreadable = false;
+
+/**
+ * Kept in the Keychain readable once the phone's been unlocked since it last started, not only while it's
+ * unlocked: iOS starts Sprig in the background (a silent alert, a calendar sync), often with the phone
+ * locked, and a sign-in it couldn't read there looked signed out, so the next time it was opened it asked
+ * to sign in again (sign-ins kept before were re-saved this way as Sprig next started).
+ */
+const keep = (value: NonNullable<typeof session>) =>
+	SecureStorage.set(KEY, value, false, false, KeychainAccess.afterFirstUnlock);
 
 /** Reads the kept session before the app starts (it's asked for synchronously from then on). */
 export async function loadSession() {
 	if (!isApp) return;
 	try {
 		session = (await SecureStorage.get(KEY)) as typeof session;
+		unreadable = false;
+		if (session) void keep(session).catch(() => {});
 	} catch {
 		session = null;
+		unreadable = true;
 	}
+}
+
+/** The kept sign-in is there but couldn't be read yet (Sprig started with the phone locked): not signed out. */
+export const sessionUnreadable = () => unreadable;
+
+/**
+ * Started without the kept sign-in readable: read it again each time Sprig comes into view, and once it
+ * can be, start again signed in (rather than leave the sign-in screen it would otherwise have shown).
+ */
+export function retrySessionInView() {
+	if (!unreadable) return;
+	const again = async () => {
+		if (document.visibilityState !== 'visible') return;
+		await loadSession();
+		if (unreadable) return;
+		document.removeEventListener('visibilitychange', again);
+		if (session) location.reload();
+	};
+	document.addEventListener('visibilitychange', again);
+	void again();
 }
 
 /** A sign-in's reply: the new token and media key, when it gave them (the server only does for the app). */
@@ -47,7 +81,8 @@ export function keepSession(res: { headers: { get(name: string): string | null }
 	const media = get('x-media-key');
 	if (!isApp || !token || !media) return;
 	session = { token, media };
-	void SecureStorage.set(KEY, session).catch(() => {});
+	unreadable = false;
+	void keep(session).catch(() => {});
 }
 
 /** Signed out, or the account deleted: the token is no use any more, and the phone stops sending calendars. */

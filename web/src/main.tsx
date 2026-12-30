@@ -16,6 +16,7 @@ import {
 	linksInSheet,
 	openTappedAlerts,
 	loadSession,
+	retrySessionInView,
 	syncPhoneCalendars,
 	syncPhoneReminders,
 } from './lib/native';
@@ -68,6 +69,8 @@ watchCrashes();
 
 // The phone app reads its kept sign-in first (on the web there's nothing to wait for).
 await loadSession();
+// Started in the background with the phone locked: the sign-in is read again once Sprig is opened.
+retrySessionInView();
 linksInSheet();
 // Tapping an alert, even one that opened the app, opens what it's about.
 openTappedAlerts();

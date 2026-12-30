@@ -9,6 +9,7 @@ import { finishSetup, setupPending } from '../../lib/setup';
 import SignIn from './SignIn';
 import { useWidgetToday } from '../../lib/widgetToday';
 import { hideSplash } from '../../lib/splash';
+import { sessionUnreadable } from '../../lib/native';
 import Welcome from './Welcome';
 import LogoName from '../ui/LogoName';
 import a from './styles/Account.module.css';
@@ -33,8 +34,9 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 	// Everything is fetched again now that this device may see something else.
 	const update = (s: AuthStatus) => startOver(qc, s);
 
-	// Signed out: the Home Screen's Today widget is emptied (App fills it once signed in).
-	useWidgetToday(status.data && !status.data.signedIn ? null : undefined);
+	// Signed out: the Home Screen's Today widget is emptied (App fills it once signed in). Not when the
+	// sign-in just couldn't be read yet (started with the phone locked): the widget keeps what it had.
+	useWidgetToday(status.data && !status.data.signedIn && !sessionUnreadable() ? null : undefined);
 
 	// Known who this is (or the server can't be reached): the phone app's launch screen can go.
 	const known = !status.isPending;
