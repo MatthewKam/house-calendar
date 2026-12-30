@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAlertActions, useAlerts } from '../../lib/queries';
 import { timeLabel } from '../../lib/dates';
 import SwipeAway from '../ui/SwipeAway';
+import { ringInApp } from '../../lib/native';
 import s from './styles/LeaveAlerts.module.css';
 
 /** How long a swiped alert stays away before it flies back. */
@@ -10,8 +11,15 @@ const BOOMERANG_MS = 2 * 60_000;
 /** An alert put aside on this device: made small, or swiped off to a side until a time. */
 type Put = 'small' | { until: number; side: -1 | 1 };
 
-/** A soft two-note chime. Browsers may block sound until someone has touched the page; that's fine. */
+/**
+ * A soft chime: the iPhone app's own (heard on silent too, lib/native.ts ringInApp), else the page's two
+ * notes. Browsers may block sound until someone has touched the page; that's fine.
+ */
 function chime() {
+	void ringInApp().then((rang) => rang || pageChime());
+}
+
+function pageChime() {
 	try {
 		const ctx = new AudioContext();
 		[660, 880].forEach((freq, i) => {

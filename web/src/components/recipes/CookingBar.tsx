@@ -25,6 +25,7 @@ import { Chip } from '../ui/Chip';
 import { Input } from '../ui/Field';
 import Sheet from '../ui/Sheet';
 import Switch from '../ui/Switch';
+import { quietTimerAlarms, ringInApp, timersAreAlarms } from '../../lib/native';
 import sheet from '../ui/styles/Sheet.module.css';
 
 /** How often a done timer rings again until it's stopped, and when it gives up (its card stays). */
@@ -34,8 +35,15 @@ const RING_FOR = 5 * 60_000;
 /** Quick picks for a timer, in minutes. */
 const QUICK = [0.5, 1, 3, 5, 10, 15, 20, 30];
 
-/** Three soft beeps, and a buzz on a phone: a timer's done. */
+/**
+ * Three soft beeps, and a buzz on a phone: a timer's done. The iPhone app plays them itself, so they're
+ * heard on silent too (lib/native.ts ringInApp); elsewhere the page does.
+ */
 function chime() {
+	void ringInApp().then((rang) => rang || pageChime());
+}
+
+function pageChime() {
 	try {
 		const audio = new AudioContext();
 		[0, 0.35, 0.7].forEach((at) => {
@@ -70,12 +78,15 @@ export default function CookingBar({
 	onClock,
 	onDone,
 	doneLabel = 'Done cooking',
+	alarms,
 }: {
 	clock: CookClock;
 	onClock: (c: CookClock) => void;
 	/** With how long it cooked (ms), pauses left out. */
 	onDone: (cookedMs: number) => void;
 	doneLabel?: string;
+	/** Whose timers are this phone's alarms too (lib/useTimerAlerts.ts: the recipe), to hush them with Stop. */
+	alarms?: string;
 }) {
 	const { timers } = cook;
 	const onTimers = (next: CookTimer[]) => onClock({ ...cook, timers: next });
@@ -111,6 +122,8 @@ export default function CookingBar({
 	useEffect(() => {
 		if (!sounding) return;
 		chime();
+		// Already ringing as the phone's own alarm: the chime once, not over it again and again.
+		if (timersAreAlarms()) return;
 		const again = setInterval(chime, RING_EVERY);
 		const quiet = setTimeout(() => clearInterval(again), RING_FOR);
 		return () => {
@@ -118,7 +131,10 @@ export default function CookingBar({
 			clearTimeout(quiet);
 		};
 	}, [sounding]);
-	const hush = () => setRinging([]);
+	const hush = () => {
+		setRinging([]);
+		if (alarms) void quietTimerAlarms(alarms);
+	};
 
 	const start = (minutes: number) => {
 		if (!(minutes > 0)) return;
