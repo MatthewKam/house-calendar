@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { AdminCrash, AdminOverview, HouseholdTag } from '../../../../shared/admin.ts';
+import type { AdminCount, AdminCrash, AdminOverview, HouseholdTag } from '../../../../shared/admin.ts';
 import { SERVER, authHeaders } from '../../lib/native';
 import { Card } from '../ui/Card';
 import { List, ListRow } from '../ui/ListRow';
@@ -94,6 +94,8 @@ function Overview({
 	);
 	const activeDevices = perDay((d) => d.active.user + d.active.device + d.active.wall);
 	const changes = perDay((d) => d.changes);
+	const signIns = perDay((d) => d.signIns);
+	const opened = perDay((d) => d.opened);
 	const signUps = days.map(
 		(day) => data.signUps.filter((u) => u.day === day && (who === 'all' || u.tag === null)).length,
 	);
@@ -128,6 +130,7 @@ function Overview({
 					<Stat label="Active today" value={activeHouseholds[activeHouseholds.length - 1]} note="households" />
 					<Stat label="Devices today" value={activeDevices[activeDevices.length - 1]} />
 					<Stat label="Sign-ups" value={sum(signUps.slice(-30))} note="last 30 days" />
+					<Stat label="Sign-ins" value={sum(signIns.slice(-30))} note="last 30 days" />
 					<Stat
 						label="Crashes"
 						value={data.crashes.filter((c) => Date.parse(c.lastAt) > week).length}
@@ -145,9 +148,31 @@ function Overview({
 					<Card>
 						<DayChart title="Sign-ups" days={days} values={signUps} />
 					</Card>
+					<Card>
+						<DayChart title="Sign-ins" days={days} values={signIns} />
+					</Card>
+					<Card>
+						<DayChart title="Pages opened" days={days} values={opened} />
+					</Card>
 				</div>
 
 				<AiCosts ai={data.ai} asks={data.aiAsks} perDay={data.aiPerDay} counts={counts} today={today} />
+				<div className={s.charts}>
+					<Counts
+						title="Most opened (last 30 days)"
+						rows={data.opened}
+						counts={counts}
+						name={(p) => PAGE_WORDS[p] ?? p}
+						empty="No pages opened yet."
+					/>
+					<Counts
+						title="Sign-ins by way (last 30 days)"
+						rows={data.signIns}
+						counts={counts}
+						name={(w) => WAY_WORDS[w] ?? w}
+						empty="No sign-ins yet."
+					/>
+				</div>
 				<Features data={data} counts={counts} />
 				<Crashes crashes={data.crashes} tagOf={tagOf} />
 				<Households households={households} all={data.households} plansOn={data.plansOn} today={today} jump={jump} />
@@ -164,6 +189,77 @@ function Stat({ label, value, note }: { label: string; value: number; note?: str
 			<span className={s.statValue}>{value}</span>
 			{note && <span className={s.muted}>{note}</span>}
 		</div>
+	);
+}
+
+/** The app's pages, as Most opened names them. */
+const PAGE_WORDS: Record<string, string> = {
+	today: 'Today',
+	calendar: 'Calendar',
+	tasks: 'Tasks',
+	rewards: 'Rewards',
+	lists: 'Lists',
+	photos: 'Photos',
+	recipes: 'Recipes',
+	settings: 'Settings',
+};
+/** The ways in, as Sign-ins by way names them. */
+const WAY_WORDS: Record<string, string> = {
+	email: 'Email code',
+	google: 'Google',
+	apple: 'Apple',
+	passkey: 'Face ID (passkey)',
+	device: "Kid's device (code)",
+	wall: 'Wall (code)',
+};
+
+/** Counts over the last 30 days by name (a page, a way in), most first, with how many households. */
+function Counts({
+	title,
+	rows,
+	counts,
+	name,
+	empty,
+}: {
+	title: string;
+	rows: AdminCount[];
+	counts: (n: number) => boolean;
+	name: (id: string) => string;
+	empty: string;
+}) {
+	const by = new Map<string, { total: number; households: Set<number> }>();
+	for (const r of rows) {
+		if (!counts(r.household)) continue;
+		let a = by.get(r.name);
+		if (!a) by.set(r.name, (a = { total: 0, households: new Set() }));
+		a.total += r.count;
+		a.households.add(r.household);
+	}
+	const list = [...by].sort((x, y) => y[1].total - x[1].total);
+	const max = Math.max(1, ...list.map(([, a]) => a.total));
+	return (
+		<Card title={title}>
+			{list.length === 0 ? (
+				<p className={s.muted}>{empty}</p>
+			) : (
+				<ul className={s.features}>
+					{list.map(([id, a]) => (
+						<li key={id} className={`${s.feature} ${s.still}`}>
+							<span className={s.featureName}>{name(id)}</span>
+							<span className={s.featureBar} aria-hidden="true">
+								<span style={{ width: `${(a.total / max) * 100}%` }} />
+							</span>
+							<span className={s.featureCount}>
+								{a.total}{' '}
+								<span className={s.muted}>
+									· {a.households.size} household{a.households.size === 1 ? '' : 's'}
+								</span>
+							</span>
+						</li>
+					))}
+				</ul>
+			)}
+		</Card>
 	);
 }
 

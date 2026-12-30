@@ -139,7 +139,7 @@ export function buildServer(accounts: AccountsDB, households: HouseholdRegistry,
 	});
 	watchServerErrors(app, (err, where) => crashes.server(err, where));
 	if (opts.health) watchTiming(app, opts.health.timing);
-	const x = sessions(accounts, households);
+	const x = sessions(accounts, households, opts.onSignIn);
 	const protect = securityHeaders(opts.webDist);
 	// The test copy of the site (fly.test.toml): its pages say so (app.css shows a strip), and search engines skip it.
 	const label = opts.siteLabel && /^[a-z-]{1,20}$/.test(opts.siteLabel) ? opts.siteLabel : null;

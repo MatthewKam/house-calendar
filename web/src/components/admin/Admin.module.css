@@ -148,6 +148,11 @@
 	background: var(--bg);
 }
 
+/* A row that isn't a button (Most opened, Sign-ins by way): no hover. */
+.feature.still:hover {
+	background: none;
+}
+
 .featureName {
 	font-size: var(--text-sm);
 }

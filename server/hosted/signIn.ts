@@ -17,6 +17,9 @@ import {
 
 // Signing in: with Apple or Google, or a code by email; and signing out.
 
+/** The ways someone signs in, as the usage log counts them. */
+export type SignInWay = 'google' | 'apple' | 'email' | 'passkey';
+
 export function signInRoutes(
 	app: FastifyInstance,
 	accounts: AccountsDB,
@@ -52,11 +55,11 @@ export function signInRoutes(
 	}
 
 	/** Signs this device in as the user, in their most recent household (if any). */
-	function signInUser(req: FastifyRequest, reply: FastifyReply, userId: string) {
+	function signInUser(req: FastifyRequest, reply: FastifyReply, userId: string, how: SignInWay) {
 		const h = accounts
 			.prepare('SELECT household_id FROM memberships WHERE user_id = ? ORDER BY created_at DESC')
 			.get(userId) as { household_id: string } | undefined;
-		startSession(req, reply, { kind: 'user', user_id: userId, household_id: h?.household_id ?? null });
+		startSession(req, reply, { kind: 'user', user_id: userId, household_id: h?.household_id ?? null }, how);
 		return status(req);
 	}
 
@@ -100,7 +103,7 @@ export function signInRoutes(
 			}
 			// Apple sends the name to the page only on the first sign-in.
 			if (!id.name && req.body.name) id = { ...id, name: req.body.name };
-			return signInUser(req, reply, userFor(req.params.provider, id));
+			return signInUser(req, reply, userFor(req.params.provider, id), req.params.provider);
 		},
 	);
 
@@ -127,7 +130,7 @@ export function signInRoutes(
 				req.log.warn({ err }, 'Google sign-in code refused');
 				return reply.code(401).send({ error: 'That sign-in didn’t work. Try again.' });
 			}
-			return signInUser(req, reply, userFor('google', id));
+			return signInUser(req, reply, userFor('google', id), 'google');
 		},
 	);
 
@@ -196,7 +199,7 @@ export function signInRoutes(
 				return reply.code(401).send({ error: 'Wrong code' });
 			}
 			accounts.prepare('DELETE FROM email_codes WHERE email = ?').run(email);
-			return signInUser(req, reply, userFor('email', { subject: email, email, name: null }));
+			return signInUser(req, reply, userFor('email', { subject: email, email, name: null }), 'email');
 		},
 	);
 
@@ -289,7 +292,7 @@ export function signInRoutes(
 			}
 			if (!pending.userId) return { waiting: true };
 			appSignIns.delete(req.body.flow);
-			return signInUser(req, reply, pending.userId);
+			return signInUser(req, reply, pending.userId, 'google');
 		},
 	);
 

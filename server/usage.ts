@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { AccountsDB } from './accounts.ts';
+import { OPENED_PAGES } from '../shared/admin.ts';
 
 // The usage log, for the admin page: counts per household per day (UTC), nothing about any one person.
 // - use:<route>  each change the household made that went through ("POST /api/tasks/:id/done"), by the
@@ -7,6 +8,8 @@ import type { AccountsDB } from './accounts.ts';
 //   with everyone else's.
 // - active:<kind>  how many of its devices were used that day: user (someone's own sign-in), device (a
 //   kid's device added by code), wall.
+// - signin:<way>  devices signed in to it: google, apple, email, passkey, device (a kid's, by code), wall.
+// - opened:<page>  pages opened in the app (Today, Recipes…): the page's name only, never what was on it.
 // Kept about 13 months (USAGE_DAYS); a deleted household's go with it. The privacy page says so.
 
 export const USAGE_DAYS = 400;
@@ -78,10 +81,21 @@ export function usageLog(accounts: AccountsDB, now = () => new Date()) {
 	};
 }
 
-/** Counts a Fastify app's changes that went through (not looking, not refused), by route pattern. */
+/**
+ * Counts a Fastify app's changes that went through (not looking, not refused), by route pattern; and the
+ * app's pages opening (POST /api/opened, which isn't a change).
+ */
 export function watchUsage(app: FastifyInstance, count: (metric: string) => void) {
+	app.post<{ Body: { page?: unknown } }>('/api/opened', async (req, reply) => {
+		const page = req.body?.page;
+		if (typeof page !== 'string' || !(OPENED_PAGES as readonly string[]).includes(page))
+			return reply.code(400).send({ error: 'No such page' });
+		count(`opened:${page}`);
+		return reply.code(204).send();
+	});
 	app.addHook('onResponse', async (req, reply) => {
 		if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return;
+		if (req.routeOptions.url === '/api/opened') return;
 		if (reply.statusCode >= 400 || !req.routeOptions.url) return;
 		count(`use:${req.method} ${req.routeOptions.url}`);
 	});

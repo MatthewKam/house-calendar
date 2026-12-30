@@ -77,4 +77,15 @@ describe('the usage log', () => {
 		await app.inject({ method: 'POST', url: '/api/nowhere' });
 		expect(got).toEqual(['use:POST /api/tasks/:id/done']);
 	});
+
+	it("counts the app's pages opening, by name only, not as changes", async () => {
+		const got: string[] = [];
+		const app = Fastify();
+		watchUsage(app, (m) => got.push(m));
+		const open = (page: unknown) => app.inject({ method: 'POST', url: '/api/opened', payload: { page } });
+		expect((await open('recipes')).statusCode).toBe(204);
+		expect((await open('somewhere/else')).statusCode).toBe(400);
+		expect((await open(7)).statusCode).toBe(400);
+		expect(got).toEqual(['opened:recipes']);
+	});
 });
