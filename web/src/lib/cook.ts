@@ -70,7 +70,7 @@ export function progressWords(p: CookPerson, steps: number, ingredients: number,
 	if (ingredients) parts.push(toPrep ? `${toPrep} left to prep` : 'All prepped');
 	for (const t of progress.timers)
 		parts.push(
-			`⏲ ${t.name ?? lengthWords(t.minutes)} ${timerDone(t, now) ? 'done!' : clock(timerLeft(t, now))}${t.pausedLeft != null ? ' (paused)' : ''}`,
+			`⏲ ${t.name ?? lengthWords(t.minutes)} ${timerDone(t, now) ? 'done!' : timerClock(t, now)}${t.pausedLeft != null ? ' (paused)' : ''}`,
 		);
 	return parts.join(' · ');
 }
@@ -96,6 +96,16 @@ export function lengthWords(minutes: number) {
 /** How long a timer has left (ms): paused, what it had when paused. */
 export const timerLeft = (t: CookTimer, now: number) => Math.max(0, t.pausedLeft ?? t.endsAt - now);
 
+/** How long it's been going (ms): its length, and any minutes added, less what's left. */
+export const timerGone = (t: CookTimer, now: number) =>
+	Math.max(0, t.minutes * 60_000 + (t.added ?? 0) - timerLeft(t, now));
+
+/** Its time as it shows: what's left, or (counting up) what's gone by. */
+export const timerClock = (t: CookTimer, now: number) => clock(t.up ? timerGone(t, now) : timerLeft(t, now));
+
+/** Counting up instead of down, or back: any time, running or not. */
+export const flipTimer = (t: CookTimer): CookTimer => ({ ...t, up: !t.up });
+
 /** It's rung (a paused one never has). */
 export const timerDone = (t: CookTimer, now: number) => t.pausedLeft == null && t.endsAt <= now;
 
@@ -114,12 +124,14 @@ export const restartTimer = (t: CookTimer, now: number): CookTimer => ({
 	...t,
 	endsAt: now + t.minutes * 60_000,
 	pausedLeft: null,
+	added: 0,
 });
 
 /** A minute more: paused, it stays paused; done, it runs a minute from now. */
 export function addMinute(t: CookTimer, now: number): CookTimer {
-	if (t.pausedLeft != null) return { ...t, pausedLeft: t.pausedLeft + 60_000 };
-	return { ...t, endsAt: Math.max(t.endsAt, now) + 60_000 };
+	const added = (t.added ?? 0) + 60_000;
+	if (t.pausedLeft != null) return { ...t, pausedLeft: t.pausedLeft + 60_000, added };
+	return { ...t, endsAt: Math.max(t.endsAt, now) + 60_000, added };
 }
 
 /** What each ring is known by: a timer that's moved (restarted, a minute more) rings again. */

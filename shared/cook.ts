@@ -8,6 +8,8 @@ import { RecipeFields } from './recipes.ts';
 /**
  * One person's timer: how long (minutes, a part for seconds), when it rings, and what it's for
  * ("Soup"), if they said. Paused: how long it had left (ms), and endsAt means nothing until it goes on.
+ * up: it shows the time gone by rather than the time left (it rings at the end the same); added: the
+ * minutes given it since it started (+1 min), in ms, so counting up doesn't jump back.
  */
 export const CookTimer = z.strictObject({
 	id: z.number(),
@@ -15,6 +17,8 @@ export const CookTimer = z.strictObject({
 	endsAt: z.number(),
 	name: z.string().max(40).nullable(),
 	pausedLeft: z.number().min(0).nullable().optional(),
+	up: z.boolean().optional(),
+	added: z.number().min(0).optional(),
 });
 
 /** One person's progress: when they started, what's prepped and which steps are done (by place), their timers, whether they're done, and whether they've paused. */

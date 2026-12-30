@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
 	addMinute,
+	flipTimer,
+	timerClock,
+	timerGone,
 	cookedFor,
 	lengthWords,
 	pauseCook,
@@ -44,6 +47,18 @@ describe('cook timers', () => {
 		const again = addMinute(t0, 400_000);
 		expect(again.endsAt).toBe(460_000);
 		expect(timerDone(again, 400_000)).toBe(false);
+	});
+
+	it('counts up instead, switched any time, without jumping back for a minute more', () => {
+		// 5 min, started at 0: at 2 min, 3:00 left, or 2:00 gone counting up.
+		expect(timerClock(t0, 120_000)).toBe('3:00');
+		const up = flipTimer(t0);
+		expect(timerClock(up, 120_000)).toBe('2:00');
+		expect(timerClock(flipTimer(up), 120_000)).toBe('3:00');
+		expect(timerGone(addMinute(up, 120_000), 120_000)).toBe(120_000);
+		expect(timerGone(pauseTimer(up, 120_000), 999_000)).toBe(120_000);
+		expect(timerGone(restartTimer(addMinute(up, 120_000), 200_000), 230_000)).toBe(30_000);
+		expect(restartTimer(up, 0).up).toBe(true);
 	});
 
 	it('rings again once moved', () => {
