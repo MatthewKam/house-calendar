@@ -20,6 +20,7 @@ import {
 	prepBadge,
 	coverOf,
 	ingredientLine,
+	stepLine,
 	mealPicture,
 	minutesText,
 	recipeText,
@@ -488,7 +489,7 @@ export default function RecipeView({
 									}}
 								>
 									<span className={s.stepNumber}>{n + 1}</span>
-									{step}
+									{stepLine(step, scale, r.ingredients)}
 									{cooking && <DoneBy people={everyone} done={(p) => p.progress.steps.includes(n)} />}
 								</button>
 								{/* A photo for it: at its right (over the step's own button, not in it). */}
@@ -1021,7 +1022,8 @@ export default function RecipeView({
 						</Button>
 					)}
 					<span className={sheet.spacer} />
-					{parent && <Button onClick={() => setEditing(true)}>Edit</Button>}
+					{/* Not while cooking: the recipe stays put under the cook. */}
+					{parent && !cooking && <Button onClick={() => setEditing(true)}>Edit</Button>}
 					<Button variant="primary" onClick={onClose}>
 						Done
 					</Button>
