@@ -65,7 +65,13 @@ export function registerRecipeShopping(app: FastifyInstance, db: DB, live: LiveT
 		'/api/recipes/:id/shopping/live',
 		async (req, reply): Promise<LiveRecipeShopping | undefined> => {
 			if (!exists(req.params.id)) return reply.code(404).send({ error: 'Recipe not found' });
-			const { stamp, value } = await liveAnswer(() => stateOf(db, req.params.id), req.query.stamp, reply, live);
+			const { stamp, value } = await liveAnswer(
+				() => stateOf(db, req.params.id),
+				req.query.stamp,
+				reply,
+				live,
+				() => db.open,
+			);
 			return { stamp, ...value };
 		},
 	);

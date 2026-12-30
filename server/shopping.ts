@@ -51,22 +51,26 @@ const stampOf = (value: unknown) => createHash('sha1').update(JSON.stringify(val
 
 /**
  * The live answer: `read()` as soon as it's not as the stamp says (straight away if it already isn't),
- * or as it is once the wait is over, with its stamp to ask with next time.
+ * or as it is once the wait is over, with its stamp to ask with next time. `open`: whether its database
+ * still is: a household closed while a screen waits (deleted, a demo over) gets the last answer, not a crash.
  */
 export async function liveAnswer<T>(
 	read: () => T,
 	since: string | undefined,
 	reply: FastifyReply,
 	times: LiveTimes,
+	open: () => boolean = () => true,
 ): Promise<{ stamp: string; value: T }> {
 	const until = Date.now() + times.waitMs;
 	let gone = false;
 	// The phone stopped asking (left the page, lost the signal): no answer to wait for.
 	reply.raw.on('close', () => (gone = true));
+	let value = read();
 	for (;;) {
-		const value = read();
 		const stamp = stampOf(value);
 		if (stamp !== since || Date.now() >= until || gone) return { stamp, value };
 		await new Promise((done) => setTimeout(done, times.lookMs));
+		if (!open()) return { stamp, value };
+		value = read();
 	}
 }

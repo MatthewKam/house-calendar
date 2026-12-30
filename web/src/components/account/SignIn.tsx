@@ -50,7 +50,8 @@ function loadScript(src: string) {
 			src,
 			async: true,
 			onload: () => resolve(),
-			onerror: reject,
+			// Blocked (an ad blocker) or no connection: an Error, not the bare event.
+			onerror: () => reject(new Error(`Couldn't load ${new URL(src).host}`)),
 		});
 		document.head.append(el);
 	});
@@ -160,8 +161,16 @@ export default function SignIn({ onSignedIn }: { onSignedIn: (s: AuthStatus) => 
 	useEffect(() => {
 		const clientId = config?.apple;
 		if (!clientId || isApp) return;
-		loadScript('https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js').then(() =>
-			window.AppleID?.auth.init({ clientId, scope: 'name email', redirectURI: `${location.origin}/`, usePopup: true }),
+		loadScript('https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js').then(
+			() =>
+				window.AppleID?.auth.init({
+					clientId,
+					scope: 'name email',
+					redirectURI: `${location.origin}/`,
+					usePopup: true,
+				}),
+			// Said when Apple's button is tapped (below): the other ways in still work.
+			() => {},
 		);
 	}, [config?.apple]);
 
@@ -202,7 +211,9 @@ export default function SignIn({ onSignedIn }: { onSignedIn: (s: AuthStatus) => 
 				const r = await appleSignIn();
 				return signedIn(await api.signInWith('apple', r.idToken, r.name || undefined));
 			}
-			const r = await window.AppleID!.auth.signIn();
+			if (!window.AppleID)
+				return setError("Couldn't load Apple sign-in. Check the connection, or sign in another way.");
+			const r = await window.AppleID.auth.signIn();
 			// Apple gives the name only the first time someone signs in.
 			const name = [r.user?.name?.firstName, r.user?.name?.lastName].filter(Boolean).join(' ');
 			signedIn(await api.signInWith('apple', r.authorization.id_token, name || undefined));

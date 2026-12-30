@@ -263,7 +263,13 @@ export function registerEvents(app: FastifyInstance, db: DB, syncedEdits?: Synce
 	// (a Google calendar the moment Google says, another device's edit), or after a wait as it is. The
 	// answer is only the fingerprint: the screen then fetches the events it's showing.
 	app.get<{ Querystring: { stamp?: string } }>('/api/events/live', async (req, reply) => {
-		const { stamp } = await liveAnswer(() => eventsStamp(db), req.query.stamp, reply, live);
+		const { stamp } = await liveAnswer(
+			() => eventsStamp(db),
+			req.query.stamp,
+			reply,
+			live,
+			() => db.open,
+		);
 		return { stamp };
 	});
 	const getEvent = (id: string) => toEvent(db.prepare(`${EVENT_SELECT} WHERE e.id = ?`).get(id) as EventRow);

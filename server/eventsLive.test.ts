@@ -55,6 +55,19 @@ describe('events, live', () => {
 		await app.close();
 	});
 
+	it('gives the last answer, not a crash, when the household closes while a screen waits', async () => {
+		const db = openDb(':memory:');
+		const app = buildApp(db, { liveLists: { waitMs: 300, lookMs: 20 } });
+		const first = (await app.inject({ url: '/api/events/live' })).json() as { stamp: string };
+		const waiting = app.inject({ url: `/api/events/live?stamp=${first.stamp}` });
+		await new Promise((done) => setTimeout(done, 30));
+		db.close();
+		const res = await waiting;
+		expect(res.statusCode).toBe(200);
+		expect(res.json()).toEqual({ stamp: first.stamp });
+		await app.close();
+	});
+
 	it("changes with a calendar's events, but not for a sync that brings the same ones again", async () => {
 		const db = openDb(':memory:');
 		await syncOnce(db, account([soccer()]));

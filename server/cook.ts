@@ -215,6 +215,7 @@ export function registerCook(app: FastifyInstance, db: DB, opts: { dir?: string;
 				req.query.stamp,
 				reply,
 				live,
+				() => db.open,
 			);
 			if (!value) return reply.code(404).send(ENDED);
 			return { stamp, ...value };

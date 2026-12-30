@@ -123,7 +123,13 @@ export function registerLists(app: FastifyInstance, db: DB, live: LiveTimes = LI
 	// The lists as soon as they're not as the stamp says (straight away if they already aren't), or as
 	// they are after a while (shopping.ts). Asked over and over while shopping together.
 	app.get<{ Querystring: { stamp?: string } }>('/api/lists/live', async (req, reply): Promise<LiveLists> => {
-		const { stamp, value } = await liveAnswer(() => allLists(db), req.query.stamp, reply, live);
+		const { stamp, value } = await liveAnswer(
+			() => allLists(db),
+			req.query.stamp,
+			reply,
+			live,
+			() => db.open,
+		);
 		return { stamp, lists: value };
 	});
 
