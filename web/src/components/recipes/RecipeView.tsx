@@ -738,6 +738,7 @@ export default function RecipeView({
 										setTimers(c.timers);
 									}}
 									onDone={(ms) => setFinished(Math.max(1, Math.round(ms / 60_000)))}
+									alarms={r.id}
 								/>
 								{/* Cooking together: its code (copied, or in the link sent), its access time, ending it, and the others. */}
 								{canCookTogether &&

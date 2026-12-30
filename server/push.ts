@@ -364,7 +364,7 @@ const TIMER_MOST = 24 * 3_600_000;
 
 /**
  * Cooking timers (TimerAlerts): each one's alert set for the moment it ends, to the device it's running
- * on and the cook's own other devices (the phone in a pocket), as the in-app alarm may not be heard:
+ * on (unless it rings them as its own alarms) and the cook's own other devices (the phone in a pocket), as the in-app alarm may not be heard:
  * the screen off, Sprig closed, or an iPhone on silent. Kept in memory, by cook, device and recipe:
  * a restart while cooking loses them (the in-app alarm still rings).
  */
@@ -383,7 +383,7 @@ function timerAlerts(app: FastifyInstance, db: DB, pusher?: Pusher) {
 			const viewer = req.raw.viewer;
 			if (viewer && viewer.role !== 'guardian') return reply.code(403).send({ error: 'Alerts are for grown-ups' });
 			if (!pusher) return reply.code(404).send({ error: 'Alerts are off on this server' });
-			const { endpoint, recipeId, recipe, now, timers } = req.body;
+			const { endpoint, recipeId, recipe, now, timers, alarmHere } = req.body;
 			const memberId = viewer?.memberId ?? null;
 			const key = JSON.stringify([memberId, endpoint, recipeId]);
 			clear(key);
@@ -393,8 +393,9 @@ function timerAlerts(app: FastifyInstance, db: DB, pusher?: Pusher) {
 				key,
 				soon.map((t) => {
 					const ring = setTimeout(() => {
-						const devices = (db.prepare('SELECT * FROM push_devices').all() as DeviceRow[]).filter(
-							(d) => d.endpoint === endpoint || (!!memberId && d.member_id === memberId),
+						// Not to this device when it rings them as its own alarms.
+						const devices = (db.prepare('SELECT * FROM push_devices').all() as DeviceRow[]).filter((d) =>
+							d.endpoint === endpoint ? !alarmHere : !!memberId && d.member_id === memberId,
 						);
 						void sendOnce(
 							db,

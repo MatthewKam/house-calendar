@@ -56,5 +56,7 @@ export const TimerAlerts = z.strictObject({
 	/** The device's clock as it sent this: each timer's endsAt is by it, which may not be the server's. */
 	now: z.number(),
 	timers: z.array(z.strictObject({ id: z.number(), endsAt: z.number(), name: z.string().min(1).max(60) })).max(20),
+	/** This device rings them as its own alarms (the iPhone app, iOS 26 and later): no alert to it too. */
+	alarmHere: z.boolean().optional(),
 });
 export type TimerAlerts = z.infer<typeof TimerAlerts>;

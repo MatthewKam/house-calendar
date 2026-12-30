@@ -322,6 +322,43 @@ export function keepAppAwake(heard: (status: AppWakeStatus) => void, failed: (wh
 // The page loaded again (the app itself still running) starts without the hold the last one had.
 if (appKeepsAwake()) KeepAwake.set({ on: false }).catch(() => {});
 
+// Cooking timers as real alarms (ios/App/App/Alarms.swift, iOS 26 and later): heard with Sprig closed,
+// the phone locked or on silent. And the in-app chime, played by the app so silent mode doesn't mute it.
+// An app built before this, and the website, have neither: the server's alert and the page's chime.
+export type AlarmStatus = 'on' | 'off' | 'denied' | 'unavailable';
+const Alarms = registerPlugin<{
+	sync(o: { group: string; alarms: { key: string; at: number; title: string }[] }): Promise<{ status: AlarmStatus }>;
+	quiet(o: { group: string }): Promise<void>;
+	ring(): Promise<void>;
+}>('Alarms');
+const appAlarms = () => isApp && Capacitor.isPluginAvailable('Alarms');
+/** Whether this device's timers last set as real alarms (so the in-app chime needn't keep ringing too). */
+let alarmsOn = false;
+export const timersAreAlarms = () => alarmsOn;
+/**
+ * A recipe's running timers as this phone's alarms: set, moved or taken back to match. Says whether they
+ * are (asking the first time); 'unavailable' anywhere but the iPhone app on iOS 26 and later.
+ */
+export async function syncTimerAlarms(group: string, alarms: { key: string; at: number; title: string }[]) {
+	if (!appAlarms()) return 'unavailable' as AlarmStatus;
+	const { status } = await Alarms.sync({ group, alarms });
+	alarmsOn = status === 'on';
+	return status;
+}
+/** A recipe's ringing alarms hushed (Stop in Sprig). */
+export const quietTimerAlarms = (group: string) =>
+	appAlarms() ? Alarms.quiet({ group }).catch(() => {}) : Promise.resolve();
+/** The chime played by the app, past silent mode; false where it can't be (the page plays its own). */
+export async function ringInApp() {
+	if (!appAlarms()) return false;
+	try {
+		await Alarms.ring();
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 // Straight into one thing from outside the app: pressing and holding Sprig's icon (ios/App/App/HotActions.swift,
 // useHotAction.ts). Nothing in an app built before this, or on the website.
 const HotActions = registerPlugin<{

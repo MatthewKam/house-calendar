@@ -21,6 +21,7 @@
 		9582B6A12FE993B00072D4E8 /* Alerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6A02FE993B00072D4E8 /* Alerts.swift */; };
 		9582B6A32FE993B00072D4E8 /* PhoneCalendars.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6A22FE993B00072D4E8 /* PhoneCalendars.swift */; };
 		9582B6A72FE993B00072D4E8 /* KeepAwake.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6A62FE993B00072D4E8 /* KeepAwake.swift */; };
+		A1A2B3C42FF0000100000002 /* Alarms.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A2B3C42FF0000100000001 /* Alarms.swift */; };
 		9582B6B12FE993B00072D4E8 /* Here.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6B02FE993B00072D4E8 /* Here.swift */; };
 		9582B6B32FE993B00072D4E8 /* Badge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6B22FE993B00072D4E8 /* Badge.swift */; };
 		9582B7A72FE993B00072D4E8 /* Purchases.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B7A62FE993B00072D4E8 /* Purchases.swift */; };
@@ -80,6 +81,7 @@
 		9582B6A02FE993B00072D4E8 /* Alerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Alerts.swift; sourceTree = "<group>"; };
 		9582B6A22FE993B00072D4E8 /* PhoneCalendars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneCalendars.swift; sourceTree = "<group>"; };
 		9582B6A62FE993B00072D4E8 /* KeepAwake.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepAwake.swift; sourceTree = "<group>"; };
+		A1A2B3C42FF0000100000001 /* Alarms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Alarms.swift; sourceTree = "<group>"; };
 		9582B6B02FE993B00072D4E8 /* Here.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Here.swift; sourceTree = "<group>"; };
 		9582B6B22FE993B00072D4E8 /* Badge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Badge.swift; sourceTree = "<group>"; };
 		9582B7A62FE993B00072D4E8 /* Purchases.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Purchases.swift; sourceTree = "<group>"; };
@@ -145,6 +147,7 @@
 				9582B6A02FE993B00072D4E8 /* Alerts.swift */,
 				9582B6A22FE993B00072D4E8 /* PhoneCalendars.swift */,
 				9582B6A62FE993B00072D4E8 /* KeepAwake.swift */,
+				A1A2B3C42FF0000100000001 /* Alarms.swift */,
 				9582B6B02FE993B00072D4E8 /* Here.swift */,
 				9582B6B22FE993B00072D4E8 /* Badge.swift */,
 				9582B7A62FE993B00072D4E8 /* Purchases.swift */,
@@ -303,6 +306,7 @@
 				9582B6A12FE993B00072D4E8 /* Alerts.swift in Sources */,
 				9582B6A32FE993B00072D4E8 /* PhoneCalendars.swift in Sources */,
 				9582B6A72FE993B00072D4E8 /* KeepAwake.swift in Sources */,
+				A1A2B3C42FF0000100000002 /* Alarms.swift in Sources */,
 				9582B6B12FE993B00072D4E8 /* Here.swift in Sources */,
 				9582B6B32FE993B00072D4E8 /* Badge.swift in Sources */,
 				9582B7A72FE993B00072D4E8 /* Purchases.swift in Sources */,

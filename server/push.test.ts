@@ -280,6 +280,16 @@ describe('cooking timer alerts', () => {
 		]);
 	});
 
+	it('sends none to a phone that rings them as its own alarms', async () => {
+		const { call, sent } = setup();
+		await call('POST', '/api/push', sub('a'));
+		const at = Date.now();
+		const body = { ...timers('https://push.test/a', [{ id: 1, endsAt: at + 60, name: 'Rice' }]), alarmHere: true };
+		expect((await call('PUT', '/api/push/timers', body)).status).toBe(204);
+		await wait(200);
+		expect(sent).toEqual([]);
+	});
+
 	it('stops with none left, and a recipe of its own keeps its own', async () => {
 		const { call, sent } = setup();
 		await call('POST', '/api/push', sub('a'));
