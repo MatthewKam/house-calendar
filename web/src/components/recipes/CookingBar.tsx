@@ -4,6 +4,7 @@ import type { CookTimer } from '../../../../shared/cook.ts';
 import {
 	addMinute,
 	clock,
+	flipTimer,
 	cookedFor,
 	pauseCook,
 	resumeCook,
@@ -14,6 +15,7 @@ import {
 	restartTimer,
 	resumeTimer,
 	ringKey,
+	timerClock,
 	timerDone,
 	timerLeft,
 } from '../../lib/cook';
@@ -22,6 +24,7 @@ import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Input } from '../ui/Field';
 import Sheet from '../ui/Sheet';
+import Switch from '../ui/Switch';
 import sheet from '../ui/styles/Sheet.module.css';
 
 /** How often a done timer rings again until it's stopped, and when it gives up (its card stays). */
@@ -82,6 +85,8 @@ export default function CookingBar({
 	const [typedSec, setTypedSec] = useState('');
 	const typed = Number(typedMin || 0) + Math.min(59, Number(typedSec || 0)) / 60;
 	const [name, setName] = useState('');
+	// New timers count up (the time gone by) rather than down; each can be switched while it runs.
+	const [countUp, setCountUp] = useState(false);
 	// Rings that have sounded here (a timer's id and when it ends), so each rings once, and one moved
 	// (a minute more, restarted) rings again. Ones already done when they arrive (a day-long recipe
 	// opened again) don't ring.
@@ -120,7 +125,10 @@ export default function CookingBar({
 		const label = name.trim().replace(/\s+/g, ' ').slice(0, 40);
 		const at = Date.now();
 		setNow(at);
-		onTimers([...timers, { id: at, minutes, endsAt: at + minutes * 60_000, name: label || null }]);
+		onTimers([
+			...timers,
+			{ id: at, minutes, endsAt: at + minutes * 60_000, name: label || null, ...(countUp ? { up: true } : {}) },
+		]);
 		setPicking(false);
 		setTypedMin('');
 		setTypedSec('');
@@ -184,9 +192,7 @@ export default function CookingBar({
 				>
 					<span className={s.timersSum}>
 						{folded
-							? soonest
-									.map((t) => `${timerName(t)} ${timerDone(t, now) ? 'Done!' : clock(timerLeft(t, now))}`)
-									.join(' · ')
+							? soonest.map((t) => `${timerName(t)} ${timerDone(t, now) ? 'Done!' : timerClock(t, now)}`).join(' · ')
 							: `${timers.length} timers`}
 					</span>
 					<span className={s.timersFoldWord}>{folded ? 'Show ⌄' : 'Hide ⌃'}</span>
@@ -209,10 +215,20 @@ export default function CookingBar({
 									>
 										{name}
 									</button>
-									<b className={s.timerLeft}>
-										{over ? 'Done!' : clock(timerLeft(t, now))}
-										{stopped && <span className={s.timerPaused}> paused</span>}
-									</b>
+									{over ? (
+										<b className={s.timerLeft}>Done!</b>
+									) : (
+										// Tapped: counts the other way (time left, or time gone by), running or paused.
+										<button
+											type="button"
+											className={`${s.timerLeft} ${s.timerFlip}`}
+											aria-label={`${name}: ${timerClock(t, now)} ${t.up ? 'so far' : 'left'}. Count ${t.up ? 'down' : 'up'} instead`}
+											onClick={() => change(t, flipTimer)}
+										>
+											<span aria-hidden="true">{t.up ? '↑' : '↓'}</span> {timerClock(t, now)}
+											<span className={s.timerPaused}>{stopped ? ' paused' : t.up ? ' so far' : ' left'}</span>
+										</button>
+									)}
 									{!over && (
 										<Button
 											size="sm"
@@ -264,6 +280,10 @@ export default function CookingBar({
 						value={name}
 						onChange={(e) => setName(e.target.value)}
 					/>
+					<label className={s.timerUp}>
+						<Switch on={countUp} onChange={setCountUp} label="Count up" />
+						Count up
+					</label>
 					{QUICK.map((m) => (
 						<Chip key={m} onClick={() => start(m)}>
 							{lengthWords(m)}

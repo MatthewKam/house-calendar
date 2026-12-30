@@ -361,6 +361,24 @@ button.timerWhat {
 	font-size: var(--text-lg);
 	font-weight: var(--weight-heavy);
 }
+/* The time, tapped to count the other way: looks like the time, not a button. */
+.timerFlip {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font-family: inherit;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	cursor: pointer;
+}
+/* Count up, in the timer picker: the switch and its words together. */
+.timerUp {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	font-size: var(--text-sm);
+}
 .timerPaused {
 	color: var(--muted);
 	font-size: var(--text-sm);
