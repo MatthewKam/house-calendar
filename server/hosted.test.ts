@@ -23,6 +23,8 @@ let plan: ReturnType<typeof plans>;
 /** What Apple's signature check answers with, by what was signed. */
 const signedByApple = new Map<string, Told>();
 const codes = new Map<string, string>();
+/** Sign-ins the usage log was told of: household and way. */
+let signedIn: [string, string][] = [];
 const connected: { memberId: string | null; account: string; refreshToken: string }[] = [];
 /** Google's calls about watched calendars, as each household heard them. */
 const notified: { household: string; channel?: string; token?: string; state?: string }[] = [];
@@ -96,9 +98,11 @@ beforeEach(async () => {
 			},
 		};
 	});
+	signedIn = [];
 	server = buildServer(accounts, households, {
 		dataDir: dir,
 		logger: false,
+		onSignIn: (household, how) => void signedIn.push([household, how]),
 		sendCode: async (email, code) => void codes.set(email, code),
 		review: { email: 'review@sprig-family.com', code: '246810' },
 		plans: plan,
@@ -360,6 +364,33 @@ describe('the admin page', () => {
 		expect(body.signUps.map((u: { tag: string | null }) => u.tag)).toEqual([null, 'test', 'you']);
 		expect(body.crashes).toMatchObject([{ message: 'Error: broke', households: [1] }]);
 		expect(JSON.stringify(body)).not.toMatch(/Lees|pat@|Pat/);
+	});
+
+	it('counts sign-ins by way and pages opened, by household number', async () => {
+		const pat = device();
+		await pat.signIn('pat@example.com');
+		// No household yet: nothing to count it toward.
+		expect(signedIn).toEqual([]);
+		await pat.post('/api/account/households', { name: 'The Lees', yourName: 'Pat' });
+		const again = device();
+		await again.signIn('pat@example.com');
+		const lees = (accounts.prepare(`SELECT id FROM households WHERE name = 'The Lees'`).get() as { id: string }).id;
+		expect(signedIn).toEqual([[lees, 'email']]);
+		const today = new Date().toISOString().slice(0, 10);
+		const add = accounts.prepare('INSERT INTO usage_daily VALUES (?, ?, ?, ?)');
+		add.run(today, lees, 'signin:email', 2);
+		add.run(today, lees, 'signin:apple', 1);
+		add.run(today, lees, 'opened:recipes', 5);
+		const alex = await guardian();
+		const { body } = await alex.get('/api/admin/overview');
+		expect(body.days).toContainEqual(expect.objectContaining({ day: today, household: 1, signIns: 3, opened: 5 }));
+		expect(body.signIns).toEqual(
+			expect.arrayContaining([
+				{ name: 'email', household: 1, count: 2 },
+				{ name: 'apple', household: 1, count: 1 },
+			]),
+		);
+		expect(body.opened).toEqual([{ name: 'recipes', household: 1, count: 5 }]);
 	});
 
 	it("lists the users, names and emails, tagged, with how many kids but never the kids' names", async () => {

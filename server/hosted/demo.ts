@@ -149,7 +149,7 @@ export function demoRoutes(
 				await deleteUser(accounts, households, x, opts.dataDir, userId);
 				throw err;
 			}
-			startSession(req, reply, { kind: 'user', user_id: userId, household_id: id });
+			startSession(req, reply, { kind: 'user', user_id: userId, household_id: id }, 'demo');
 			reply.code(201);
 			return status(req);
 		},

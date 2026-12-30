@@ -30,7 +30,31 @@ export interface AdminDay {
 	/** Changes made, all kinds. */
 	changes: number;
 	active: { user: number; device: number; wall: number };
+	/** Devices signed in to it that day, all ways. */
+	signIns: number;
+	/** Pages opened in the app that day, all pages. */
+	opened: number;
 }
+
+/** Over the last 30 days, by household: sign-ins by way ("email"), or pages opened by page ("recipes"). */
+export interface AdminCount {
+	name: string;
+	household: number;
+	count: number;
+}
+
+/** The app's pages, as the usage log counts them opening (POST /api/opened). */
+export const OPENED_PAGES = [
+	'today',
+	'calendar',
+	'tasks',
+	'rewards',
+	'lists',
+	'photos',
+	'recipes',
+	'settings',
+] as const;
+export type OpenedPage = (typeof OPENED_PAGES)[number];
 
 export interface AdminUse {
 	/** "POST /api/tasks/:id/done" */
@@ -100,6 +124,10 @@ export interface AdminOverview {
 	days: AdminDay[];
 	/** Changes over the last 30 days, by route and household. */
 	uses: AdminUse[];
+	/** Sign-ins over the last 30 days, by way (google, apple, email, passkey, device, wall) and household. */
+	signIns: AdminCount[];
+	/** Pages opened over the last 30 days, by page and household. */
+	opened: AdminCount[];
 	/** What AI cost. */
 	ai: AdminAi[];
 	/** How often each household asked AI in the last 24 hours (failed ones too), and the most it may. */

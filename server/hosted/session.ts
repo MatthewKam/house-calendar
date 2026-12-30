@@ -95,6 +95,11 @@ export interface ServerOptions {
 	health?: ServerHealth;
 	/** Where crash reports go (crashes.ts); made from the accounts database when not given. */
 	crashes?: CrashLog;
+	/**
+	 * A device signed in to a household, for the usage log (usage.ts): how (google, apple, email, passkey;
+	 * device for a kid's device added by code; wall). Counted per household, never who.
+	 */
+	onSignIn?: (householdId: string, how: string) => void;
 }
 
 /** Hosted: only the proxy right in front is believed, so the address it adds is the one used. */
@@ -172,7 +177,7 @@ export function limiter() {
 }
 
 /** Sessions and who they are, over the accounts database. */
-export function sessions(accounts: AccountsDB, households: HouseholdRegistry) {
+export function sessions(accounts: AccountsDB, households: HouseholdRegistry, onSignIn?: ServerOptions['onSignIn']) {
 	/** Wrong PINs, by device (a session): five lock it for 15 minutes. */
 	const pinTries = limiter();
 	/** A PIN reset: every device in the household can try again at once. */
@@ -296,7 +301,13 @@ export function sessions(accounts: AccountsDB, households: HouseholdRegistry) {
 			.prepare('UPDATE sessions SET parent_until = ?, parent_by = COALESCE(?, parent_by) WHERE token_hash = ?')
 			.run(until, until ? (by ?? null) : null, s.token_hash);
 
-	function startSession(req: FastifyRequest, reply: FastifyReply, row: Pick<SessionRow, 'kind'> & Partial<SessionRow>) {
+	/** Signs this device in (`how`, for the usage log: the sign-in's way, else the session's kind). */
+	function startSession(
+		req: FastifyRequest,
+		reply: FastifyReply,
+		row: Pick<SessionRow, 'kind'> & Partial<SessionRow>,
+		how?: string,
+	) {
 		// Devices unused for 6 months are signed out for good.
 		accounts.prepare(`DELETE FROM sessions WHERE last_seen < ?`).run(new Date(Date.now() - UNUSED_MS).toISOString());
 		const old = sessionOf(req);
@@ -317,6 +328,7 @@ export function sessions(accounts: AccountsDB, households: HouseholdRegistry) {
 				entered: row.entered ?? 1,
 			});
 		started.set(req.raw, sha(token));
+		if (row.household_id && how !== 'demo') onSignIn?.(row.household_id, how ?? row.kind);
 		// The phone app keeps its token itself (it has no cookie), with the media key for pictures.
 		if (APP_ORIGINS.includes(req.headers.origin ?? ''))
 			reply.header('x-session-token', token).header('x-media-key', mediaKey(sha(token)));

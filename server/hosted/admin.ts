@@ -3,7 +3,7 @@ import Database from 'better-sqlite3';
 import { fromStored } from '../accounts.ts';
 import { localDay, stageOf } from '../stages.ts';
 import type { AccountsDB } from '../accounts.ts';
-import type { AdminFound, AdminOverview, AdminUser, HouseholdTag } from '../../shared/admin.ts';
+import type { AdminCount, AdminFound, AdminOverview, AdminUser, HouseholdTag } from '../../shared/admin.ts';
 import { CLAUDE_LIMITS } from '../claudeLimit.ts';
 import type { ServerOptions, Sessions } from './session.ts';
 
@@ -119,16 +119,34 @@ export function adminRoutes(app: FastifyInstance, accounts: AccountsDB, x: Sessi
 			.all(from) as { day: string; household_id: string; metric: string; count: number }[];
 		const days = new Map<string, AdminOverview['days'][number]>();
 		const uses = new Map<string, AdminOverview['uses'][number]>();
+		const signIns = new Map<string, AdminCount>();
+		const opened = new Map<string, AdminCount>();
 		const useFrom = daysAgo(USE_DAYS - 1);
+		/** One more 30 days' count, by name and household. */
+		const tally = (into: Map<string, AdminCount>, name: string, household: number, count: number) => {
+			const was = into.get(`${name}\n${household}`);
+			if (was) was.count += count;
+			else into.set(`${name}\n${household}`, { name, household, count });
+		};
 		for (const u of usage) {
 			const household = numberOf.get(u.household_id);
 			if (household === undefined) continue;
 			const key = `${u.day}\n${household}`;
 			let d = days.get(key);
-			if (!d) days.set(key, (d = { day: u.day, household, changes: 0, active: { user: 0, device: 0, wall: 0 } }));
+			if (!d)
+				days.set(
+					key,
+					(d = { day: u.day, household, changes: 0, active: { user: 0, device: 0, wall: 0 }, signIns: 0, opened: 0 }),
+				);
 			if (u.metric.startsWith('active:')) {
 				const kind = u.metric.slice(7) as keyof typeof d.active;
 				if (kind in d.active) d.active[kind] = u.count;
+			} else if (u.metric.startsWith('signin:')) {
+				d.signIns += u.count;
+				if (u.day >= useFrom) tally(signIns, u.metric.slice(7), household, u.count);
+			} else if (u.metric.startsWith('opened:')) {
+				d.opened += u.count;
+				if (u.day >= useFrom) tally(opened, u.metric.slice(7), household, u.count);
 			} else if (u.metric.startsWith('use:')) {
 				d.changes += u.count;
 				if (u.day >= useFrom) {
@@ -224,6 +242,8 @@ export function adminRoutes(app: FastifyInstance, accounts: AccountsDB, x: Sessi
 			signUps,
 			days: [...days.values()],
 			uses: [...uses.values()],
+			signIns: [...signIns.values()],
+			opened: [...opened.values()],
 			ai,
 			aiAsks,
 			aiPerDay: CLAUDE_LIMITS.perDay,

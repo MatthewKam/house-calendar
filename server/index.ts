@@ -291,6 +291,7 @@ const sendCode: SendCode | undefined =
 
 const server = buildServer(accounts, households, {
 	dataDir,
+	onSignIn: (householdId, how) => usage.count(householdId, `signin:${how}`),
 	webDist: resolve(root, 'web/dist'),
 	google: env.GOOGLE_CLIENT_ID
 		? {

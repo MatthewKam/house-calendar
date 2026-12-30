@@ -93,6 +93,7 @@ import type { CookAlong, CookMe, CookRoom, CookStatus, LiveCook } from '../../..
 import type { RecipeShare, ShareJoined, SharedRecipe } from '../../../shared/share.ts';
 import type { Phone } from '../../../shared/calendars.ts';
 import type { NewReminderLink, ReminderLink } from '../../../shared/reminderLinks.ts';
+import type { OpenedPage } from '../../../shared/admin.ts';
 import { SERVER, authHeaders, forgetSession, isApp, keepSession, mediaUrl } from './native';
 
 /**
@@ -339,6 +340,8 @@ export const api = {
 			return s;
 		}),
 	accountConfig: () => call<AccountConfig>('GET', '/api/account/config'),
+	/** A page opened, for the usage log (lib/opened.ts). */
+	opened: (page: OpenedPage) => call<void>('POST', '/api/opened', { page }),
 	signInWith: (provider: 'google' | 'apple', idToken: string, name?: string) =>
 		call<AuthStatus>('POST', `/api/account/signin/${provider}`, { idToken, ...(name ? { name } : {}) }),
 	/** Passkeys: this person's, saving one (options, then the device's answer), removing one. */

@@ -78,7 +78,7 @@ export function passkeyRoutes(
 	accounts: AccountsDB,
 	{ needUser }: Sessions,
 	opts: ServerOptions,
-	signInUser: (req: FastifyRequest, reply: FastifyReply, userId: string) => unknown,
+	signInUser: (req: FastifyRequest, reply: FastifyReply, userId: string, how: 'passkey') => unknown,
 ) {
 	const config = opts.passkeys;
 	if (!config) return;
@@ -266,7 +266,7 @@ export function passkeyRoutes(
 				req.log.warn({ err }, 'passkey sign-in refused');
 				return reply.code(401).send({ error: 'That sign-in didn’t work. Try again.' });
 			}
-			return signInUser(req, reply, row.user_id);
+			return signInUser(req, reply, row.user_id, 'passkey');
 		},
 	);
 }

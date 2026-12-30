@@ -84,6 +84,7 @@ const ScreenSaver = lazyPage(() => import('./components/photos/ScreenSaver'));
 const Settings = lazyPage(() => import('./components/settings/Settings'));
 import { isKid } from './lib/people';
 import { useBadges, useSeeEvents } from './lib/badges';
+import { useCountOpened } from './lib/opened';
 import { useTheme } from './lib/useTheme';
 import { useAccent } from './lib/accent';
 import { useTexture } from './lib/texture';
@@ -241,6 +242,8 @@ export default function App() {
 	}, [page]);
 	// Reminders waiting for a grown-up (lib/badges.ts): on the tabs and the app icon. Kids and the wall have none.
 	const badges = useBadges(signedIn?.kind === 'user' && signedIn.role === 'guardian' && !kidView);
+	// Pages opened, counted for the admin page (not the tour's own page turns, or kid view).
+	useCountOpened(signedIn?.household && !kidView && !tour ? page : null);
 	// An event opened is seen: its alert's badge goes.
 	useSeeEvents(dialog?.event ? [dialog.event.id] : []);
 	const firstVisit =
