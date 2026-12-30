@@ -15,7 +15,8 @@ export function notePhoneOwner(s: { household: { id: string } | null; memberId: 
 }
 
 /**
- * What this phone shares, if it's for the person signed in here; otherwise it stops sharing and gives null.
+ * What this phone shares, if it's for the person signed in here; signed in as someone else (or another
+ * household), it stops sharing and gives null.
  * Shared before the note was kept: it's theirs when this household lists the phone as theirs.
  */
 export async function phoneShareHere() {
@@ -23,9 +24,12 @@ export async function phoneShareHere() {
 	const shared = await phoneCalendarsShared();
 	if (!shared) return null;
 	const status = await api.authStatus();
-	const owner = status.signedIn ? ownerOf(status) : null;
+	// Not signed in (or the sign-in couldn't be read, Sprig started in the background with the phone
+	// locked): nothing to send, but nothing to stop either. Signing out stops it (forgetSession).
+	if (!status.signedIn) return null;
+	const owner = ownerOf(status);
 	let noted = localStorage.getItem(KEY);
-	if (!noted && owner && status.signedIn) {
+	if (!noted && owner) {
 		const phones = await api.phones();
 		if (phones.some((p) => p.id === shared.phone && p.memberId === status.memberId)) {
 			localStorage.setItem(KEY, owner);
