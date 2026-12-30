@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { AdminCount, AdminCrash, AdminOverview, HouseholdTag } from '../../../../shared/admin.ts';
+import type { AdminCount, AdminCrash, AdminHousehold, AdminOverview, HouseholdTag } from '../../../../shared/admin.ts';
 import { SERVER, authHeaders } from '../../lib/native';
 import { Card } from '../ui/Card';
 import { List, ListRow } from '../ui/ListRow';
@@ -11,7 +11,8 @@ import DayChart, { shortDay } from './DayChart';
 import Health from './Health';
 import AiCosts from './AiCosts';
 import Households from './Households';
-import Users from './Users';
+import Users, { TAGS } from './Users';
+import { Select } from '../ui/Field';
 import { ago, plural } from './words';
 import { areaName, areaOf, isAutomatic, routeName } from './features';
 import s from './Admin.module.css';
@@ -161,6 +162,7 @@ function Overview({
 					<Counts
 						title="Most opened (last 30 days)"
 						rows={data.opened}
+						households={households}
 						counts={counts}
 						name={(p) => PAGE_WORDS[p] ?? p}
 						empty="No pages opened yet."
@@ -168,6 +170,7 @@ function Overview({
 					<Counts
 						title="Sign-ins by way (last 30 days)"
 						rows={data.signIns}
+						households={households}
 						counts={counts}
 						name={(w) => WAY_WORDS[w] ?? w}
 						empty="No sign-ins yet."
@@ -213,23 +216,34 @@ const WAY_WORDS: Record<string, string> = {
 	wall: 'Wall (code)',
 };
 
-/** Counts over the last 30 days by name (a page, a way in), most first, with how many households. */
+/**
+ * Counts over the last 30 days by name (a page, a way in), most first, with how many households: every
+ * household the page's switch shows, only one of them, or all but one (your own, say).
+ */
 function Counts({
 	title,
 	rows,
+	households,
 	counts,
 	name,
 	empty,
 }: {
 	title: string;
 	rows: AdminCount[];
+	households: AdminHousehold[];
 	counts: (n: number) => boolean;
 	name: (id: string) => string;
 	empty: string;
 }) {
+	// "all", "only:3" or "not:3".
+	const [which, setWhich] = useState('all');
+	const [how, picked] = which.split(':');
+	const shown = (n: number) =>
+		counts(n) && (how === 'only' ? n === Number(picked) : how === 'not' ? n !== Number(picked) : true);
+	const label = (h: AdminHousehold) => `#${h.number}${h.tag ? ` (${TAGS[h.tag]})` : ''}`;
 	const by = new Map<string, { total: number; households: Set<number> }>();
 	for (const r of rows) {
-		if (!counts(r.household)) continue;
+		if (!shown(r.household)) continue;
 		let a = by.get(r.name);
 		if (!a) by.set(r.name, (a = { total: 0, households: new Set() }));
 		a.total += r.count;
@@ -239,6 +253,23 @@ function Counts({
 	const max = Math.max(1, ...list.map(([, a]) => a.total));
 	return (
 		<Card title={title}>
+			<Select aria-label="Which households" value={which} onChange={(e) => setWhich(e.target.value)}>
+				<option value="all">All households shown</option>
+				<optgroup label="All but">
+					{households.map((h) => (
+						<option key={h.number} value={`not:${h.number}`}>
+							All but {label(h)}
+						</option>
+					))}
+				</optgroup>
+				<optgroup label="Only">
+					{households.map((h) => (
+						<option key={h.number} value={`only:${h.number}`}>
+							Only {label(h)}
+						</option>
+					))}
+				</optgroup>
+			</Select>
 			{list.length === 0 ? (
 				<p className={s.muted}>{empty}</p>
 			) : (
