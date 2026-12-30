@@ -130,6 +130,45 @@ function unitOf(words: string): [string, number] | null {
 	return null;
 }
 
+/** Measures that, in a step, say how to cut rather than how much ("cut into 4 pieces"): not scaled. */
+const CUT_INTO = new Set('piece pieces strip strips cube cubes sheet sheets'.split(' '));
+
+/** A word as its one form ("eggs" and "egg", "tomatoes" and "tomato"), to find an ingredient named in a step. */
+const oneOf = (w: string) => w.toLowerCase().replace(/(?:es|s)$/, '');
+
+/**
+ * A step's amounts scaled with the recipe (×2: "Whisk 2 cups flour" reads "Whisk 4 cups flour"): an amount
+ * followed by a measure ("1 ½ tbsp", "2-3 cloves") or by one of the recipe's ingredients ("3 eggs"). Times,
+ * heat, pan sizes and cuts ("10 minutes", "350°F", "9x13", "1-inch", "4 pieces") stay as written.
+ */
+export function scaleStep(step: string, scale: number, items: string[], format: (n: number) => string): string {
+	if (scale === 1) return step;
+	const named = new Set(
+		items.flatMap((i) =>
+			i
+				.split(/[^A-Za-z]+/)
+				.filter((w) => w.length > 2)
+				.map(oneOf),
+		),
+	);
+	const found = new RegExp(
+		`(?<![\\w.°/×-])(${ONE})(?:(\\s*(?:-|–|—|to|or)\\s*)(${ONE}))?(?![\\d/.°]|\\s*(?:x|×|-|%))`,
+		'gi',
+	);
+	return step.replace(
+		found,
+		(all: string, a: string, between: string | undefined, b: string | undefined, at: number) => {
+			const after = step.slice(at + all.length).replace(/^\s+/, '');
+			const unit = /^(?:of\s)/i.test(after) ? null : unitOf(after);
+			const word = /^[A-Za-z]+/.exec(after)?.[0];
+			const measured = unit && !CUT_INTO.has(after.slice(0, unit[1]).replace(/\.$/, '').toLowerCase());
+			if (!measured && !(word && !unit && named.has(oneOf(word)))) return all;
+			const first = format(valueOf(a) * scale);
+			return b === undefined ? first : `${first}${between}${format(valueOf(b) * scale)}`;
+		},
+	);
+}
+
 /** Bullets and tick boxes a list line can start with. */
 const BULLET = /^(?:[-–—•*·▪▫◦‣○●▢☐□✓✔]|\[\s?[xX]?\s?\])\s*/;
 

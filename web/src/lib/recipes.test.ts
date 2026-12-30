@@ -10,6 +10,7 @@ import {
 	pasted,
 	recipeText,
 	stepGroups,
+	stepLine,
 	stepsText,
 } from './recipes';
 
@@ -47,6 +48,28 @@ describe('recipe amounts', () => {
 		// And back to lines the same way.
 		expect(parseIngredients(ingredientsText(list))).toEqual(list);
 		expect([minutesText(25), minutesText(90), minutesText(120)]).toEqual(['25 min', '1 hr 30 min', '2 hr']);
+	});
+});
+
+describe('scaled steps', () => {
+	const ingredients = [
+		{ group: null, amount: 2, unit: 'cup', item: 'flour' },
+		{ group: null, amount: 3, unit: null, item: 'large eggs' },
+		{ group: null, amount: 2, unit: 'cloves', item: 'garlic' },
+	];
+	it('scale the amounts in a step with the recipe', () => {
+		expect(stepLine('Whisk 2 cups flour with 1 ½ tsp salt.', 2, ingredients)).toBe(
+			'Whisk 4 cups flour with 3 tsp salt.',
+		);
+		expect(stepLine('Beat in 3 eggs, then 1/2 cup milk.', 2, ingredients)).toBe('Beat in 6 eggs, then 1 cup milk.');
+		expect(stepLine('Add 2-3 cloves garlic.', 0.5, ingredients)).toBe('Add 1-1 ½ cloves garlic.');
+		expect(stepLine('Stir in 2 tbsp. butter', 3, ingredients)).toBe('Stir in 6 tbsp. butter');
+	});
+	it('leave times, heat, sizes and cuts as written', () => {
+		const step =
+			'Bake at 350°F in a 9x13 pan for 25 minutes; cut into 1-inch strips, then into 4 pieces, 1 of the eggs.';
+		expect(stepLine(step, 2, ingredients)).toBe(step);
+		expect(stepLine('Add 2 cups flour.', 1, ingredients)).toBe('Add 2 cups flour.');
 	});
 });
 

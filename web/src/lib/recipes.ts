@@ -1,5 +1,6 @@
 import type { Ingredient, Meal, Recipe } from './types';
 import type { RecipeFields, StepHead } from '../../../shared/recipes.ts';
+import { scaleStep } from '../../../shared/recipeParse.ts';
 
 // Recipes: amounts as a cook writes them (1 ½ cups, scaled ×½ or ×2), ingredient lines typed back
 // into amounts, minutes in words, and pictures made ready to keep (JPEG, the dish cut out for the cover).
@@ -77,6 +78,16 @@ export function amountText(n: number) {
 /** One ingredient as a line, its amount scaled ("1 ½ cup soy sauce"); without an amount, just the words ("salt"). */
 export function ingredientLine(i: Ingredient, scale = 1) {
 	return [i.amount ? amountText(i.amount * scale) : null, i.unit, i.item].filter(Boolean).join(' ');
+}
+
+/** A step with its amounts scaled with the recipe (×2: "2 cups flour" reads "4 cups flour"), as a cook writes them. */
+export function stepLine(step: string, scale: number, ingredients: Ingredient[]) {
+	return scaleStep(
+		step,
+		scale,
+		ingredients.map((i) => i.item),
+		amountText,
+	);
 }
 
 /** Ingredient lines as typed back into amounts: read by the shared recipe reader. */
